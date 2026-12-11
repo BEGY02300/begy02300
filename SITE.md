@@ -63,6 +63,29 @@ ne bloque pas les autres données.
 Il n’y a pas de build : Cloudflare Pages publie la racine `.` et détecte les
 Pages Functions dans `functions/`.
 
+## Profil GitHub : régénération à chaque changement
+
+Le README du profil (`README.md`) est régénéré par `.github/scripts/update-readme.mjs`
+(les sections entre marqueurs `PINNED-REPOS`, `ACTIVITY` et `UPDATED` uniquement).
+Le workflow `update-profile.yml` se déclenche sur push dans ce dépôt, chaque jour à 06:00 UTC
+(filet de sécurité) et sur `workflow_dispatch`.
+
+Pour réagir **dès qu'un changement est détecté sur l'un des 5 dépôts publics**
+(push, étoile, description, release), chaque dépôt envoie un webhook au Worker
+Cloudflare `begy-profile-sync` (`worker/`, déployé sur
+`begy-profile-sync.pixel-lab-snt.workers.dev/github`). Le Worker vérifie la signature
+HMAC-SHA256, ignore les événements du bot d'automatisation (anti-boucle) et lance le
+workflow via l'API GitHub. Secrets du Worker (jamais dans le code) :
+`GITHUB_WEBHOOK_SECRET` (partagé avec les 5 webhooks) et `GH_DISPATCH_TOKEN`
+(jeton GitHub limité à ce dépôt, permission Actions en écriture). Sans ce dernier,
+le Worker répond 503 et le cron quotidien reste le seul déclencheur.
+
+Redéployer le Worker après modification de `worker/` :
+
+```sh
+npx wrangler deploy -c worker/wrangler.toml
+```
+
 ## Développement local
 
 1. Copie `.env.example` vers `.dev.vars` s’il est disponible, puis renseigne les
