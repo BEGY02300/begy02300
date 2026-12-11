@@ -1,9 +1,24 @@
 name: Update profile README
 
 on:
+  # Déclenché en quelques secondes par le Worker Cloudflare begy-profile-sync
+  # dès qu'un événement arrive sur l'un des 5 dépôts publics (push, étoile,
+  # description modifiée, release). Voir worker/index.js dans ce dépôt.
   workflow_dispatch:
-  schedule:
-    - cron: "0 6 * * *"
+    inputs:
+      source_repo:
+        description: "Dépôt à l'origine du changement"
+        required: false
+        type: string
+      event_type:
+        description: "Type d'événement GitHub (push, star, repository…)"
+        required: false
+        type: string
+      sender:
+        description: "Utilisateur à l'origine de l'événement"
+        required: false
+        type: string
+  # Changements directs sur ce dépôt (README, générateur, workflow).
   push:
     branches:
       - main
@@ -11,9 +26,20 @@ on:
       - "README.md"
       - ".github/scripts/update-readme.mjs"
       - ".github/workflows/update-profile.yml"
+      - "assets/profile/banner.svg"
+      - "assets/profile/hors-ecran-*.svg"
+  # Filet de sécurité quotidien : si un webhook est manqué, le profil se
+  # resynchronise quand même sous 24 h.
+  schedule:
+    - cron: "0 6 * * *"
 
 permissions:
   contents: write
+
+# Une régénération à la fois ; les suivantes attendent leur tour au lieu de se marcher dessus.
+concurrency:
+  group: update-profile
+  cancel-in-progress: false
 
 jobs:
   update-readme:
@@ -27,7 +53,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Generate profile cards and README sections
+      - name: Generate profile sections
         run: node .github/scripts/update-readme.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -44,22 +70,3 @@ jobs:
             git pull --rebase
             git push
           fi
-
-  snake:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Generate snake animation
-        uses: Platane/snk/svg-only@v3
-        with:
-          github_user_name: ${{ github.repository_owner }}
-          outputs: |
-            dist/github-snake.svg
-            dist/github-snake-dark.svg?palette=github-dark
-
-      - name: Push snake to output branch
-        uses: crazy-max/ghaction-github-pages@v4
-        with:
-          target_branch: output
-          build_dir: dist
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

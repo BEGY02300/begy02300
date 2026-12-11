@@ -2,6 +2,7 @@
 .env
 .env.*
 tests/
+worker/
 .github/
 README.md
 SITE.md

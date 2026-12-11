@@ -45,6 +45,9 @@ ne bloque pas les autres données.
 │   ├── steam.js
 │   └── tracker.js
 ├── assets/js/api-loader.js
+├── worker/                  # Worker begy-profile-sync : webhooks GitHub → régénération du profil
+│   ├── index.js
+│   └── wrangler.toml
 ├── functions/api/
 │   ├── discord.js
 │   ├── fortnite.js

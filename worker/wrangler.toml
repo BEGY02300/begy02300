@@ -1,0 +1,9 @@
+name = "begy-profile-sync"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+GH_DISPATCH_REPO = "BEGY02300/begy02300"
+GH_DISPATCH_WORKFLOW = "update-profile.yml"
+GH_DISPATCH_REF = "main"
+ALLOWED_REPOS = "begy02300/begy02300,begy02300/pixel-lab-snt,begy02300/deporte-motor,begy02300/github-desk,begy02300/adb-toolkit"
