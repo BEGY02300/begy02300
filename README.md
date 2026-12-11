@@ -1,7 +1,7 @@
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/profile/banner-dark.svg" />
-  <img alt="Auguste BEGY02300 — je crée, je teste, je recommence" src="assets/profile/banner-light.svg" width="100%" />
+  <img alt="BEGY02300 — Auguste, Paris, France. Grille de contributions des 12 derniers mois générée depuis les commits publics." src="assets/profile/banner-light.svg" width="100%" />
 </picture>
 </div>
 
@@ -13,19 +13,19 @@ Je m'appelle Auguste, je vis en France et j'apprends le développement en constr
 ## Je construis
 
 <!-- PINNED-REPOS-START -->
-<div align="center">
-<a href="https://github.com/BEGY02300/adb-toolkit"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-0-dark.svg"><img alt="Projet adb-toolkit — Menu interactif Python pour gérer un appareil Android via ADB : connexion Wi-Fi, fichiers, APK et sauvegardes. Aucune dé" src="assets/profile/project-0-light.svg" width="49%"></picture></a>
-<a href="https://github.com/BEGY02300/GitHub-Desk"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-1-dark.svg"><img alt="Projet GitHub-Desk — Application de bureau en français pour gérer les dépôts, branches, pull requests et issues GitHub sur Windows, macOS et " src="assets/profile/project-1-light.svg" width="49%"></picture></a>
-<a href="https://github.com/BEGY02300/begy02300"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-2-dark.svg"><img alt="Projet begy02300 — Mon profil GitHub et mon site personnel, hébergés en direct sur Cloudflare Pages." src="assets/profile/project-2-light.svg" width="49%"></picture></a>
-<a href="https://github.com/BEGY02300/pixel-lab-snt"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-3-dark.svg"><img alt="Projet pixel-lab-snt — Site interactif SNT (2de GT) sur la photographie numérique : éditeur de pixels, inspecteur RVB, compression JPEG/PNG. Hé" src="assets/profile/project-3-light.svg" width="49%"></picture></a>
-<a href="https://github.com/BEGY02300/deporte-motor"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-4-dark.svg"><img alt="Projet deporte-motor — Présentation interactive en espagnol sur les sports mécaniques : Formule 1, WRC, DTM, Audi quattro et 24 Heures du Mans." src="assets/profile/project-4-light.svg" width="100%"></picture></a>
+<div align="left">
+<a href="https://github.com/BEGY02300/begy02300"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-0-dark.svg"><img alt="Projet begy02300 — Mon profil GitHub et mon site personnel, hébergés en direct sur Cloudflare Pages." src="assets/profile/project-0-light.svg" width="49%"></picture></a>
+<a href="https://github.com/BEGY02300/adb-toolkit"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-1-dark.svg"><img alt="Projet adb-toolkit — Menu interactif Python pour gérer un appareil Android via ADB : connexion Wi-Fi, fichiers, APK et…" src="assets/profile/project-1-light.svg" width="49%"></picture></a>
+<a href="https://github.com/BEGY02300/GitHub-Desk"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-2-dark.svg"><img alt="Projet GitHub-Desk — Application de bureau en français pour gérer les dépôts, branches, pull requests et issues GitHub sur…" src="assets/profile/project-2-light.svg" width="49%"></picture></a>
+<a href="https://github.com/BEGY02300/pixel-lab-snt"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-3-dark.svg"><img alt="Projet pixel-lab-snt — Site interactif SNT (2de GT) sur la photographie numérique : éditeur de pixels, inspecteur RVB, compression…" src="assets/profile/project-3-light.svg" width="49%"></picture></a>
+<a href="https://github.com/BEGY02300/deporte-motor"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-4-dark.svg"><img alt="Projet deporte-motor — Présentation interactive en espagnol sur les sports mécaniques : Formule 1, WRC, DTM, Audi quattro et 24…" src="assets/profile/project-4-light.svg" width="49%"></picture></a>
 </div>
 <!-- PINNED-REPOS-END -->
 
 ## Activité
 
 <!-- ACTIVITY-START -->
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/wrapped-dark.svg"><img alt="GitHub Wrapped 2026 : 24 commits, 35 jours actifs, record de série 3 jours, jour le plus actif dimanche, langage principal HTML" src="assets/profile/wrapped-light.svg" width="100%"></picture>
+<a href="https://begy02300-8dv.pages.dev/wrapped/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/wrapped-dark.svg"><img alt="GitHub Wrapped 2026 : 72 commits publics, titre Fidèle du mardi, 9 jours actifs, record de série 2 jours, jour le plus actif mardi et heure la plus active 8 h" src="assets/profile/wrapped-light.svg" width="100%"></picture></a>
 <!-- ACTIVITY-END -->
 
 ## Hors écran
@@ -37,6 +37,6 @@ Je m'appelle Auguste, je vis en France et j'apprends le développement en constr
 
 <div align="center">
 <!-- UPDATED-START -->
-<sub>Mis à jour automatiquement à chaque changement — dernière génération le 11 décembre 2026 à 20:23.</sub>
+<sub>Mis à jour automatiquement à chaque changement — dernière génération le 11 décembre 2026 à 22:30.</sub>
 <!-- UPDATED-END -->
 </div>
