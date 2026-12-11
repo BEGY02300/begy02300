@@ -632,7 +632,7 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-
 .slide { min-height:100svh; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:72px 24px 96px; }
 .slide.on { display:flex; }
 .slide .kicker { font-family:ui-monospace,Consolas,monospace; letter-spacing:3px; font-size:13px; color:var(--accent); margin:0 0 14px; text-transform:uppercase; }
-.slide h1 { font-size:clamp(2.6rem,9vw,5.2rem); line-height:.98; margin:0 0 10px; font-weight:800; letter-spacing:-.02em; }
+.slide h1 { font-size:clamp(2rem,10vw,5.2rem); line-height:1.02; margin:0 0 10px; font-weight:800; letter-spacing:-.02em; overflow-wrap:anywhere; }
 .slide h2 { font-size:clamp(1.8rem,6vw,3.2rem); line-height:1.05; margin:0 0 22px; font-weight:800; }
 .big { font-size:clamp(4.5rem,18vw,9rem); font-weight:800; line-height:1; color:var(--accent); margin:6px 0; font-variant-numeric:tabular-nums; }
 .sub { color:var(--muted); font-size:clamp(1rem,2.6vw,1.3rem); margin:0; max-width:36ch; }
