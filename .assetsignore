@@ -4,5 +4,6 @@
 tests/
 .github/
 README.md
+SITE.md
 .gitignore
 .assetsignore

@@ -228,22 +228,26 @@ async function loadProfile() {
 const REPO_FIELDS = `name description url stargazerCount pushedAt primaryLanguage { name color }`;
 
 async function projectRepos() {
+  // Règle d'affichage : les dépôts épinglés sur le profil d'abord (dans l'ordre choisi),
+  // puis tous les autres dépôts publics triés par étoiles décroissantes, puis par
+  // dernier push le plus récent. Plafond de 6 cartes, comme la limite d'épinglage GitHub.
   const d = await gql(`query {
     user(login: "${LOGIN}") {
       pinnedItems(first: 6, types: REPOSITORY) { nodes { ... on Repository { ${REPO_FIELDS} } } }
-    }
-  }`);
-  const pinned = d.user.pinnedItems.nodes;
-  if (pinned.length) return pinned;
-
-  const f = await gql(`query {
-    user(login: "${LOGIN}") {
-      repositories(first: 4, ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC, orderBy: { field: PUSHED_AT, direction: DESC }) {
+      repositories(first: 100, ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC) {
         nodes { ${REPO_FIELDS} }
       }
     }
   }`);
-  return f.user.repositories.nodes;
+  const pinned = d.user.pinnedItems.nodes;
+  const pinnedNames = new Set(pinned.map((r) => r.name));
+  const rest = d.user.repositories.nodes
+    .filter((r) => !pinnedNames.has(r.name))
+    .sort((a, b) => {
+      if (b.stargazerCount !== a.stargazerCount) return b.stargazerCount - a.stargazerCount;
+      return a.pushedAt < b.pushedAt ? 1 : a.pushedAt > b.pushedAt ? -1 : 0;
+    });
+  return [...pinned, ...rest].slice(0, 6);
 }
 
 async function avatarData(url) {
@@ -553,10 +557,11 @@ ${appear(s, 0.1, 10)}
 
 function projectsBlock(repos) {
   if (!repos.length) return "_Aucun projet à afficher pour le moment._";
-  const imgs = repos.map(
-    (r, i) =>
-      `<a href="${esc(r.url)}"><img src="assets/profile/project-${i}.svg" alt="${esc(r.name)}" width="49%"></a>`
-  );
+  const imgs = repos.map((r, i) => {
+    // Nombre impair de cartes : la dernière prend toute la largeur pour fermer la grille.
+    const width = repos.length % 2 === 1 && i === repos.length - 1 ? "100%" : "49%";
+    return `<a href="${esc(r.url)}"><img src="assets/profile/project-${i}.svg" alt="${esc(r.name)}" width="${width}"></a>`;
+  });
   return `<div align="center">\n${imgs.join("\n")}\n</div>`;
 }
 

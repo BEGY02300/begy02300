@@ -11,6 +11,7 @@ navigateur. Les secrets ne sont utilisés que par les Cloudflare Pages Functions
 | Steam | Officielle, Valve Web API | `IPlayerService/GetOwnedGames` via `/api/steam`. Nécessite une clé API et une bibliothèque publique. Cache Cloudflare de 15 minutes ; jeux manuels ou `games/steam/games.json` en repli. |
 | Roblox | Officielle, API publique | Profil et avatar publics par ID via `/api/roblox`. Cache Cloudflare de 30 minutes ; profil statique conservé en cas d’erreur. |
 | Discord | Officielle, Discord API v10 | `/users/{id}` via `/api/discord` avec un token de bot côté Function. La réponse dépend des droits et de l’accès du bot ; le profil manuel reste disponible si l’API refuse l’accès. |
+| GitHub | Officielle, API publique | Dépôts publics de `BEGY02300` via `/api/github` (Function Cloudflare, cache 1 h). Aucune clé requise. Repli : `repositories` de `profile.js`. |
 | GitLab | Officielle, API publique | Recherche du profil public `BEGY02` via `gitlab.com/api/v4/users`. Cache du résultat dans `sessionStorage` ; profil manuel conservé en cas d’erreur ou de CORS. |
 | Fortnite Tracker | API Tracker.gg | Statistiques via `/api/tracker/fortnite`, avec `/api/fortnite` (`fortnite-api.com`) en second choix. Nécessite `TRACKER_API_KEY` et l’accès Fortnite pour cette clé. Les données d’exemple restent le repli final. |
 | BF6 Tracker | API Tracker.gg | Statistiques via `/api/tracker/bf6`. L’API doit autoriser Battlefield 6 et reconnaître le profil configuré ; sinon les statistiques manuelles restent affichées. |
@@ -36,6 +37,7 @@ ne bloque pas les autres données.
 ├── api/
 │   ├── discord.js
 │   ├── fortnite.js
+│   ├── github.js
 │   ├── gitlab.js
 │   ├── index.js
 │   ├── roblox.js
@@ -46,6 +48,7 @@ ne bloque pas les autres données.
 ├── functions/api/
 │   ├── discord.js
 │   ├── fortnite.js
+│   ├── github.js
 │   ├── roblox.js
 │   ├── steam.js
 │   └── tracker/[game].js

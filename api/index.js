@@ -1,10 +1,12 @@
 import * as discord from "./discord.js";
+import * as github from "./github.js";
 import * as gitlab from "./gitlab.js";
 import * as roblox from "./roblox.js";
 import * as steam from "./steam.js";
 import * as tracker from "./tracker.js";
 
 const API_LOADERS = [
+  { id: "github", load: github.fetchData },
   { id: "steam", load: steam.fetchData },
   { id: "roblox", load: roblox.fetchData },
   { id: "discord", load: discord.fetchData },
@@ -27,6 +29,11 @@ function replaceDetails(social, values) {
 }
 
 function applyResult(config, id, data) {
+  if (id === "github") {
+    config.repositories = data.repositories;
+    return;
+  }
+
   if (id === "steam") {
     const platform = (config.gamingPlatforms || []).find((item) => item.id === "steam");
     if (platform) platform.games = data.games.map((game) => game.name);
