@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GitHub Wrapped 2026 — Auguste BEGY02300</title>
+<meta name="description" content="Le bilan 2026 de BEGY02300 en mode histoire : 72 commits publics, 9 jours actifs, titre : Fidèle du mardi.">
+<meta name="theme-color" content="#0d1117">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1117'/%3E%3Ctext x='32' y='44' font-family='sans-serif' font-weight='800' font-size='30' fill='%2358a6ff' text-anchor='middle'%3EW%3C/text%3E%3C/svg%3E">
+<style>
+:root { color-scheme: dark; --bg:#0d1117; --panel:#131a24; --ink:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --accent2:#f778ba; --accent3:#3fb950; --accent4:#d29922; --line:#30363d; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; overflow:hidden; }
+.progress { position:fixed; top:0; left:0; right:0; display:flex; gap:6px; padding:14px 16px; z-index:10; }
+.progress button { flex:1; height:5px; border:0; border-radius:99px; background:#2a3342; cursor:pointer; padding:0; }
+.progress button.on { background:var(--accent); }
+.slide { min-height:100svh; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:72px 24px 96px; }
+.slide.on { display:flex; }
+.slide .kicker { font-family:ui-monospace,Consolas,monospace; letter-spacing:3px; font-size:13px; color:var(--accent); margin:0 0 14px; text-transform:uppercase; }
+.slide h1 { font-size:clamp(2.6rem,9vw,5.2rem); line-height:.98; margin:0 0 10px; font-weight:800; letter-spacing:-.02em; }
+.slide h2 { font-size:clamp(1.8rem,6vw,3.2rem); line-height:1.05; margin:0 0 22px; font-weight:800; }
+.big { font-size:clamp(4.5rem,18vw,9rem); font-weight:800; line-height:1; color:var(--accent); margin:6px 0; font-variant-numeric:tabular-nums; }
+.sub { color:var(--muted); font-size:clamp(1rem,2.6vw,1.3rem); margin:0; max-width:36ch; }
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; width:min(820px,100%); margin-top:8px; }
+.stat { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px 14px; }
+.stat .v { display:block; font-size:2.15rem; font-weight:800; line-height:1.05; }
+.stat .l { display:block; margin-top:8px; font-family:ui-monospace,Consolas,monospace; font-size:11px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; }
+.chart { display:flex; align-items:flex-end; gap:8px; height:190px; width:min(640px,100%); margin-top:10px; }
+.chart-wrap { width:min(640px,100%); }
+.chart-wrap .chart { width:100%; }
+.col { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:6px; min-width:0; height:100%; }
+.col .bar { width:100%; max-width:44px; border-radius:8px 8px 0 0; background:var(--accent); }
+.col span { font-size:12px; color:var(--muted); font-family:ui-monospace,Consolas,monospace; }
+.col b { font-size:13px; }
+.chart-hours { height:130px; margin-top:26px; }
+.chart-hours .col .bar { background:var(--accent2); max-width:22px; border-radius:5px 5px 0 0; }
+.chart-hours .col span { font-size:10px; }
+ol.top { list-style:none; margin:0; padding:0; width:min(640px,100%); display:grid; gap:12px; text-align:left; }
+ol.top li { display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+.rank { font-family:ui-monospace,Consolas,monospace; color:var(--accent); font-weight:700; width:1.4em; }
+.repo-name { font-weight:700; min-width:130px; }
+.bar-track { flex:1; height:10px; border-radius:99px; background:#21262d; overflow:hidden; }
+.bar-fill { display:block; height:100%; background:var(--accent3); border-radius:99px; }
+ol.top b { font-variant-numeric:tabular-nums; }
+.note { color:var(--muted); font-size:.92rem; max-width:58ch; margin-top:22px; line-height:1.6; }
+a { color:var(--accent); }
+.nav { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:space-between; padding:16px 20px calc(16px + env(safe-area-inset-bottom)); z-index:10; }
+.nav button { width:52px; height:52px; border-radius:50%; border:1px solid var(--line); background:var(--panel); color:var(--ink); font-size:22px; cursor:pointer; }
+.nav button:hover { border-color:var(--accent); color:var(--accent); }
+.nav button:disabled { opacity:.35; cursor:default; }
+:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<div class="progress" id="progress" role="tablist" aria-label="Slides du Wrapped"></div>
+
+<section class="slide on">
+<p class="kicker">GitHub Wrapped — 2026</p>
+<h1>« Fidèle du mardi »</h1>
+<p class="big">72</p>
+<p class="sub">commits publics cette année</p>
+</section>
+
+<section class="slide">
+<p class="kicker">Activité</p>
+<h2>Tu as tenu le rythme</h2>
+<div class="stats">
+<div class="stat"><span class="v">9</span><span class="l">jours actifs</span></div>
+<div class="stat"><span class="v">2 j</span><span class="l">record de série</span></div>
+<div class="stat"><span class="v">24 novembre</span><span class="l">plus gros jour · 20 commits</span></div>
+</div>
+</section>
+
+<section class="slide">
+<p class="kicker">Rythme</p>
+<h2>mardi · 8 h</h2>
+<div class="chart-wrap">
+<div class="chart" aria-label="Commits par jour de semaine"><div class="col"><div class="bar" style="height:12px"></div><span>lun</span><b>2</b></div><div class="col"><div class="bar" style="height:120px"></div><span>mar</span><b>20</b></div><div class="col"><div class="bar" style="height:3px"></div><span>mer</span><b>0</b></div><div class="col"><div class="bar" style="height:96px"></div><span>jeu</span><b>16</b></div><div class="col"><div class="bar" style="height:96px"></div><span>ven</span><b>16</b></div><div class="col"><div class="bar" style="height:90px"></div><span>sam</span><b>15</b></div><div class="col"><div class="bar" style="height:18px"></div><span>dim</span><b>3</b></div></div>
+<div class="chart chart-hours" aria-label="Commits par heure, heure de Paris"><div class="col hour" title="0 h : 5"><div class="bar" style="height:26px"></div><span>0</span></div><div class="col hour" title="1 h : 6"><div class="bar" style="height:32px"></div><span>1</span></div><div class="col hour" title="2 h : 1"><div class="bar" style="height:5px"></div><span>2</span></div><div class="col hour" title="3 h : 0"><div class="bar" style="height:2px"></div><span>3</span></div><div class="col hour" title="4 h : 0"><div class="bar" style="height:2px"></div><span>4</span></div><div class="col hour" title="5 h : 0"><div class="bar" style="height:2px"></div><span>5</span></div><div class="col hour" title="6 h : 0"><div class="bar" style="height:2px"></div><span>6</span></div><div class="col hour" title="7 h : 0"><div class="bar" style="height:2px"></div><span>7</span></div><div class="col hour" title="8 h : 16"><div class="bar" style="height:84px"></div><span>8</span></div><div class="col hour" title="9 h : 0"><div class="bar" style="height:2px"></div><span>9</span></div><div class="col hour" title="10 h : 0"><div class="bar" style="height:2px"></div><span>10</span></div><div class="col hour" title="11 h : 0"><div class="bar" style="height:2px"></div><span>11</span></div><div class="col hour" title="12 h : 0"><div class="bar" style="height:2px"></div><span>12</span></div><div class="col hour" title="13 h : 1"><div class="bar" style="height:5px"></div><span>13</span></div><div class="col hour" title="14 h : 0"><div class="bar" style="height:2px"></div><span>14</span></div><div class="col hour" title="15 h : 2"><div class="bar" style="height:11px"></div><span>15</span></div><div class="col hour" title="16 h : 4"><div class="bar" style="height:21px"></div><span>16</span></div><div class="col hour" title="17 h : 4"><div class="bar" style="height:21px"></div><span>17</span></div><div class="col hour" title="18 h : 3"><div class="bar" style="height:16px"></div><span>18</span></div><div class="col hour" title="19 h : 10"><div class="bar" style="height:53px"></div><span>19</span></div><div class="col hour" title="20 h : 1"><div class="bar" style="height:5px"></div><span>20</span></div><div class="col hour" title="21 h : 1"><div class="bar" style="height:5px"></div><span>21</span></div><div class="col hour" title="22 h : 16"><div class="bar" style="height:84px"></div><span>22</span></div><div class="col hour" title="23 h : 2"><div class="bar" style="height:11px"></div><span>23</span></div></div>
+</div>
+<p class="note">Heure la plus active : <b>8 h</b> (heure de Paris, 16 commits). Part de nuit (22 h – 5 h) : 42 % · week-ends : 25 %.</p>
+</section>
+
+<section class="slide">
+<p class="kicker">Top dépôts</p>
+<h2>Tes scènes de l'année</h2>
+<ol class="top"><li><span class="rank">1</span><span class="repo-name">begy02300</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><b>32</b></li><li><span class="rank">2</span><span class="repo-name">GitHub-Desk</span><span class="bar-track"><span class="bar-fill" style="width:94%"></span></span><b>30</b></li><li><span class="rank">3</span><span class="repo-name">adb-toolkit</span><span class="bar-track"><span class="bar-fill" style="width:16%"></span></span><b>5</b></li><li><span class="rank">4</span><span class="repo-name">pixel-lab-snt</span><span class="bar-track"><span class="bar-fill" style="width:9%"></span></span><b>3</b></li><li><span class="rank">5</span><span class="repo-name">deporte-motor</span><span class="bar-track"><span class="bar-fill" style="width:6%"></span></span><b>2</b></li></ol>
+<p class="note">Commits comptés par dépôt, bots exclus. Seuls les dépôts publics sont nommés ici.</p>
+</section>
+
+<section class="slide">
+<p class="kicker">Genres</p>
+<h2>Tes langages de l'année</h2>
+<ol class="top"><li><span class="rank">1</span><span class="repo-name">HTML</span><span class="bar-track"><span class="bar-fill" style="width:40%"></span></span><b>40 %</b></li><li><span class="rank">2</span><span class="repo-name">Python</span><span class="bar-track"><span class="bar-fill" style="width:27%"></span></span><b>27 %</b></li><li><span class="rank">3</span><span class="repo-name">JavaScript</span><span class="bar-track"><span class="bar-fill" style="width:25%"></span></span><b>25 %</b></li></ol>
+<p class="note">Répartition en octets de code sur tes dépôts publics.</p>
+</section>
+
+<section class="slide">
+<p class="kicker">Bilan 2026</p>
+<h2>octobre a tout emporté</h2>
+<p class="sub">32 commits — ton mois le plus actif, porté par mardi vers 8 h.</p>
+<p class="note">Méthode : commits publics, comptés sur tes dépôts (bots exclus, doublons retirés), heures en Europe/Paris. Les noms de dépôts privés ne sont jamais affichés.<br><a href="../">Retour au site</a> · <a href="https://github.com/BEGY02300">Profil GitHub</a></p>
+</section>
+
+<nav class="nav" aria-label="Navigation entre les slides">
+<button type="button" id="prev" aria-label="Slide précédente">←</button>
+<button type="button" id="next" aria-label="Slide suivante">→</button>
+</nav>
+
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+  var bar = document.getElementById("progress");
+  var current = 0;
+  slides.forEach(function (_, i) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-label", "Aller à la slide " + (i + 1));
+    b.addEventListener("click", function () { go(i); });
+    bar.appendChild(b);
+  });
+  var dots = Array.prototype.slice.call(bar.children);
+  function go(i) {
+    current = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach(function (s, j) { s.classList.toggle("on", j === current); });
+    dots.forEach(function (d, j) { d.classList.toggle("on", j === current); });
+    document.getElementById("prev").disabled = current === 0;
+    document.getElementById("next").disabled = current === slides.length - 1;
+  }
+  document.getElementById("prev").addEventListener("click", function () { go(current - 1); });
+  document.getElementById("next").addEventListener("click", function () { go(current + 1); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(current + 1); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); go(current - 1); }
+  });
+  var startParam = Number(new URLSearchParams(location.search).get("slide"));
+  go(Number.isFinite(startParam) ? startParam : 0);
+})();
+</script>
+</body>
+</html>
