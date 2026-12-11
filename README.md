@@ -25,7 +25,7 @@ Je m'appelle Auguste, je vis en France et j'apprends le développement en constr
 ## Activité
 
 <!-- ACTIVITY-START -->
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/wrapped-dark.svg"><img alt="GitHub Wrapped 2026 : 24 commits, 34 jours actifs, record de série 3 jours, jour le plus actif dimanche, langage principal HTML" src="assets/profile/wrapped-light.svg" width="100%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/wrapped-dark.svg"><img alt="GitHub Wrapped 2026 : 24 commits, 35 jours actifs, record de série 3 jours, jour le plus actif dimanche, langage principal HTML" src="assets/profile/wrapped-light.svg" width="100%"></picture>
 <!-- ACTIVITY-END -->
 
 ## Hors écran
@@ -37,6 +37,6 @@ Je m'appelle Auguste, je vis en France et j'apprends le développement en constr
 
 <div align="center">
 <!-- UPDATED-START -->
-<sub>Mis à jour automatiquement à chaque changement — dernière génération le 11 décembre 2026 à 20:20.</sub>
+<sub>Mis à jour automatiquement à chaque changement — dernière génération le 11 décembre 2026 à 20:23.</sub>
 <!-- UPDATED-END -->
 </div>
