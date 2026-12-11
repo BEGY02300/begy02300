@@ -26,8 +26,7 @@ on:
       - "README.md"
       - ".github/scripts/update-readme.mjs"
       - ".github/workflows/update-profile.yml"
-      - "assets/profile/banner.svg"
-      - "assets/profile/hors-ecran-*.svg"
+      - "assets/profile/**"
   # Filet de sécurité quotidien : si un webhook est manqué, le profil se
   # resynchronise quand même sous 24 h.
   schedule:

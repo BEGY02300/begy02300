@@ -67,6 +67,10 @@ Pages Functions dans `functions/`.
 
 Le README du profil (`README.md`) est régénéré par `.github/scripts/update-readme.mjs`
 (les sections entre marqueurs `PINNED-REPOS`, `ACTIVITY` et `UPDATED` uniquement).
+Tous les visuels sont générés depuis l'API GitHub : bannière clair/sombre avec grille de
+contributions réelle, cartes projets avec activité de commits par dépôt (16 semaines),
+bandeau « GitHub Wrapped » de l'année (commits, jours actifs, jour le plus actif, langage n°1)
+et scène « Hors écran » animée (voiture, avion, drapeau, jauge), en variantes clair/sombre.
 Le workflow `update-profile.yml` se déclenche sur push dans ce dépôt, chaque jour à 06:00 UTC
 (filet de sécurité) et sur `workflow_dispatch`.
 

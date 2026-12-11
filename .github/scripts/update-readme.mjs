@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 const LOGIN = "BEGY02300";
 const README = "README.md";
 const OUT_DIR = "assets/profile";
+const SANS = `-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif`;
+const MONO = `ui-monospace, Consolas, monospace`;
 
 // ---------- Utilitaires ----------
 
@@ -73,6 +75,51 @@ function streaks(days) {
   return { current, longest };
 }
 
+function wrap(text, max, maxLines) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = "";
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (next.length <= max) cur = next;
+    else {
+      if (cur) lines.push(cur);
+      cur = w;
+    }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    lines[maxLines - 1] = lines[maxLines - 1].slice(0, max - 1).trimEnd() + "…";
+  }
+  return lines;
+}
+
+const sanitizeColor = (color, fallback) =>
+  /^#[0-9a-f]{6}$/i.test(color || "") ? color : fallback;
+
+const THEMES = {
+  light: {
+    bg: "#ffffff",
+    border: "#d1d9e0",
+    ink: "#1f2328",
+    muted: "#59636e",
+    accent: "#0969da",
+    track: "#d8dee4",
+    dim: "#57606a",
+  },
+  dark: {
+    bg: "#0d1117",
+    border: "#30363d",
+    ink: "#e6edf3",
+    muted: "#8b949e",
+    accent: "#58a6ff",
+    track: "#2b333f",
+    dim: "#6e7681",
+  },
+};
+const themeOf = (theme) => THEMES[theme] || THEMES.dark;
+
 // ---------- Données GitHub ----------
 
 async function loadProfile() {
@@ -133,7 +180,7 @@ async function loadProfile() {
 
   const days = u.contributionsCollection.contributionCalendar.weeks
     .flatMap((w) => w.contributionDays)
-    .map((x) => ({ date: x.date, count: x.contributionCount }))
+    .map((x) => ({ date: x.date, count: x.count ?? x.contributionCount }))
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 
   return {
@@ -142,14 +189,22 @@ async function loadProfile() {
     languages,
     repoCount: u.repositories.totalCount,
     streak: streaks(days),
+    days,
   };
 }
 
-const REPO_FIELDS = `name description url homepageUrl stargazerCount pushedAt primaryLanguage { name color }`;
+const REPO_FIELDS = `
+  name description url homepageUrl stargazerCount pushedAt
+  primaryLanguage { name color }
+  languages(first: 5, orderBy: { field: SIZE, direction: DESC }) {
+    edges { size node { name color } }
+  }
+  defaultBranchRef {
+    target { ... on Commit { history(first: 100) { nodes { committedDate } } } }
+  }`;
 
-// Règle d'affichage des projets : les dépôts épinglés sur le profil d'abord (dans l'ordre
-// choisi sur GitHub), puis tous les autres dépôts publics triés par étoiles décroissantes,
-// puis par dernier push le plus récent. Plafond de 6, comme la limite d'épinglage GitHub.
+// Règle d'affichage des projets : épinglés d'abord (dans l'ordre choisi sur GitHub),
+// puis les autres dépôts publics par étoiles décroissantes, puis push le plus récent.
 export function sortProjects(pinned, all) {
   const pinnedNames = new Set(pinned.map((r) => r.name));
   const rest = all
@@ -173,47 +228,235 @@ async function projectRepos() {
   return sortProjects(d.user.pinnedItems.nodes, d.user.repositories.nodes);
 }
 
-// ---------- Blocs Markdown générés ----------
-
-export function projectsMarkdown(repos) {
-  if (!repos.length) return "_Aucun projet à afficher pour le moment._";
-  return repos
-    .map((r) => {
-      const description = (r.description || "Pas de description pour le moment.")
-        .replace(/\s+/g, " ")
-        .replace(/\|/g, "\\|")
-        .trim();
-      const meta = [];
-      if (r.primaryLanguage?.name) meta.push(esc(r.primaryLanguage.name));
-      meta.push(`★ ${nf.format(r.stargazerCount || 0)}`);
-      if (r.pushedAt) meta.push(esc(relTime(r.pushedAt)));
-      if (r.homepageUrl && /^https:\/\//i.test(r.homepageUrl)) {
-        meta.push(`[Site](${esc(r.homepageUrl)})`);
-      }
-      const head = `- **[${esc(r.name)}](${esc(r.url)})** — ${esc(description)}`;
-      return meta.length ? `${head}\n  <sub>${meta.join(" · ")}</sub>` : head;
-    })
-    .join("\n");
+export function repoLanguages(repo) {
+  const edges = repo?.languages?.edges || [];
+  if (edges.length) {
+    return edges.map((e) => ({
+      name: e.node.name,
+      color: e.node.color || "#8b949e",
+      size: e.size || 0,
+    }));
+  }
+  if (repo?.primaryLanguage) {
+    return [
+      {
+        name: repo.primaryLanguage.name,
+        color: repo.primaryLanguage.color || "#8b949e",
+        size: 1,
+      },
+    ];
+  }
+  return [];
 }
 
-export function activityLine(profile) {
-  const currentYear = profile.years[profile.years.length - 1];
-  const parts = [];
-  if (currentYear) {
-    parts.push(
-      `**${nf.format(currentYear.commits)} commits en ${currentYear.year}**`
-    );
+export function historyDates(repo) {
+  const nodes = repo?.defaultBranchRef?.target?.history?.nodes || [];
+  return nodes.map((n) => n.committedDate).filter(Boolean);
+}
+
+// Commits par semaine sur les `weeks` dernières semaines, de la plus ancienne à la plus récente.
+export function bucketCommits(dates, now = new Date(), weeks = 16) {
+  const buckets = new Array(weeks).fill(0);
+  const weekMs = 7 * 24 * 3600 * 1000;
+  for (const value of dates || []) {
+    const time = Date.parse(value);
+    if (!Number.isFinite(time)) continue;
+    const ageWeeks = Math.floor((now.getTime() - time) / weekMs);
+    if (ageWeeks < 0) buckets[weeks - 1]++;
+    else if (ageWeeks < weeks) buckets[weeks - 1 - ageWeeks]++;
   }
-  parts.push(
-    `série en cours de **${nf.format(profile.streak.current)} j** (record ${nf.format(profile.streak.longest)} j)`
-  );
-  const topLangs = profile.languages.slice(0, 3);
-  if (topLangs.length) {
-    parts.push(
-      topLangs.map((l) => `${esc(l.name)} ${Math.round(l.pct)} %`).join(" · ")
-    );
+  return buckets;
+}
+
+// ---------- Stats « Wrapped » ----------
+
+const WEEKDAY_NAMES = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+
+export function computeWrappedStats(profile, repos = []) {
+  const days = profile?.days || [];
+  const yearEntry = profile?.years?.[profile.years.length - 1];
+  const weekdayCounts = new Array(7).fill(0);
+  let bestDay = { date: "", count: 0 };
+  let activeDays = 0;
+
+  for (const day of days) {
+    const count = day.count || 0;
+    if (count > 0) activeDays++;
+    if (count > bestDay.count) bestDay = { date: day.date, count };
+    const parsed = new Date(`${day.date}T00:00:00Z`);
+    if (!Number.isNaN(parsed.getTime())) weekdayCounts[parsed.getUTCDay()] += count;
   }
-  return parts.join(" · ");
+
+  let busiestIndex = 0;
+  weekdayCounts.forEach((count, i) => {
+    if (count > weekdayCounts[busiestIndex]) busiestIndex = i;
+  });
+
+  const topLanguage = profile?.languages?.[0] || null;
+  return {
+    year: yearEntry?.year ?? new Date().getUTCFullYear(),
+    commits: yearEntry?.commits ?? 0,
+    activeDays,
+    streakCurrent: profile?.streak?.current ?? 0,
+    streakLongest: profile?.streak?.longest ?? 0,
+    busiestWeekday: WEEKDAY_NAMES[busiestIndex],
+    busiestWeekdayCount: weekdayCounts[busiestIndex] || 0,
+    bestDayCount: bestDay.count,
+    bestDayDate: bestDay.date,
+    topLanguage: topLanguage?.name || "—",
+    topLanguagePct: Math.round(topLanguage?.pct || 0),
+    repoCount: profile?.repoCount ?? repos.length,
+    starCount: (repos || []).reduce((sum, r) => sum + (r.stargazerCount || 0), 0),
+  };
+}
+
+// ---------- Bannière générée (grille de contributions réelle) ----------
+
+export function buildBannerSvg(profile, theme = "dark") {
+  const c = themeOf(theme);
+  const days = (profile?.days || []).slice(-182);
+  let cells = "";
+  for (let col = 0; col < 26; col++) {
+    for (let row = 0; row < 7; row++) {
+      const day = days[col * 7 + row];
+      const count = day?.count || 0;
+      const x = 728 + col * 16;
+      const y = 88 + row * 16;
+      const opacity = count === 0 ? 0 : count === 1 ? 0.38 : count === 2 ? 0.62 : count === 3 ? 0.85 : 1;
+      const fill = count === 0 ? c.track : c.accent;
+      const anim =
+        count > 0
+          ? `<animate attributeName="opacity" values="${opacity};${Math.min(1, opacity + 0.3)};${opacity}" dur="3.4s" begin="${(((col + row) % 12) * 0.22).toFixed(2)}s" repeatCount="indefinite"/>`
+          : "";
+      cells += `<rect x="${x}" y="${y}" width="12" height="12" rx="3" fill="${fill}" opacity="${opacity}">${anim}</rect>`;
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="Auguste BEGY02300, je crée je teste je recommence">
+<rect width="1200" height="300" fill="${c.bg}"/>
+<rect x="0" y="0" width="10" height="300" fill="${c.accent}"/>
+<text x="56" y="84" font-family="${MONO}" font-size="15" letter-spacing="3" fill="${c.muted}">AUGUSTE — PARIS, FRANCE</text>
+<text x="52" y="182" font-family="'Arial Narrow', 'Helvetica Neue', Arial, sans-serif" font-size="116" font-weight="800" letter-spacing="-1" fill="${c.ink}">BEGY02300</text>
+<text x="56" y="228" font-family="${MONO}" font-size="18" letter-spacing="2" fill="${c.muted}">JE CRÉE, JE TESTE, JE RECOMMENCE.</text>
+<text x="56" y="264" font-family="${MONO}" font-size="14" letter-spacing="2" fill="${c.accent}">WEB · IA LOCALE · IMPRESSION 3D</text>
+${cells}
+</svg>
+`;
+}
+
+// ---------- Cartes projets générées ----------
+
+export function buildProjectCardSvg(repo, theme = "dark", now = new Date()) {
+  const c = themeOf(theme);
+  const W = 490;
+  const H = 190;
+  const description = (repo.description || "Pas de description pour le moment.").replace(/\s+/g, " ");
+  const lines = wrap(description, 58, 2);
+  const langName = repo.primaryLanguage?.name || "";
+  const langColor = sanitizeColor(repo.primaryLanguage?.color, c.muted);
+  const buckets = bucketCommits(historyDates(repo), now, 16);
+  const maxBucket = Math.max(...buckets, 1);
+  const baseY = 124;
+  const maxBarH = 34;
+
+  let bars = `<rect x="20" y="${baseY - maxBarH}" width="304" height="${maxBarH}" rx="4" fill="${c.track}"/>`;
+  buckets.forEach((count, i) => {
+    const h = count > 0 ? Math.max(4, Math.round((count / maxBucket) * maxBarH)) : 3;
+    const x = 20 + i * 19;
+    const y = baseY - h;
+    const opacity = count > 0 ? 0.45 + 0.55 * (count / maxBucket) : 0.25;
+    const begin = (i * 0.05).toFixed(2);
+    bars += `<rect x="${x}" y="${y}" width="14" height="${h}" rx="3" fill="${c.accent}" opacity="${opacity.toFixed(2)}"><animate attributeName="height" values="0;${h}" dur="0.7s" begin="${begin}s" fill="freeze"/><animate attributeName="y" values="${baseY};${y}" dur="0.7s" begin="${begin}s" fill="freeze"/></rect>`;
+  });
+
+  const langs = repoLanguages(repo);
+  const totalSize = langs.reduce((sum, l) => sum + l.size, 0) || 0;
+  let langBar = "";
+  let cursorX = 20;
+  if (totalSize > 0) {
+    for (const lang of langs) {
+      const w = Math.max(2, ((lang.size / totalSize) * 450));
+      langBar += `<rect x="${cursorX.toFixed(1)}" y="164" width="${w.toFixed(1)}" height="6" fill="${sanitizeColor(lang.color, c.muted)}"/>`;
+      cursorX += w;
+    }
+  }
+
+  const domain = (repo.homepageUrl || "").replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  const rel = repo.pushedAt ? relTime(repo.pushedAt) : "";
+
+  let s = "";
+  s += `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="10" fill="${c.bg}" stroke="${c.border}"/>`;
+  s += `<text x="20" y="36" font-family="${SANS}" font-size="18" font-weight="700" fill="${c.ink}">${esc(repo.name)}</text>`;
+  s += `<text x="470" y="36" text-anchor="end" font-family="${MONO}" font-size="14" fill="${c.muted}">★ ${nf.format(repo.stargazerCount || 0)}</text>`;
+  lines.forEach((line, i) => {
+    s += `<text x="20" y="${66 + i * 20}" font-family="${SANS}" font-size="13" fill="${c.dim}">${esc(line)}</text>`;
+  });
+  s += bars;
+  s += `<line x1="20" y1="${baseY}" x2="324" y2="${baseY}" stroke="${c.border}" stroke-width="1"/>`;
+  if (langName) {
+    s += `<circle cx="344" cy="100" r="5" fill="${langColor}"/><text x="356" y="105" font-family="${MONO}" font-size="12" fill="${c.ink}">${esc(langName)}</text>`;
+  }
+  if (rel) s += `<text x="340" y="126" font-family="${MONO}" font-size="12" fill="${c.muted}">${esc(rel)}</text>`;
+  if (domain) {
+    s += `<text x="340" y="148" font-family="${MONO}" font-size="11" fill="${c.accent}">${esc(domain.length > 24 ? `${domain.slice(0, 23)}…` : domain)}</text>`;
+  }
+  s += langBar;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Projet ${esc(repo.name)} : ${esc(description)}">
+${s}
+</svg>
+`;
+}
+
+function projectsPictureBlock(repos) {
+  if (!repos.length) return "_Aucun projet à afficher pour le moment._";
+  const items = repos.map((r, i) => {
+    const width = repos.length % 2 === 1 && i === repos.length - 1 ? "100%" : "49%";
+    const alt = `Projet ${r.name} — ${(r.description || "").replace(/\s+/g, " ").slice(0, 120)}`;
+    return `<a href="${esc(r.url)}"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-${i}-dark.svg"><img alt="${esc(alt)}" src="assets/profile/project-${i}-light.svg" width="${width}"></picture></a>`;
+  });
+  return `<div align="center">\n${items.join("\n")}\n</div>`;
+}
+
+// ---------- Bandeau « GitHub Wrapped » ----------
+
+export function buildWrappedSvg(stats, theme = "dark") {
+  const c = themeOf(theme);
+  const tiles = [
+    { value: nf.format(stats.activeDays), labelA: "JOURS ACTIFS", labelB: "12 derniers mois" },
+    { value: `${nf.format(stats.streakLongest)} j`, labelA: "RECORD DE SÉRIE", labelB: `série en cours : ${nf.format(stats.streakCurrent)} j` },
+    { value: stats.busiestWeekday, labelA: "JOUR LE PLUS ACTIF", labelB: `${nf.format(stats.busiestWeekdayCount)} commits en 12 mois` },
+    { value: `${stats.topLanguage} ${stats.topLanguagePct} %`, labelA: "LANGAGE N°1", labelB: "des dépôts publics" },
+  ];
+  const tileX = [368, 528, 688, 848];
+  let tilesSvg = "";
+  tiles.forEach((tile, i) => {
+    const x = tileX[i];
+    const begin = (0.25 + i * 0.18).toFixed(2);
+    const valueSize = tile.value.length > 12 ? 22 : tile.value.length > 7 ? 26 : 34;
+    tilesSvg += `<g><animate attributeName="opacity" values="0;1" dur="0.6s" begin="${begin}s" fill="freeze"/><animateTransform attributeName="transform" type="translate" values="0 14;0 0" dur="0.6s" begin="${begin}s" fill="freeze"/>`;
+    if (i > 0) tilesSvg += `<line x1="${x - 24}" y1="58" x2="${x - 24}" y2="158" stroke="${c.border}" stroke-width="1"/>`;
+    tilesSvg += `<text x="${x}" y="106" font-family="${SANS}" font-size="${valueSize}" font-weight="700" fill="${c.ink}">${esc(tile.value)}</text>`;
+    tilesSvg += `<text x="${x}" y="134" font-family="${MONO}" font-size="12" letter-spacing="1.5" fill="${c.accent}">${esc(tile.labelA)}</text>`;
+    tilesSvg += `<text x="${x}" y="156" font-family="${MONO}" font-size="12" fill="${c.muted}">${esc(tile.labelB)}</text>`;
+    tilesSvg += `</g>`;
+  });
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="190" viewBox="0 0 1000 190" role="img" aria-label="GitHub Wrapped ${stats.year} : ${nf.format(stats.commits)} commits, ${nf.format(stats.activeDays)} jours actifs, record de série ${nf.format(stats.streakLongest)} jours, langage principal ${esc(stats.topLanguage)}">
+<rect x="0.5" y="0.5" width="999" height="189" rx="12" fill="${c.bg}" stroke="${c.border}"/>
+<g><animate attributeName="opacity" values="0;1" dur="0.6s" fill="freeze"/>
+<text x="36" y="52" font-family="${MONO}" font-size="15" letter-spacing="3" fill="${c.accent}">GITHUB WRAPPED — ${stats.year}</text>
+<text x="36" y="124" font-family="${SANS}" font-size="74" font-weight="800" fill="${c.ink}">${nf.format(stats.commits)}</text>
+<text x="36" y="154" font-family="${MONO}" font-size="13" letter-spacing="2" fill="${c.muted}">COMMITS CETTE ANNÉE</text>
+<text x="36" y="176" font-family="${MONO}" font-size="12" fill="${c.muted}">${nf.format(stats.repoCount)} dépôts publics · ★ ${nf.format(stats.starCount)}</text>
+</g>
+${tilesSvg}
+</svg>
+`;
+}
+
+function wrappedPictureBlock(stats) {
+  const alt = `GitHub Wrapped ${stats.year} : ${nf.format(stats.commits)} commits, ${nf.format(stats.activeDays)} jours actifs, record de série ${nf.format(stats.streakLongest)} jours, jour le plus actif ${stats.busiestWeekday}, langage principal ${stats.topLanguage}`;
+  return `<picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/wrapped-dark.svg"><img alt="${esc(alt)}" src="assets/profile/wrapped-light.svg" width="100%"></picture>`;
 }
 
 export function updatedLine(date = new Date()) {
@@ -225,72 +468,48 @@ export function updatedLine(date = new Date()) {
   return `<sub>Mis à jour automatiquement à chaque changement — dernière génération le ${esc(when)}.</sub>`;
 }
 
-// ---------- Bannière (statique, papier crème comme le site en thème clair) ----------
+// ---------- Hors écran : scène animée ----------
 
-export function buildBannerSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="Auguste BEGY02300, je crée je teste je recommence">
-<rect width="1200" height="300" fill="#fffceb"/>
-<rect x="0" y="0" width="12" height="300" fill="#1477d4"/>
-<text x="72" y="150" font-family="Caveat, 'Segoe Print', cursive" font-size="104" fill="#26231f">Auguste</text>
-<text x="76" y="205" font-family="ui-monospace, Consolas, monospace" font-size="21" letter-spacing="3" fill="#5f5a4d">BEGY02300 — JE CRÉE, JE TESTE, JE RECOMMENCE.</text>
-<text x="1128" y="64" text-anchor="end" font-family="ui-monospace, Consolas, monospace" font-size="17" letter-spacing="2" fill="#5f5a4d">PARIS, FRANCE</text>
-<text x="1128" y="258" text-anchor="end" font-family="ui-monospace, Consolas, monospace" font-size="17" letter-spacing="2" fill="#1477d4">WEB · IA LOCALE · IMPRESSION 3D</text>
-</svg>
-`;
-}
-
-// ---------- Hors écran (seule animation de la page, douce et en boucle) ----------
-
-const HORS_ECRAN_THEMES = {
-  light: { ink: "#26231f", muted: "#6b675c", accent: "#1477d4", line: "#d7d1c0" },
-  dark: { ink: "#e6edf3", muted: "#8b949e", accent: "#58a6ff", line: "#30363d" },
-};
-
-export function buildHorsEcranSvg(theme = "light") {
-  const c = HORS_ECRAN_THEMES[theme] || HORS_ECRAN_THEMES.light;
-  const font = "font-family=\"-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif\"";
-  // Damier dessiné à la main : 4 colonnes × 2 rangées.
+export function buildHorsEcranSvg(theme = "dark") {
+  const c = themeOf(theme);
   let checks = "";
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < 4; col++) {
       if ((row + col) % 2 === 0) {
-        checks += `<rect x="${138 + col * 17}" y="${34 + row * 17}" width="17" height="17" fill="${c.ink}"/>`;
+        checks += `<rect x="${112 + col * 17}" y="${64 + row * 17}" width="17" height="17" fill="${c.ink}"/>`;
       }
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="170" viewBox="0 0 1000 170" role="img" aria-label="Hors écran : sport automobile, simulation de vol, jeux de simulation et de gestion, aviation">
-<defs>
-<path id="vol" d="M408 76 Q500 16 592 76" fill="none"/>
-</defs>
-<line x1="333" y1="34" x2="333" y2="136" stroke="${c.line}" stroke-width="2"/>
-<line x1="666" y1="34" x2="666" y2="136" stroke="${c.line}" stroke-width="2"/>
-<g stroke="${c.muted}" stroke-width="3" stroke-linecap="round">
-<line x1="104" y1="44" x2="128" y2="44"><animate attributeName="opacity" values="1;.35;1" dur="2.4s" repeatCount="indefinite"/></line>
-<line x1="98" y1="58" x2="128" y2="58"><animate attributeName="opacity" values=".35;1;.35" dur="2.4s" repeatCount="indefinite"/></line>
-<line x1="108" y1="72" x2="128" y2="72"><animate attributeName="opacity" values="1;.35;1" dur="2.4s" begin="0.8s" repeatCount="indefinite"/></line>
+  const wheel = (cx) =>
+    `<g transform="translate(${cx} 28)"><g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="0.7s" repeatCount="indefinite"/><circle r="10" fill="none" stroke="${c.ink}" stroke-width="4"/><line x1="-9" y1="0" x2="9" y2="0" stroke="${c.accent}" stroke-width="3"/><line x1="0" y1="-9" x2="0" y2="9" stroke="${c.accent}" stroke-width="3"/></g></g>`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="210" viewBox="0 0 1000 210" role="img" aria-label="Hors écran : sport automobile, simulation de vol et aviation, jeux de simulation et de gestion">
+<defs><path id="vol" d="M168 88 C400 12 600 12 806 80" fill="none"/></defs>
+<line x1="24" y1="150" x2="976" y2="150" stroke="${c.border}" stroke-width="2"/>
+<line x1="24" y1="159" x2="976" y2="159" stroke="${c.muted}" stroke-width="3" stroke-dasharray="18 14" opacity="0.7"><animate attributeName="stroke-dashoffset" from="0" to="-64" dur="1.1s" repeatCount="indefinite"/></line>
+<path d="M212 86 C420 12 600 12 806 80" fill="none" stroke="${c.muted}" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" opacity="0.85"><animate attributeName="stroke-dashoffset" from="0" to="-18" dur="1.6s" repeatCount="indefinite"/></path>
+<g transform="translate(212 86)" fill="${c.accent}">
+<path d="M0 -24 L8 -2 L26 13 L26 22 L6 16 L6 30 L14 36 L14 43 L0 39 L-14 43 L-14 36 L-6 30 L-6 16 L-26 22 L-26 13 L-8 -2 Z"><animateMotion dur="13s" repeatCount="indefinite" rotate="auto" path="M0 0 C208 -74 388 -74 594 -6"/></path>
 </g>
-<line x1="138" y1="30" x2="138" y2="92" stroke="${c.ink}" stroke-width="4" stroke-linecap="round"/>
+<line x1="112" y1="62" x2="112" y2="150" stroke="${c.ink}" stroke-width="4" stroke-linecap="round"/>
+<g><animateTransform attributeName="transform" type="skewY" values="-2;2;-2" dur="3s" repeatCount="indefinite"/>
+<rect x="112" y="64" width="68" height="34" fill="none" stroke="${c.ink}" stroke-width="2"/>
 ${checks}
-<rect x="138" y="34" width="68" height="34" fill="none" stroke="${c.ink}" stroke-width="2"/>
-<text x="166" y="122" text-anchor="middle" ${font} font-size="18" font-weight="600" fill="${c.ink}">Sport automobile</text>
-<text x="166" y="146" text-anchor="middle" ${font} font-size="14" fill="${c.muted}">F1 · WRC · MotoGP · Le Mans</text>
-<path d="M408 76 Q500 16 592 76" fill="none" stroke="${c.muted}" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round" opacity="0.8">
-<animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.5s" repeatCount="indefinite"/>
-</path>
-<g fill="${c.accent}">
-<path d="M0 -16 L5 -1 L17 9 L17 15 L4 11 L4 20 L9 24 L9 28 L0 25 L-9 28 L-9 24 L-4 20 L-4 11 L-17 15 L-17 9 L-5 -1 Z">
-<animateMotion dur="8s" repeatCount="indefinite" rotate="auto" path="M408 76 Q500 16 592 76"/>
-</path>
 </g>
-<text x="500" y="122" text-anchor="middle" ${font} font-size="18" font-weight="600" fill="${c.ink}">Simulation de vol</text>
-<text x="500" y="146" text-anchor="middle" ${font} font-size="14" fill="${c.muted}">Microsoft Flight Simulator · aviation</text>
-<path d="M792 80 A42 42 0 0 1 876 80" fill="none" stroke="${c.muted}" stroke-width="3" stroke-linecap="round"/>
-<line x1="834" y1="80" x2="834" y2="48" stroke="${c.accent}" stroke-width="4" stroke-linecap="round">
-<animateTransform attributeName="transform" type="rotate" values="-32 834 80; 26 834 80; -32 834 80" dur="6s" repeatCount="indefinite"/>
-</line>
-<circle cx="834" cy="80" r="6" fill="${c.ink}"/>
-<text x="834" y="122" text-anchor="middle" ${font} font-size="18" font-weight="600" fill="${c.ink}">Simulation &amp; gestion</text>
-<text x="834" y="146" text-anchor="middle" ${font} font-size="14" fill="${c.muted}">Construire · gérer · optimiser</text>
+<path d="M876 96 A34 34 0 0 1 944 96" fill="none" stroke="${c.muted}" stroke-width="3" stroke-linecap="round"/>
+<line x1="910" y1="96" x2="910" y2="68" stroke="${c.accent}" stroke-width="4" stroke-linecap="round" transform="rotate(-24 910 96)"><animateTransform attributeName="transform" type="rotate" values="-30 910 96;24 910 96;-30 910 96" dur="5s" repeatCount="indefinite"/></line>
+<circle cx="910" cy="96" r="5" fill="${c.ink}"/>
+<g transform="translate(-170 118)"><animateTransform attributeName="transform" type="translate" values="-170 118;1030 118" dur="11s" repeatCount="indefinite"/>
+<rect x="-4" y="-6" width="30" height="6" rx="2" fill="${c.ink}"/>
+<line x1="8" y1="0" x2="14" y2="12" stroke="${c.ink}" stroke-width="4"/>
+<path d="M-2 22 L16 10 L58 3 L96 7 L128 17 L142 25 L134 29 L6 29 Z" fill="${c.accent}"/>
+<path d="M50 9 L70 -2 L92 7 Z" fill="${c.ink}" opacity="0.85"/>
+${wheel(34)}
+${wheel(108)}
+</g>
+<text x="166" y="192" text-anchor="middle" font-family="${SANS}" font-size="17" font-weight="600" fill="${c.ink}">Sport automobile</text>
+<text x="500" y="192" text-anchor="middle" font-family="${SANS}" font-size="17" font-weight="600" fill="${c.ink}">Simulation de vol</text>
+<text x="834" y="192" text-anchor="middle" font-family="${SANS}" font-size="17" font-weight="600" fill="${c.ink}">Simulation &amp; gestion</text>
 </svg>
 `;
 }
@@ -303,28 +522,39 @@ function stripUpdatedBlock(content) {
 
 async function main() {
   const [profile, projects] = await Promise.all([loadProfile(), projectRepos()]);
+  const now = new Date();
+  const stats = computeWrappedStats(profile, projects);
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  fs.writeFileSync(path.join(OUT_DIR, "banner.svg"), buildBannerSvg());
-  fs.writeFileSync(path.join(OUT_DIR, "hors-ecran-light.svg"), buildHorsEcranSvg("light"));
+  fs.writeFileSync(path.join(OUT_DIR, "banner-dark.svg"), buildBannerSvg(profile, "dark"));
+  fs.writeFileSync(path.join(OUT_DIR, "banner-light.svg"), buildBannerSvg(profile, "light"));
+  fs.writeFileSync(path.join(OUT_DIR, "wrapped-dark.svg"), buildWrappedSvg(stats, "dark"));
+  fs.writeFileSync(path.join(OUT_DIR, "wrapped-light.svg"), buildWrappedSvg(stats, "light"));
   fs.writeFileSync(path.join(OUT_DIR, "hors-ecran-dark.svg"), buildHorsEcranSvg("dark"));
+  fs.writeFileSync(path.join(OUT_DIR, "hors-ecran-light.svg"), buildHorsEcranSvg("light"));
+  projects.forEach((repo, i) => {
+    fs.writeFileSync(path.join(OUT_DIR, `project-${i}-dark.svg`), buildProjectCardSvg(repo, "dark", now));
+    fs.writeFileSync(path.join(OUT_DIR, `project-${i}-light.svg`), buildProjectCardSvg(repo, "light", now));
+  });
 
-  // Anciens visuels remplacés par le Markdown éditorial : on les retire pour ne pas
-  // laisser d'orphelins publiés sur le site.
+  // Anciens visuels remplacés : on retire les orphelins (anciennes cartes mono-thème,
+  // surplus si le nombre de projets a baissé, ancienne bannière unique).
+  const keep = new Set(projects.flatMap((_, i) => [`project-${i}-dark.svg`, `project-${i}-light.svg`]));
   for (const f of fs.readdirSync(OUT_DIR)) {
-    if (/^(project-\d+(?:-dark)?|activity|stack)\.svg$/.test(f)) {
-      fs.unlinkSync(path.join(OUT_DIR, f));
-    }
+    const obsolete =
+      /^(project-\d+(?:-(?:light|dark))?|activity|stack)\.svg$/.test(f) && !keep.has(f)
+        ? true
+        : f === "banner.svg";
+    if (obsolete) fs.unlinkSync(path.join(OUT_DIR, f));
   }
   console.log(`Visuels écrits dans ${OUT_DIR} (${projects.length} projet(s))`);
 
   const original = fs.readFileSync(README, "utf8");
-  let updated = replaceBlock(original, "PINNED-REPOS", projectsMarkdown(projects));
-  updated = replaceBlock(updated, "ACTIVITY", activityLine(profile));
-  const candidate = replaceBlock(updated, "UPDATED", updatedLine(new Date()));
+  let updated = replaceBlock(original, "PINNED-REPOS", projectsPictureBlock(projects));
+  updated = replaceBlock(updated, "ACTIVITY", wrappedPictureBlock(stats));
+  const candidate = replaceBlock(updated, "UPDATED", updatedLine(now));
 
-  // La date de génération ne doit pas provoquer un commit si rien d'autre n'a changé :
-  // sans autre évolution, on garde le README (et donc son ancienne date) tel quel.
+  // La date de génération ne doit pas provoquer un commit si rien d'autre n'a changé.
   if (stripUpdatedBlock(candidate) === stripUpdatedBlock(original)) {
     console.log("README inchangé");
     return;

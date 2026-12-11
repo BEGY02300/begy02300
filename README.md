@@ -1,5 +1,8 @@
 <div align="center">
-  <img src="assets/profile/banner.svg" alt="Auguste BEGY02300 — je crée, je teste, je recommence" width="100%" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/profile/banner-dark.svg" />
+  <img alt="Auguste BEGY02300 — je crée, je teste, je recommence" src="assets/profile/banner-light.svg" width="100%" />
+</picture>
 </div>
 
 Je m'appelle Auguste, je vis en France et j'apprends le développement en construisant des choses : des sites statiques, des scripts, des outils, et de l'IA qui tourne sur ma propre machine. Le reste du temps, j'imprime en 3D, je regarde la F1 ou je vole sur Flight Simulator.
@@ -10,22 +13,19 @@ Je m'appelle Auguste, je vis en France et j'apprends le développement en constr
 ## Je construis
 
 <!-- PINNED-REPOS-START -->
-- **[adb-toolkit](https://github.com/BEGY02300/adb-toolkit)** — Menu interactif Python pour gérer un appareil Android via ADB : connexion Wi-Fi, fichiers, APK et sauvegardes. Aucune dépendance.
-  <sub>Python · ★ 1 · il y a 3 h · [Site](https://adb-toolkit.pages.dev/)</sub>
-- **[GitHub-Desk](https://github.com/BEGY02300/GitHub-Desk)** — Application de bureau en français pour gérer les dépôts, branches, pull requests et issues GitHub sur Windows, macOS et Linux.
-  <sub>Python · ★ 1 · il y a 10 h · [Site](https://github-desk.pages.dev/)</sub>
-- **[begy02300](https://github.com/BEGY02300/begy02300)** — Mon profil GitHub et mon site personnel, hébergés en direct sur Cloudflare Pages.
-  <sub>JavaScript · ★ 0 · à l'instant · [Site](https://begy02300-8dv.pages.dev/)</sub>
-- **[pixel-lab-snt](https://github.com/BEGY02300/pixel-lab-snt)** — Site interactif SNT (2de GT) sur la photographie numérique : éditeur de pixels, inspecteur RVB, compression JPEG/PNG. Hébergé en direct sur Cloudflare Pages.
-  <sub>HTML · ★ 0 · il y a 11 h · [Site](https://pixel-lab-snt.pages.dev/)</sub>
-- **[deporte-motor](https://github.com/BEGY02300/deporte-motor)** — Présentation interactive en espagnol sur les sports mécaniques : Formule 1, WRC, DTM, Audi quattro et 24 Heures du Mans.
-  <sub>HTML · ★ 0 · il y a 11 h · [Site](https://deporte-motor.pages.dev/)</sub>
+<div align="center">
+<a href="https://github.com/BEGY02300/adb-toolkit"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-0-dark.svg"><img alt="Projet adb-toolkit — Menu interactif Python pour gérer un appareil Android via ADB : connexion Wi-Fi, fichiers, APK et sauvegardes. Aucune dé" src="assets/profile/project-0-light.svg" width="49%"></picture></a>
+<a href="https://github.com/BEGY02300/GitHub-Desk"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-1-dark.svg"><img alt="Projet GitHub-Desk — Application de bureau en français pour gérer les dépôts, branches, pull requests et issues GitHub sur Windows, macOS et " src="assets/profile/project-1-light.svg" width="49%"></picture></a>
+<a href="https://github.com/BEGY02300/begy02300"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-2-dark.svg"><img alt="Projet begy02300 — Mon profil GitHub et mon site personnel, hébergés en direct sur Cloudflare Pages." src="assets/profile/project-2-light.svg" width="49%"></picture></a>
+<a href="https://github.com/BEGY02300/pixel-lab-snt"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-3-dark.svg"><img alt="Projet pixel-lab-snt — Site interactif SNT (2de GT) sur la photographie numérique : éditeur de pixels, inspecteur RVB, compression JPEG/PNG. Hé" src="assets/profile/project-3-light.svg" width="49%"></picture></a>
+<a href="https://github.com/BEGY02300/deporte-motor"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-4-dark.svg"><img alt="Projet deporte-motor — Présentation interactive en espagnol sur les sports mécaniques : Formule 1, WRC, DTM, Audi quattro et 24 Heures du Mans." src="assets/profile/project-4-light.svg" width="100%"></picture></a>
+</div>
 <!-- PINNED-REPOS-END -->
 
 ## Activité
 
 <!-- ACTIVITY-START -->
-**24 commits en 2026** · série en cours de **2 j** (record 3 j) · HTML 41 % · Python 28 % · JavaScript 22 %
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/wrapped-dark.svg"><img alt="GitHub Wrapped 2026 : 24 commits, 34 jours actifs, record de série 3 jours, jour le plus actif dimanche, langage principal HTML" src="assets/profile/wrapped-light.svg" width="100%"></picture>
 <!-- ACTIVITY-END -->
 
 ## Hors écran
@@ -37,6 +37,6 @@ Je m'appelle Auguste, je vis en France et j'apprends le développement en constr
 
 <div align="center">
 <!-- UPDATED-START -->
-<sub>Mis à jour automatiquement à chaque changement — dernière génération le 11 décembre 2026 à 19:36.</sub>
+<sub>Mis à jour automatiquement à chaque changement — dernière génération le 11 décembre 2026 à 20:20.</sub>
 <!-- UPDATED-END -->
 </div>
