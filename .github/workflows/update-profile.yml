@@ -63,6 +63,10 @@ jobs:
           STATS_TOKEN_CONFIGURED: ${{ secrets.STATS_TOKEN != '' }}
 
       - name: Commit changes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.STATS_TOKEN }}
+          STATS_TOKEN_CONFIGURED: ${{ secrets.STATS_TOKEN != '' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
