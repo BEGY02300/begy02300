@@ -66,11 +66,24 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md assets/profile
-          if git diff --staged --quiet; then
-            echo "Aucun changement"
-          else
+          # Resynchronisation robuste : si un autre run a poussé entre-temps, on repart
+          # de origin/main et on régénère (les fichiers générés ne se mergent jamais).
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            node .github/scripts/update-readme.mjs
+            git add README.md assets/profile
+            if [ -e wrapped/index.html ]; then git add wrapped/index.html; fi
+            if git diff --staged --quiet; then
+              echo "Aucun changement"
+              exit 0
+            fi
             git commit -m "chore: update profile README"
-            git pull --rebase
-            git push
-          fi
+            if git push; then
+              exit 0
+            fi
+            echo "Push rejeté (course avec un autre run), nouvel essai $attempt/3"
+            sleep 2
+          done
+          echo "::error::Échec de push après 3 tentatives"
+          exit 1
