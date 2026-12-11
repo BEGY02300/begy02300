@@ -56,6 +56,11 @@ jobs:
         run: node .github/scripts/update-readme.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Jeton optionnel de lecture seule (tous dépôts) : s'il est présent, les
+          # statistiques incluent les commits privés (totaux uniquement, aucun nom
+          # de dépôt privé n'est jamais écrit). Absent = repli sur les publics.
+          GH_TOKEN: ${{ secrets.STATS_TOKEN }}
+          STATS_TOKEN_CONFIGURED: ${{ secrets.STATS_TOKEN != '' }}
 
       - name: Commit changes
         run: |
