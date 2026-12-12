@@ -3,6 +3,13 @@
 .env.*
 tests/
 worker/
+render/
+migrations/
+node_modules/
+profil.json
+package.json
+package-lock.json
+wrangler.toml
 .github/
 README.md
 SITE.md

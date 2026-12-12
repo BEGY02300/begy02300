@@ -2,3 +2,14 @@ name = "begy02300"
 pages_build_output_dir = "."
 compatibility_date = "2026-01-01"
 compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "begy-dashboard"
+database_id = "8602ee4f-167e-4cd4-989c-f3b902a57d29"
+
+# R2 (galerie) : binding à ajouter quand le bucket « begy-gallery » sera créé
+# (activation de R2 dans le dashboard Cloudflare requise au préalable).
+# [[r2_buckets]]
+# binding = "GALLERY"
+# bucket_name = "begy-gallery"

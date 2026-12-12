@@ -4,5 +4,6 @@
 !.env.example
 .env.exemple
 node_modules/
+.wrangler/
 ETAT.md
 MEMOIRE.md
