@@ -31,7 +31,20 @@ const IMAGE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 export function parseTags(value) {
   let raw = [];
   if (Array.isArray(value)) raw = value;
-  else if (typeof value === "string") raw = value.split(/[,;]/);
+  else if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed.startsWith("[")) {
+      // Tags stockés en JSON en base : on les relit proprement au lieu de les afficher tels quels.
+      try {
+        const parsed = JSON.parse(trimmed);
+        raw = Array.isArray(parsed) ? parsed : [trimmed];
+      } catch {
+        raw = trimmed.split(/[,;]/);
+      }
+    } else {
+      raw = trimmed.split(/[,;]/);
+    }
+  }
   const seen = new Set();
   const tags = [];
   for (const item of raw) {
@@ -127,6 +140,7 @@ export function validateProject(body, { partial = false } = {}) {
 
   if (src.coverImageId !== undefined) {
     if (src.coverImageId === null || src.coverImageId === "") clean.coverImageId = null;
+    else if (src.coverImageId === "auto:github") clean.coverImageId = "auto:github";
     else if (typeof src.coverImageId !== "string" || !IMAGE_ID_RE.test(src.coverImageId)) errors.push("coverImageId invalide");
     else clean.coverImageId = src.coverImageId;
   } else if (!partial) clean.coverImageId = null;
@@ -148,7 +162,12 @@ export function validateProject(body, { partial = false } = {}) {
 
 export function projectPublicView(row, imageIds = []) {
   if (!row) return null;
-  const coverUrl = row.cover_image_id ? `/api/gallery/${row.cover_image_id}` : null;
+  let coverUrl = null;
+  if (row.cover_image_id === "auto:github" && row.source_repo) {
+    coverUrl = `https://opengraph.githubassets.com/1/BEGY02300/${encodeURIComponent(row.source_repo)}`;
+  } else if (row.cover_image_id) {
+    coverUrl = `/api/gallery/${row.cover_image_id}`;
+  }
   return {
     id: row.id,
     title: String(row.title || ""),

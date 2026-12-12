@@ -37,9 +37,9 @@ function synthesizedProject(repo, index, override) {
     summary: repo.description || "",
     description: "",
     type: "code",
-    tags: repo.language ? [repo.language] : [],
+    tags: repo.language ? [repo.language, ...(repo.topics || [])].filter(Boolean) : [...(repo.topics || [])],
     status: "en-cours",
-    coverUrl: null,
+    coverUrl: `https://opengraph.githubassets.com/1/BEGY02300/${encodeURIComponent(repo.name)}`,
     images: [],
     links,
     pinned: Boolean(override?.pinned),
@@ -65,7 +65,9 @@ export async function onRequest(context) {
         if (row) {
           if (!row.visible) return;
           const view = projectPublicView(row, imagesByProject.get(row.id) || []);
+          if (!view.coverUrl) view.coverUrl = `https://opengraph.githubassets.com/1/BEGY02300/${encodeURIComponent(repo.name)}`;
           if (!view.summary && repo.description) view.summary = repo.description;
+          if (!view.description && repo.description) view.description = repo.description;
           if (!view.links.github) view.links.github = repo.url;
           if (!view.links.site && repo.homepageUrl) {
             const parsed = parseLinks({ site: repo.homepageUrl });

@@ -30,6 +30,7 @@ export async function fetchPublicRepos(env, overrides = new Map(), { includeHidd
         url: r.html_url,
         homepageUrl: r.homepage || "",
         language: r.language || "",
+        topics: Array.isArray(r.topics) ? r.topics : [],
         languageColor: LANGUAGE_COLORS[r.language] || "#8b949e",
         stars: r.stargazers_count || 0,
         pushedAt: r.pushed_at || "",

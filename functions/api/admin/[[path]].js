@@ -816,14 +816,20 @@ export async function onRequest(context) {
         const row = byRepo.get(repo.name);
         const override = overrides.get(repo.name);
         if (row) {
-          items.push(toAdminProject(row, imagesByProject.get(row.id) || []));
+          const item = toAdminProject(row, imagesByProject.get(row.id) || []);
+          if (!item.summary && repo.description) item.summary = repo.description;
+          if (!item.description && repo.description) item.description = repo.description;
+          if (!item.tags.length) item.tags = [repo.language, ...(repo.topics || [])].filter(Boolean);
+          if (!item.links.github) item.links.github = repo.url;
+          if (!item.links.site && repo.homepageUrl) item.links.site = parseLinks({ site: repo.homepageUrl }).site || item.links.site;
+          items.push(item);
           seen.add(row.id);
         } else {
           items.push(toAdminProject({
             id: `repo:${repo.name}`, source_repo: repo.name, title: repo.name,
-            summary: repo.description || "", description: "", type: "code",
-            tags: JSON.stringify(repo.language ? [repo.language] : []), status: "en-cours",
-            cover_image_id: null, links: JSON.stringify(parseLinks({ github: repo.url, site: repo.homepageUrl || "" })),
+            summary: repo.description || "", description: repo.description || "", type: "code",
+            tags: JSON.stringify([repo.language, ...(repo.topics || [])].filter(Boolean)), status: "en-cours",
+            cover_image_id: "auto:github", links: JSON.stringify(parseLinks({ github: repo.url, site: repo.homepageUrl || "" })),
             pinned: Boolean(override?.pinned), visible: !override?.hidden,
             sort_order: override?.sort_order ?? 1000 + index,
           }, [], true));
@@ -875,7 +881,7 @@ export async function onRequest(context) {
     const { clean, errors } = validateProject(body || {});
     if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
     if (clean.sourceRepo) return jsonResponse({ error: "Un projet GitHub se crée en l'enrichissant depuis la liste, pas à la main ici." }, 400);
-    if (clean.coverImageId && !(await imagesExist(env.DB, [clean.coverImageId]))) return jsonResponse({ error: "Image de couverture introuvable" }, 400);
+    if (clean.coverImageId && clean.coverImageId !== "auto:github" && !(await imagesExist(env.DB, [clean.coverImageId]))) return jsonResponse({ error: "Image de couverture introuvable" }, 400);
     if (clean.imageIds && !(await imagesExist(env.DB, clean.imageIds))) return jsonResponse({ error: "Image de galerie introuvable" }, 400);
     const id = randomToken(16);
     const now = nowISO();
@@ -941,16 +947,21 @@ export async function onRequest(context) {
         const defaults = {
           title: repo?.name || repoName,
           summary: repo?.description || "",
+          description: repo?.description || "",
           type: "code",
-          tags: repo?.language ? [repo.language] : [],
+          tags: [repo?.language, ...(repo?.topics || [])].filter(Boolean),
+          coverImageId: "auto:github",
           links: { github: repo?.url || "", site: repo?.homepageUrl || "" },
           pinned: Boolean(overrides.get(repoName)?.pinned),
           visible: !overrides.get(repoName)?.hidden,
           sourceRepo: repoName,
         };
-        const { clean, errors } = validateProject({ ...defaults, ...(body || {}) });
+        const merged = { ...defaults, ...(body || {}) };
+        if (!String(merged.description || "").trim()) merged.description = defaults.description || "";
+        if (!String(merged.summary || "").trim()) merged.summary = defaults.summary || "";
+        const { clean, errors } = validateProject(merged);
         if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
-        if (clean.coverImageId && !(await imagesExist(env.DB, [clean.coverImageId]))) return jsonResponse({ error: "Image de couverture introuvable" }, 400);
+        if (clean.coverImageId && clean.coverImageId !== "auto:github" && !(await imagesExist(env.DB, [clean.coverImageId]))) return jsonResponse({ error: "Image de couverture introuvable" }, 400);
         if (clean.imageIds && !(await imagesExist(env.DB, clean.imageIds))) return jsonResponse({ error: "Image de galerie introuvable" }, 400);
         projectId = randomToken(16);
         const now = nowISO();
@@ -970,7 +981,7 @@ export async function onRequest(context) {
     }
     const { clean, errors } = validateProject(body || {}, { partial: true });
     if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
-    if (clean.coverImageId && !(await imagesExist(env.DB, [clean.coverImageId]))) return jsonResponse({ error: "Image de couverture introuvable" }, 400);
+    if (clean.coverImageId && clean.coverImageId !== "auto:github" && !(await imagesExist(env.DB, [clean.coverImageId]))) return jsonResponse({ error: "Image de couverture introuvable" }, 400);
     if (clean.imageIds && !(await imagesExist(env.DB, clean.imageIds))) return jsonResponse({ error: "Image de galerie introuvable" }, 400);
     const { fields, values } = projectSets(clean);
     if (!fields.length && clean.imageIds === undefined) return jsonResponse({ error: "Rien à modifier" }, 400);
