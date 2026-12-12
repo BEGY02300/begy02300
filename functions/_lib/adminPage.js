@@ -105,7 +105,7 @@ pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:1
 <section>
 <h2>Galerie — impressions 3D</h2>
 <form id="gallery-add" class="card">
-<label>Image (JPEG, PNG ou WebP, 5 Mo max)</label>
+<label>Image (redimensionnée en WebP max 1600 px dans le navigateur, EXIF retirés, 2 Mo max)</label>
 <input type="file" name="file" accept="image/jpeg,image/png,image/webp" required>
 <label>Légende</label>
 <input name="caption" maxlength="200">
@@ -113,6 +113,7 @@ pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:1
 <select name="visibility"><option value="public">Public</option><option value="private">Privé</option></select>
 <button type="submit" class="primary">Téléverser</button>
 </form>
+<p id="gallery-storage" class="small"></p>
 <div id="gallery-list" class="card"></div>
 </section>
 
@@ -320,7 +321,7 @@ async function loadAll() {
   $("status-text").value = status.text || "";
   renderAccounts(accounts.accounts || []);
   renderProjects(projects.repositories || [], overrides.overrides || []);
-  renderGallery(gallery.items || []);
+  renderGallery(gallery.items || [], gallery.storage);
   renderSecurity(security);
 }
 
@@ -439,9 +440,15 @@ function renderProjects(repos, overrides) {
   });
 }
 
-function renderGallery(items) {
+function renderGallery(items, storage) {
   const list = $("gallery-list");
   list.textContent = "";
+  if (storage) {
+    const total = storage.totalBytes || 0;
+    const totalTxt = total >= 1048576 ? (total / 1048576).toFixed(1) + " Mo" : Math.round(total / 1024) + " Ko";
+    $("gallery-storage").textContent =
+      storage.count + "/" + storage.maxImages + " images · " + totalTxt + " utilisés (max 2 Mo par image)";
+  }
   if (!items.length) { list.appendChild(el("p", "Aucune image pour le moment.")); return; }
   items.forEach((item) => {
     const wrap = el("div", undefined); wrap.className = "item";
@@ -467,10 +474,41 @@ function renderGallery(items) {
   });
 }
 
+async function compressImageFile(file) {
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const maxSide = 1600;
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    if (bitmap.close) bitmap.close();
+    // Le canvas ne réencode que les pixels : aucune métadonnée (EXIF/GPS) ne survit.
+    let quality = 0.82;
+    let blob = null;
+    do {
+      blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+      if (blob && blob.size <= 2000000) break;
+      quality -= 0.12;
+    } while (blob && quality > 0.4);
+    if (!blob) return file;
+    return new File([blob], "image.webp", { type: "image/webp" });
+  } catch {
+    return file;
+  }
+}
+
 $("gallery-add").addEventListener("submit", async (event) => {
   event.preventDefault();
   try {
     const formData = new FormData(event.target);
+    const fileInput = event.target.querySelector('input[type="file"]');
+    const rawFile = fileInput && fileInput.files && fileInput.files[0];
+    if (rawFile) {
+      formData.set("file", await compressImageFile(rawFile));
+    }
     const headers = {};
     const token = csrf();
     if (token) headers["x-csrf-token"] = token;

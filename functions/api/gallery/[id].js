@@ -1,36 +1,54 @@
-// Sert une image de la galerie depuis R2.
+// Sert une image de la galerie depuis KV (clé = hash du contenu).
 // Publique si l'item est public ; sinon session admin requise (aperçu dashboard).
+// Les réponses publiques passent par le cache edge pour économiser lectures KV
+// et invocations de Functions.
 import { getSession } from "../../_lib/auth.js";
+import { sniffImage } from "../../_lib/gallery.js";
 import { jsonResponse } from "../../_lib/util.js";
-
-const CONTENT_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
 export async function onRequest(context) {
   const { request, env, params } = context;
   if (request.method !== "GET" && request.method !== "HEAD") {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
-  if (!env.DB || !env.GALLERY) return jsonResponse({ error: "Galerie non configurée" }, 503);
+  if (!env.DB || !env.GALLERY_KV) return jsonResponse({ error: "Galerie non configurée" }, 503);
 
   const item = await env.DB.prepare("SELECT * FROM gallery_items WHERE id = ?").bind(params.id).first();
   if (!item) return jsonResponse({ error: "Not found" }, 404);
 
-  if (item.visibility !== "public") {
+  const isPublic = item.visibility === "public";
+  if (!isPublic) {
     const session = await getSession(env.DB, request).catch(() => null);
     if (!session) return jsonResponse({ error: "Not found" }, 404);
   }
 
-  const object = await env.GALLERY.get(item.r2_key);
-  if (!object) return jsonResponse({ error: "Not found" }, 404);
+  const cacheKey = new Request(new URL(`/api/gallery/${params.id}`, request.url));
+  const cache = typeof caches === "undefined" ? null : caches.default;
+  if (isPublic && cache) {
+    const cached = await cache.match(cacheKey).catch(() => null);
+    if (cached) return cached;
+  }
 
-  const ext = item.r2_key.split(".").pop();
+  const stored = await env.GALLERY_KV.getWithMetadata(item.storage_key, { type: "arrayBuffer" }).catch(() => null);
+  if (!stored?.value) return jsonResponse({ error: "Not found" }, 404);
+
+  const bytes = new Uint8Array(stored.value);
+  const sniffed = sniffImage(bytes);
   const headers = new Headers();
-  object.writeHttpMetadata(headers);
-  headers.set("Content-Type", CONTENT_TYPES[ext] || "application/octet-stream");
+  headers.set("Content-Type", sniffed?.type || stored.metadata?.contentType || "application/octet-stream");
   headers.set(
     "Cache-Control",
-    item.visibility === "public" ? "public, max-age=31536000, immutable" : "private, no-store"
+    isPublic ? "public, max-age=31536000, immutable" : "private, no-store"
   );
   headers.set("X-Content-Type-Options", "nosniff");
-  return new Response(request.method === "HEAD" ? null : object.body, { headers });
+
+  const response = new Response(request.method === "HEAD" ? null : bytes, { headers });
+  if (isPublic && cache && request.method === "GET") {
+    try {
+      context.waitUntil(cache.put(cacheKey, response.clone()));
+    } catch {
+      // le cache edge est une optimisation, jamais une dépendance
+    }
+  }
+  return response;
 }

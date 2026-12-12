@@ -79,9 +79,10 @@ CREATE TABLE IF NOT EXISTS project_overrides (
 
 CREATE TABLE IF NOT EXISTS gallery_items (
   id TEXT PRIMARY KEY,
-  r2_key TEXT NOT NULL,
+  storage_key TEXT NOT NULL,
   caption TEXT,
   visibility TEXT NOT NULL DEFAULT 'public',
   sort_order INTEGER NOT NULL DEFAULT 0,
+  size_bytes INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );

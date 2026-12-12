@@ -16,6 +16,7 @@ import {
   revokeAllSessions,
   sessionCookies,
 } from "../../_lib/auth.js";
+import { MAX_GALLERY_IMAGES, MAX_IMAGE_BYTES, sniffImage } from "../../_lib/gallery.js";
 import { inHours, jsonResponse, nowISO, randomToken, sha256Hex, timingSafeEqualText } from "../../_lib/util.js";
 import {
   credentialCount,
@@ -413,14 +414,23 @@ export async function onRequest(context) {
     return jsonResponse({ ok: true });
   }
 
-  // --- Galerie ---
+  // --- Galerie (stockage KV, métadonnées en D1) ---
   if (route === "gallery" && request.method === "GET") {
     const { results } = await env.DB.prepare("SELECT * FROM gallery_items ORDER BY sort_order ASC, created_at ASC").all();
-    return jsonResponse({ items: results || [] });
+    const items = results || [];
+    return jsonResponse({
+      items,
+      storage: {
+        count: items.length,
+        totalBytes: items.reduce((sum, r) => sum + (r.size_bytes || 0), 0),
+        maxImages: MAX_GALLERY_IMAGES,
+        maxBytesPerImage: MAX_IMAGE_BYTES,
+      },
+    });
   }
   if (route === "gallery" && request.method === "POST") {
     if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
-    if (!env.GALLERY) return jsonResponse({ error: "Stockage d'images non configuré (bucket R2 GALLERY)" }, 503);
+    if (!env.GALLERY_KV) return jsonResponse({ error: "Stockage d'images non configuré (namespace KV GALLERY_KV)" }, 503);
     let form;
     try {
       form = await request.formData();
@@ -429,23 +439,38 @@ export async function onRequest(context) {
     }
     const file = form.get("file");
     if (!file || typeof file === "string") return jsonResponse({ error: "Fichier image manquant" }, 400);
-    const allowed = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-    if (!allowed[file.type]) return jsonResponse({ error: "Format refusé : JPEG, PNG ou WebP uniquement" }, 400);
-    if (file.size > 5 * 1024 * 1024) return jsonResponse({ error: "Image trop lourde (5 Mo max)" }, 400);
+    if (file.size > MAX_IMAGE_BYTES) {
+      return jsonResponse({ error: "Image trop lourde après compression (2 Mo max)" }, 413);
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.length > MAX_IMAGE_BYTES) {
+      return jsonResponse({ error: "Image trop lourde après compression (2 Mo max)" }, 413);
+    }
+    const sniffed = sniffImage(bytes);
+    if (!sniffed) {
+      return jsonResponse(
+        { error: "Format refusé : seuls JPEG, PNG et WebP réels sont acceptés (vérification des octets magiques ; SVG et textes refusés)" },
+        400
+      );
+    }
+    const key = await sha256Hex(bytes);
+    const existing = await env.DB.prepare("SELECT id FROM gallery_items WHERE storage_key = ?").bind(key).first();
+    if (existing) return jsonResponse({ id: existing.id, duplicate: true }, 200);
+    const countRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM gallery_items").first();
+    if ((countRow?.n || 0) >= MAX_GALLERY_IMAGES) {
+      return jsonResponse({ error: `Galerie pleine (${MAX_GALLERY_IMAGES} images max)` }, 409);
+    }
     const caption = String(form.get("caption") || "").trim().slice(0, 200);
     const visibility = VISIBILITIES.includes(form.get("visibility")) ? form.get("visibility") : "public";
     const id = randomToken(16);
-    const key = `gallery/${id}.${allowed[file.type]}`;
-    await env.GALLERY.put(key, await file.arrayBuffer(), {
-      httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000, immutable" },
-    });
+    await env.GALLERY_KV.put(key, bytes, { metadata: { contentType: sniffed.type } });
     const maxRow = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM gallery_items").first();
     await env.DB.prepare(
-      "INSERT INTO gallery_items (id, r2_key, caption, visibility, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+      "INSERT INTO gallery_items (id, storage_key, caption, visibility, sort_order, size_bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
     )
-      .bind(id, key, caption || null, visibility, (maxRow?.m ?? -1) + 1, nowISO())
+      .bind(id, key, caption || null, visibility, (maxRow?.m ?? -1) + 1, bytes.length, nowISO())
       .run();
-    await audit(env.DB, request, "gallery_uploaded", key);
+    await audit(env.DB, request, "gallery_uploaded", key.slice(0, 16));
     return jsonResponse({ id }, 201);
   }
   if (segments[0] === "gallery" && segments[1] && request.method === "PUT") {
@@ -461,9 +486,18 @@ export async function onRequest(context) {
   }
   if (segments[0] === "gallery" && segments[1] && request.method === "DELETE") {
     if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
-    const row = await env.DB.prepare("SELECT r2_key FROM gallery_items WHERE id = ?").bind(segments[1]).first();
-    if (row && env.GALLERY) await env.GALLERY.delete(row.r2_key);
+    const row = await env.DB.prepare("SELECT storage_key FROM gallery_items WHERE id = ?").bind(segments[1]).first();
     await env.DB.prepare("DELETE FROM gallery_items WHERE id = ?").bind(segments[1]).run();
+    if (row?.storage_key && env.GALLERY_KV) {
+      const remaining = await env.DB.prepare("SELECT COUNT(*) AS n FROM gallery_items WHERE storage_key = ?").bind(row.storage_key).first();
+      if (!remaining?.n) {
+        try {
+          await env.GALLERY_KV.delete(row.storage_key);
+        } catch {
+          // la suppression KV est un nettoyage : la ligne D1 fait foi
+        }
+      }
+    }
     return jsonResponse({ ok: true });
   }
 
