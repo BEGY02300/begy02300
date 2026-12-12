@@ -173,16 +173,68 @@ try {
   const pubStatusText = await pubStatus.text();
   check("statut publié via le dashboard", putStatus.ok() && pubStatusText.includes("Statut de test E2E"));
 
-  // 10) Galerie sans R2 configuré : échec propre 503, pas de crash.
+  // 10) Galerie KV de bout en bout : envoi valide, refus des formats piégés, lecture publique.
   const png1x1 = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
     "base64"
   );
   const upload = await context.request.post(BASE + "/api/admin/gallery", {
     headers: { "x-csrf-token": csrf },
-    multipart: { file: { name: "test.png", mimeType: "image/png", buffer: png1x1 }, caption: "test", visibility: "public" },
+    multipart: { file: { name: "test.png", mimeType: "image/png", buffer: png1x1 }, caption: "test galerie kv", visibility: "public" },
   });
-  check("galerie sans R2 : 503 propre", upload.status() === 503, `HTTP ${upload.status()}`);
+  const uploadBody = await upload.json().catch(() => ({}));
+  const galleryId = uploadBody.id;
+  check("galerie KV : envoi valide accepté (201)", upload.status() === 201 && Boolean(galleryId), `HTTP ${upload.status()}`);
+
+  const oversize = await context.request.post(BASE + "/api/admin/gallery", {
+    headers: { "x-csrf-token": csrf },
+    multipart: {
+      file: { name: "gros.png", mimeType: "image/png", buffer: Buffer.concat([png1x1, Buffer.alloc(2_100_000)]) },
+      caption: "trop gros",
+      visibility: "public",
+    },
+  });
+  check("galerie : image trop lourde refusée (413)", oversize.status() === 413, `HTTP ${oversize.status()}`);
+
+  const fakeJpeg = await context.request.post(BASE + "/api/admin/gallery", {
+    headers: { "x-csrf-token": csrf },
+    multipart: {
+      file: { name: "faux.jpg", mimeType: "image/jpeg", buffer: Buffer.from("ceci n'est pas un jpeg") },
+      caption: "faux",
+      visibility: "public",
+    },
+  });
+  check("galerie : faux jpeg refusé par les octets magiques (400)", fakeJpeg.status() === 400, `HTTP ${fakeJpeg.status()}`);
+
+  const svgUpload = await context.request.post(BASE + "/api/admin/gallery", {
+    headers: { "x-csrf-token": csrf },
+    multipart: {
+      file: { name: "pic.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'></svg>") },
+      caption: "svg",
+      visibility: "public",
+    },
+  });
+  check("galerie : SVG refusé (400)", svgUpload.status() === 400, `HTTP ${svgUpload.status()}`);
+
+  const anonUpload = await browser.newContext();
+  const anonUploadRes = await anonUpload.request.post(BASE + "/api/admin/gallery", {
+    multipart: { file: { name: "test.png", mimeType: "image/png", buffer: png1x1 }, caption: "pirate", visibility: "public" },
+  });
+  check("galerie : envoi sans session refusé (404)", anonUploadRes.status() === 404, `HTTP ${anonUploadRes.status()}`);
+  await anonUpload.close();
+
+  const pubGallery = await context.request.get(BASE + "/api/public/gallery");
+  const pubGalleryText = await pubGallery.text();
+  check("galerie publique : légende présente, aucune clé de stockage exposée", pubGallery.ok() && pubGalleryText.includes("test galerie kv") && !pubGalleryText.includes("storage_key"));
+
+  const anonReader = await browser.newContext();
+  const pubImage = await anonReader.request.get(BASE + "/api/gallery/" + galleryId);
+  check(
+    "galerie publique : image lisible sans session (200, bon type)",
+    pubImage.status() === 200 && (pubImage.headers()["content-type"] || "").startsWith("image/png"),
+    `HTTP ${pubImage.status()} ${pubImage.headers()["content-type"]}`
+  );
+  await anonReader.close();
 
   // Preuve visuelle : recharger pour que l'UI reflète le compte et le statut créés via l'API.
   await page.reload({ waitUntil: "load" });
@@ -190,6 +242,19 @@ try {
   await page.waitForFunction(() => document.querySelectorAll("#account-list .item").length > 0, null, { timeout: 15000 });
   await page.screenshot({ path: path.join(OUT_DIR, "admin-dashboard-filled.png"), fullPage: true });
   check("dashboard peuplé après rechargement (compte de test visible)", true);
+
+  // 10b) Suppression : la ligne D1 et la valeur KV disparaissent ensemble.
+  const delRes = await context.request.delete(BASE + "/api/admin/gallery/" + galleryId, {
+    headers: { "x-csrf-token": csrf },
+  });
+  const afterDelete = await context.request.get(BASE + "/api/gallery/" + galleryId);
+  const pubAfterDelete = await context.request.get(BASE + "/api/public/gallery");
+  const pubAfterDeleteText = await pubAfterDelete.text();
+  check(
+    "galerie : suppression efface l'image (D1 + KV)",
+    delRes.status() === 200 && afterDelete.status() === 404 && !pubAfterDeleteText.includes("test galerie kv"),
+    `DELETE ${delRes.status()} puis GET ${afterDelete.status()}`
+  );
 
   // 11) Déconnexion puis reconnexion par passkey.
   await page.click("#logout-btn");
