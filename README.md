@@ -30,7 +30,7 @@ Je m'appelle Auguste, je vis en France et j'apprends le développement en constr
 ## Activité
 
 <!-- ACTIVITY-START -->
-<a href="https://begy02300-8dv.pages.dev/wrapped/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/wrapped-dark.svg"><img alt="GitHub Wrapped 2026 : 138 contributions, 78 commits publics, titre Fidèle du dimanche, 34 jours actifs, record de série 3 jours, jour le plus actif dimanche et heure la plus active 22 h" src="assets/profile/wrapped-light.svg" width="100%"></picture></a>
+<a href="https://begy02300-8dv.pages.dev/wrapped/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/wrapped-dark.svg"><img alt="GitHub Wrapped 2026 : 144 contributions, 84 commits publics, titre Fidèle du dimanche, 36 jours actifs, record de série 3 jours, jour le plus actif dimanche et heure la plus active 22 h" src="assets/profile/wrapped-light.svg" width="100%"></picture></a>
 <!-- ACTIVITY-END -->
 
 ## Hors écran
@@ -47,6 +47,6 @@ Je m'appelle Auguste, je vis en France et j'apprends le développement en constr
 
 <div align="center">
 <!-- UPDATED-START -->
-<sub>Mis à jour automatiquement à chaque changement — dernière génération le 12 décembre 2026 à 11:02.</sub>
+<sub>Mis à jour automatiquement à chaque changement — dernière génération le 12 décembre 2026 à 11:10.</sub>
 <!-- UPDATED-END -->
 </div>
