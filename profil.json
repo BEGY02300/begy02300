@@ -1,0 +1,22 @@
+{
+  "prenom": "Auguste",
+  "localisation": "Paris, France",
+  "intro": "Je m'appelle Auguste, je vis en France et j'apprends le développement en construisant des choses : des sites statiques, des scripts, des outils, et de l'IA qui tourne sur ma propre machine. Le reste du temps, j'imprime en 3D, je regarde la F1 ou je vole sur Flight Simulator.",
+  "siteLibelle": "mon site",
+  "siteDescription": "projets, plateformes de jeu et comptes, hébergé en direct sur Cloudflare",
+  "siteUrl": "https://begy02300-8dv.pages.dev/",
+  "horsEcran": {
+    "sport": {
+      "titre": "Sport automobile",
+      "sousTitre": "F1 · WRC · Le Mans"
+    },
+    "vol": {
+      "titre": "Simulation de vol",
+      "sousTitre": "Microsoft Flight Simulator · aviation"
+    },
+    "gestion": {
+      "titre": "Simulation & gestion",
+      "sousTitre": "Construire · gérer · optimiser"
+    }
+  }
+}
