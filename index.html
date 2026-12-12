@@ -668,7 +668,7 @@ main.wrap { max-width: 1280px; }
 .project-site { align-self: flex-start; font-weight: 700; color: var(--accent); }
 .project-site:hover { text-decoration: underline; }
 .projects-message { margin: 0; color: var(--muted); }
-.dashboard-status {
+.status-note {
   margin: 0 0 1.25rem;
   padding: 0.55rem 0.9rem;
   border-left: 3px solid var(--accent);
@@ -754,7 +754,7 @@ main.wrap { max-width: 1280px; }
         </p>
         <h1 id="name"></h1>
         <p class="lead" id="bio"></p>
-        <p class="dashboard-status" id="dashboard-status" hidden></p>
+        <p class="status-note" id="status-note" hidden></p>
         <div class="loop" aria-label="La boucle : créer, tester, recommencer">
           
         </div>
@@ -844,15 +844,15 @@ import { initializePortfolioApis } from "./api/index.js";
 
 await initializePortfolioApis(window.PORTFOLIO_CONFIG);
 
-/* Comptes/statuts du dashboard privé (lecture publique uniquement). */
+/* Comptes/statuts externes (lecture publique uniquement). */
 try {
   const dashRes = await fetch("/api/public/accounts");
   if (dashRes.ok) {
     const dashData = await dashRes.json();
-    window.PORTFOLIO_CONFIG.dashboardAccounts = Array.isArray(dashData.accounts) ? dashData.accounts : [];
-    window.PORTFOLIO_CONFIG.dashboardHiddenPlatforms = Array.isArray(dashData.hiddenPlatforms) ? dashData.hiddenPlatforms : [];
+    window.PORTFOLIO_CONFIG.externalAccounts = Array.isArray(dashData.accounts) ? dashData.accounts : [];
+    window.PORTFOLIO_CONFIG.hiddenPlatforms = Array.isArray(dashData.hiddenPlatforms) ? dashData.hiddenPlatforms : [];
   }
-} catch (e) { /* repli sur profile.js : le site reste complet sans le dashboard */ }
+} catch (e) { /* repli sur profile.js : le site reste complet sans la source externe */ }
 
 (function () {
   /* ---------- Réglages ---------- */
@@ -898,9 +898,9 @@ try {
     }
   });
 
-  /* Surcouches du dashboard : pseudo/URL des comptes publics par plateforme,
-     et retrait des cartes marquées privées dans le dashboard. */
-  (profileConfig.dashboardAccounts || []).forEach(function (entry) {
+  /* Surcouches externes : pseudo/URL des comptes publics par plateforme,
+     et retrait des cartes marquées privées. */
+  (profileConfig.externalAccounts || []).forEach(function (entry) {
     var account = CONFIG.accounts.filter(function (item) {
       return item.name.toLowerCase() === String(entry.platform || "").toLowerCase();
     })[0];
@@ -908,12 +908,12 @@ try {
     if (entry.username) account.username = entry.username;
     if (entry.url) account.url = entry.url;
   });
-  var dashboardHidden = (profileConfig.dashboardHiddenPlatforms || []).map(function (name) {
+  var hiddenPlatformNames = (profileConfig.hiddenPlatforms || []).map(function (name) {
     return String(name).toLowerCase();
   });
-  if (dashboardHidden.length) {
+  if (hiddenPlatformNames.length) {
     CONFIG.accounts = CONFIG.accounts.filter(function (account) {
-      return dashboardHidden.indexOf(account.name.toLowerCase()) === -1;
+      return hiddenPlatformNames.indexOf(account.name.toLowerCase()) === -1;
     });
   }
 
@@ -1002,7 +1002,7 @@ try {
   async function renderProjects() {
     var grid = $("projects-grid");
     if (!grid) return;
-    /* La liste du dashboard (épinglés/masqués/réordonnés) prime si elle répond ;
+    /* La liste externe (épinglés/masqués/réordonnés) prime si elle répond ;
        sinon repli sur profile.js + l'API GitHub via la Function (voir api/index.js). */
     var serverRepos = null;
     try {
@@ -1080,7 +1080,7 @@ try {
   loadGallery();
 
   async function loadDashboardStatus() {
-    const el = $("dashboard-status");
+    const el = $("status-note");
     if (!el) return;
     try {
       const res = await fetch("/api/public/status");
