@@ -25,6 +25,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install dependencies
+        run: npm ci
+
       - name: Run tests
         run: npm test
 
@@ -41,6 +44,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install dependencies
+        run: npm ci
+
       - name: Check secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -56,8 +62,23 @@ jobs:
           fi
           echo "Secrets presents"
 
+      # Déploiement depuis un dossier de staging filtré : les fichiers locaux
+      # (mémoire du projet, profil.json, configs) ne sont jamais publiés.
+      # Le wrangler.toml reste à la racine du checkout pour les bindings lus par Wrangler.
+      - name: Stage site
+        run: |
+          mkdir -p _site
+          rsync -a \
+            --exclude=.git --exclude=.wrangler --exclude=node_modules \
+            --exclude=.github --exclude=render --exclude=tests --exclude=worker \
+            --exclude=migrations --exclude=ETAT.md --exclude=MEMOIRE.md \
+            --exclude=profil.json --exclude=package.json --exclude=package-lock.json \
+            --exclude=wrangler.toml --exclude=README.md --exclude=SITE.md \
+            --exclude=.dev.vars --exclude='.env*' \
+            ./ _site/
+
       - name: Deploy Pages and Functions
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler@4 pages deploy . --project-name=begy02300 --branch=main
+        run: npx --yes wrangler@4 pages deploy _site --project-name=begy02300 --branch=main
