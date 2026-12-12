@@ -668,6 +668,29 @@ main.wrap { max-width: 1280px; }
 .project-site { align-self: flex-start; font-weight: 700; color: var(--accent); }
 .project-site:hover { text-decoration: underline; }
 .projects-message { margin: 0; color: var(--muted); }
+.dashboard-status {
+  margin: 0 0 1.25rem;
+  padding: 0.55rem 0.9rem;
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  max-width: 34rem;
+}
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 1rem;
+}
+.gallery-card {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.gallery-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--bg); }
+.gallery-card figcaption { padding: 0.8rem 1rem; color: var(--muted); font-size: 0.92rem; }
 
 @media (max-width: 760px) {
   .intro-frame {
@@ -715,6 +738,7 @@ main.wrap { max-width: 1280px; }
           <a href="#projets">Projets</a>
           <a href="#jeux">Jeux</a>
           <a href="#comptes">Comptes</a>
+          <a href="#galerie">Galerie</a>
           <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Basculer le thème">Mode sombre</button>
         </nav>
       </div>
@@ -730,6 +754,7 @@ main.wrap { max-width: 1280px; }
         </p>
         <h1 id="name"></h1>
         <p class="lead" id="bio"></p>
+        <p class="dashboard-status" id="dashboard-status" hidden></p>
         <div class="loop" aria-label="La boucle : créer, tester, recommencer">
           
         </div>
@@ -795,6 +820,17 @@ main.wrap { max-width: 1280px; }
     </div>
   </section>
 
+  <section class="block" id="galerie" aria-labelledby="galerie-titre" hidden>
+    <div class="head">
+      <div>
+        <p class="eyebrow">Atelier</p>
+        <h2 id="galerie-titre">Impressions 3D<span class="pt">.</span></h2>
+        <p>Ce qui sort de la machine, en photos.</p>
+      </div>
+    </div>
+    <div class="gallery-grid" id="gallery-grid"></div>
+  </section>
+
   <footer>
     <span id="foot-name"></span>
     <span>Je crée, je teste, je recommence.</span>
@@ -807,6 +843,16 @@ main.wrap { max-width: 1280px; }
 import { initializePortfolioApis } from "./api/index.js";
 
 await initializePortfolioApis(window.PORTFOLIO_CONFIG);
+
+/* Comptes/statuts du dashboard privé (lecture publique uniquement). */
+try {
+  const dashRes = await fetch("/api/public/accounts");
+  if (dashRes.ok) {
+    const dashData = await dashRes.json();
+    window.PORTFOLIO_CONFIG.dashboardAccounts = Array.isArray(dashData.accounts) ? dashData.accounts : [];
+    window.PORTFOLIO_CONFIG.dashboardHiddenPlatforms = Array.isArray(dashData.hiddenPlatforms) ? dashData.hiddenPlatforms : [];
+  }
+} catch (e) { /* repli sur profile.js : le site reste complet sans le dashboard */ }
 
 (function () {
   /* ---------- Réglages ---------- */
@@ -851,6 +897,25 @@ await initializePortfolioApis(window.PORTFOLIO_CONFIG);
       });
     }
   });
+
+  /* Surcouches du dashboard : pseudo/URL des comptes publics par plateforme,
+     et retrait des cartes marquées privées dans le dashboard. */
+  (profileConfig.dashboardAccounts || []).forEach(function (entry) {
+    var account = CONFIG.accounts.filter(function (item) {
+      return item.name.toLowerCase() === String(entry.platform || "").toLowerCase();
+    })[0];
+    if (!account) return;
+    if (entry.username) account.username = entry.username;
+    if (entry.url) account.url = entry.url;
+  });
+  var dashboardHidden = (profileConfig.dashboardHiddenPlatforms || []).map(function (name) {
+    return String(name).toLowerCase();
+  });
+  if (dashboardHidden.length) {
+    CONFIG.accounts = CONFIG.accounts.filter(function (account) {
+      return dashboardHidden.indexOf(account.name.toLowerCase()) === -1;
+    });
+  }
 
   var trackerAccountNames = {
     bf6: "BF6 Tracker",
@@ -934,14 +999,26 @@ await initializePortfolioApis(window.PORTFOLIO_CONFIG);
     return "il y a " + years + " an" + (years > 1 ? "s" : "");
   }
 
-  function renderProjects() {
+  async function renderProjects() {
     var grid = $("projects-grid");
     if (!grid) return;
-    /* profile.js fournit repositories en repli statique ; l'API GitHub via la
-       Function Cloudflare écrase cette clé quand elle répond (voir api/index.js). */
-    var repos = Array.isArray(profileConfig.repositories) ? profileConfig.repositories.slice() : [];
+    /* La liste du dashboard (épinglés/masqués/réordonnés) prime si elle répond ;
+       sinon repli sur profile.js + l'API GitHub via la Function (voir api/index.js). */
+    var serverRepos = null;
+    try {
+      const res = await fetch("/api/public/projects");
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.repositories) && data.repositories.length) serverRepos = data.repositories;
+      }
+    } catch (e) { /* repli ci-dessous */ }
+    var repos = serverRepos
+      ? serverRepos.slice()
+      : Array.isArray(profileConfig.repositories)
+        ? profileConfig.repositories.slice()
+        : [];
     var featured = Array.isArray(profileConfig.featuredRepositories) ? profileConfig.featuredRepositories : [];
-    repos.sort(function (a, b) {
+    if (!serverRepos) repos.sort(function (a, b) {
       var fa = featured.indexOf(a.name);
       var fb = featured.indexOf(b.name);
       if (fa !== fb) {
@@ -999,6 +1076,44 @@ await initializePortfolioApis(window.PORTFOLIO_CONFIG);
     });
   }
   renderProjects();
+  loadDashboardStatus();
+  loadGallery();
+
+  async function loadDashboardStatus() {
+    const el = $("dashboard-status");
+    if (!el) return;
+    try {
+      const res = await fetch("/api/public/status");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && typeof data.text === "string" && data.text.trim()) {
+        el.textContent = data.text.trim();
+        el.hidden = false;
+      }
+    } catch (e) { /* pas de statut affiché : le héros reste complet */ }
+  }
+
+  async function loadGallery() {
+    const section = $("galerie");
+    const grid = $("gallery-grid");
+    if (!section || !grid) return;
+    try {
+      const res = await fetch("/api/public/gallery");
+      if (!res.ok) return;
+      const data = await res.json();
+      const items = Array.isArray(data.items) ? data.items : [];
+      if (!items.length) return;
+      items.forEach(function (item) {
+        if (!item || typeof item.imageUrl !== "string") return;
+        const fig = h("figure", { class: "gallery-card" });
+        const img = h("img", { src: item.imageUrl, alt: item.caption || "Impression 3D", loading: "lazy" });
+        fig.appendChild(img);
+        if (item.caption) fig.appendChild(h("figcaption", { text: item.caption }));
+        grid.appendChild(fig);
+      });
+      if (grid.children.length) section.hidden = false;
+    } catch (e) { /* galerie masquée sans réseau : le reste du site est inchangé */ }
+  }
 
   /* ---------- Hero ---------- */
   $("loc").textContent = CONFIG.location;
