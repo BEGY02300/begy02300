@@ -8,6 +8,7 @@ import {
 
 test("tags stockés en JSON relus en texte simple (plus de [\"JavaScript\"] à l'écran)", () => {
   assert.deepEqual(parseTags('["JavaScript"]'), ["JavaScript"]);
+  assert.deepEqual(parseTags(['["JavaScript"]']), ["JavaScript"], "ancien tag stocké en JSON dans le tableau");
   assert.deepEqual(parseTags('["Python","three.js"]'), ["Python", "three.js"]);
   assert.deepEqual(parseTags("JavaScript, web"), ["JavaScript", "web"]);
   assert.deepEqual(parseTags([" déja ", "list"]), ["déja", "list"]);

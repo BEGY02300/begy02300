@@ -30,7 +30,18 @@ const IMAGE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 export function parseTags(value) {
   let raw = [];
-  if (Array.isArray(value)) raw = value;
+  if (Array.isArray(value)) {
+    // Nettoie aussi les éléments déjà stockés sous forme de JSON texte (anciens enregistrements).
+    raw = value.flatMap((item) => {
+      if (typeof item === "string" && item.trim().startsWith("[")) {
+        try {
+          const parsed = JSON.parse(item.trim());
+          if (Array.isArray(parsed)) return parsed;
+        } catch { /* traité comme un tag ordinaire ci-dessous */ }
+      }
+      return [item];
+    });
+  }
   else if (typeof value === "string") {
     const trimmed = value.trim();
     if (trimmed.startsWith("[")) {
