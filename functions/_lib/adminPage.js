@@ -51,6 +51,12 @@ pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:1
 .showcase-images input[type="checkbox"] { width:auto; }
 .showcase-thumb { width:52px; height:38px; object-fit:cover; border-radius:6px; border:1px solid var(--line); background:#0d1117; }
 .overview-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+.card { box-shadow:0 10px 28px rgb(0 0 0 / .25); }
+.item { border:1px solid var(--line); border-radius:12px; padding:14px; margin:12px 0; background:#0f141d; }
+.item:hover { border-color:#3d4756; }
+input:focus, select:focus, textarea:focus { border-color:var(--accent); }
+.account-image-preview { width:100%; height:120px; object-fit:cover; border:1px solid var(--line); border-radius:10px; margin-top:8px; background:#0d1117; }
+input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 </style>
 </head>
 <body>
@@ -140,6 +146,15 @@ pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:1
 <div><label>Visibilité</label><select name="visibility"><option value="public">Public</option><option value="private">Privé</option></select></div>
 <div><label>Teinte (0–359, optionnel)</label><input name="hue" type="number" min="0" max="359" placeholder="265"></div>
 </div>
+<label>Image du lien</label>
+<select name="imageSource" id="add-image-source"><option value="mono">Monogramme (par défaut)</option><option value="github">Avatar GitHub automatique</option><option value="gallery">Image uploadée ci-dessous</option></select>
+<select name="imageId" id="add-image-id"><option value="">Choisir une image uploadée…</option></select>
+<div class="row">
+<div><label>Recadrage horizontal (auto = 50)</label><input type="range" name="imageFocusX" id="add-focus-x" min="0" max="100" value="50"></div>
+<div><label>Recadrage vertical (auto = 50)</label><input type="range" name="imageFocusY" id="add-focus-y" min="0" max="100" value="50"></div>
+</div>
+<img id="add-image-preview" class="account-image-preview" alt="Aperçu du recadrage de l'image du lien" hidden>
+<p class="small">Auto = centre (50/50) ; manuel = curseurs. Une image privée de la galerie n’est pas affichée sur le site public (monogramme à la place).</p>
 <label>Notes privées (jamais affichées)</label>
 <textarea name="notes" maxlength="500"></textarea>
 <button type="submit" class="primary">Ajouter le compte</button>
@@ -424,6 +439,8 @@ async function loadAll() {
   classesState = classes.classes || [];
   galleryState = gallery.items || [];
   populateClassSelects();
+  populateAddGallerySelect();
+  updateAddImagePreview();
   renderAccounts(accounts.accounts || []);
   renderAccountPreview();
   renderClasses(classesState);
@@ -481,6 +498,80 @@ async function refreshClasses() {
   populateClassSelects();
   renderClasses(classesState);
   return classesState;
+}
+function buildGallerySelect(currentId) {
+  const sel = document.createElement("select");
+  const none = document.createElement("option");
+  none.value = ""; none.textContent = "Choisir une image uploadée…";
+  sel.appendChild(none);
+  for (const img of galleryState || []) {
+    const opt = document.createElement("option");
+    opt.value = img.id;
+    opt.textContent = (img.caption || img.id) + (img.visibility === "private" ? " (privée)" : "");
+    if (img.id === currentId) opt.selected = true;
+    sel.appendChild(opt);
+  }
+  return sel;
+}
+function updateImagePreview(imgEl, sourceSel, idSel, xRange, yRange, usernameValue) {
+  const source = sourceSel.value;
+  let url = "";
+  const pseudo = String(usernameValue || "").trim();
+  if (source === "github" && /^[A-Za-z0-9-]+$/.test(pseudo)) url = "https://github.com/" + encodeURIComponent(pseudo) + ".png";
+  else if (source === "gallery" && idSel.value) url = "/api/gallery/" + encodeURIComponent(idSel.value);
+  if (!url) { imgEl.hidden = true; imgEl.removeAttribute("src"); return; }
+  imgEl.hidden = false;
+  imgEl.src = url;
+  imgEl.style.objectPosition = xRange.value + "% " + yRange.value + "%";
+}
+function buildImageControls(acc, usernameInput) {
+  const wrap = el("div");
+  const source = selectInput([["mono", "Monogramme (par défaut)"], ["github", "Avatar GitHub automatique"], ["gallery", "Image uploadée"]], acc.imageSource || acc.image_source || "mono");
+  const gallerySel = buildGallerySelect(acc.imageId || acc.image_id || "");
+  const focusX = document.createElement("input");
+  focusX.type = "range"; focusX.min = "0"; focusX.max = "100"; focusX.value = String(acc.imageFocusX ?? acc.image_focus_x ?? 50);
+  const focusY = document.createElement("input");
+  focusY.type = "range"; focusY.min = "0"; focusY.max = "100"; focusY.value = String(acc.imageFocusY ?? acc.image_focus_y ?? 50);
+  const preview = document.createElement("img");
+  preview.className = "account-image-preview";
+  preview.alt = "Aperçu du recadrage de l'image du lien";
+  const refresh = () => updateImagePreview(preview, source, gallerySel, focusX, focusY, usernameInput ? usernameInput.value : (acc.username || ""));
+  for (const control of [source, gallerySel, focusX, focusY]) {
+    control.addEventListener("input", refresh);
+    control.addEventListener("change", refresh);
+  }
+  if (usernameInput) usernameInput.addEventListener("input", refresh);
+  const row = el("div");
+  row.className = "row";
+  row.append(field("Image du lien", source), field("Image uploadée", gallerySel), field("Recadrage horizontal (auto = 50)", focusX), field("Recadrage vertical (auto = 50)", focusY));
+  wrap.appendChild(row);
+  wrap.appendChild(preview);
+  refresh();
+  return {
+    node: wrap,
+    gather: () => ({ imageSource: source.value, imageId: gallerySel.value || null, imageFocusX: Number(focusX.value), imageFocusY: Number(focusY.value) }),
+  };
+}
+function populateAddGallerySelect() {
+  const sel = $("add-image-id");
+  if (!sel) return;
+  const current = sel.value;
+  sel.textContent = "";
+  const none = document.createElement("option");
+  none.value = ""; none.textContent = "Choisir une image uploadée…";
+  sel.appendChild(none);
+  for (const img of galleryState || []) {
+    const opt = document.createElement("option");
+    opt.value = img.id;
+    opt.textContent = (img.caption || img.id) + (img.visibility === "private" ? " (privée)" : "");
+    sel.appendChild(opt);
+  }
+  if (current) sel.value = current;
+}
+function updateAddImagePreview() {
+  const form = $("account-add");
+  if (!form || !form.elements.imageSource) return;
+  updateImagePreview($("add-image-preview"), form.elements.imageSource, form.elements.imageId, $("add-focus-x"), $("add-focus-y"), form.elements.username ? form.elements.username.value : "");
 }
 const ACCOUNT_CATEGORY_LABELS = { jeux: "Jeux", dev: "Dev", reseaux: "Réseaux", autre: "Autre" };
 function cleanSeg(value) {
@@ -667,19 +758,20 @@ function renderAccounts(accounts, options = {}) {
     row.append(field("Plateforme", platform), field("Pseudo", username), field("URL", url), field("Catégorie", category), field("Visibilité", visibility), field("Teinte", hue));
     const notes = document.createElement("textarea");
     notes.value = acc.notes || ""; notes.maxLength = 500;
+    const imageControls = buildImageControls(acc, username);
     const badgeLine = el("div");
     const badge = el("strong", acc.visibility === "public" ? "● Public" : "● Privé");
     badge.style.color = acc.visibility === "public" ? "var(--accent)" : "var(--muted)";
     badgeLine.appendChild(badge);
     badgeLine.appendChild(document.createTextNode(" · " + classLabel(acc.category)));
-    item.append(row, field("Notes privées", notes), badgeLine);
+    item.append(row, field("Notes privées", notes), imageControls.node, badgeLine);
     const save = el("button", "Enregistrer"); save.type = "button"; save.className = "primary";
     save.addEventListener("click", async () => {
       try {
         Object.assign(acc, { platform: platform.value, username: username.value, url: url.value, category: category.value, visibility: visibility.value });
         await api("/api/admin/accounts/" + encodeURIComponent(acc.id), {
           method: "PUT",
-          body: JSON.stringify({ platform: platform.value, username: username.value, url: url.value, category: category.value, visibility: visibility.value, notes: notes.value || null, hue: hue.value === "" ? null : Number(hue.value) }),
+          body: JSON.stringify({ platform: platform.value, username: username.value, url: url.value, category: category.value, visibility: visibility.value, notes: notes.value || null, hue: hue.value === "" ? null : Number(hue.value), ...imageControls.gather() }),
         });
         showMsg("Compte enregistré.");
       } catch (err) { showMsg("Erreur : " + err.message, true); }
@@ -775,6 +867,8 @@ $("acc-visibility-filter").addEventListener("change", applyAccountFilters);
 $("account-paste").addEventListener("input", applyPasteToForm);
 $("account-paste").addEventListener("change", applyPasteToForm);
 $("account-add").addEventListener("input", renderAccountPreview);
+$("account-add").addEventListener("input", updateAddImagePreview);
+$("account-add").addEventListener("change", updateAddImagePreview);
 $("bulk-add").addEventListener("click", async () => {
   const text = $("account-paste").value;
   if (!text.trim()) { showMsg("Colle d’abord des URL dans la zone ci-dessus, une par ligne.", true); return; }
@@ -829,6 +923,7 @@ $("account-add").addEventListener("submit", async (event) => {
     const paste = $("account-paste");
     if (paste) paste.value = "";
     renderAccountPreview();
+    updateAddImagePreview();
     showMsg("Compte ajouté.");
     await loadAll();
   } catch (err) { showMsg("Erreur : " + err.message, true); }

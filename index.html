@@ -432,6 +432,41 @@ section.block { padding-block: clamp(2.5rem, 6vw, 4.5rem); border-top: 1px solid
 .showcase-gallery figure { margin: 0; }
 .showcase-gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--line); background: var(--bg); }
 
+/* Onglets pilules (croquis) + panneau de catégories façon croquis 2 */
+.top nav a { border: 2px solid var(--fg); border-radius: 999px; padding: 0.3rem 0.95rem; background: transparent; color: var(--fg); }
+.top nav a:hover { background: var(--fg); color: var(--bg); }
+.top nav a.is-active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.class-panel { border: 2px solid var(--fg); border-radius: 1.75rem; padding: 1.25rem; background: var(--surface); }
+.class-tabs { display: flex; flex-wrap: wrap; gap: 0.6rem; border-bottom: 2px solid var(--fg); padding-bottom: 1rem; }
+.class-tab { font-family: var(--font-mono); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: 0.07em; border: 2px solid var(--fg); border-radius: 999px; padding: 0.4rem 1rem; background: transparent; color: var(--fg); cursor: pointer; }
+.class-tab:hover, .class-tab:focus-visible { background: var(--fg); color: var(--bg); }
+.class-tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.class-tab .class-count { opacity: 0.75; margin-left: 0.45rem; }
+.class-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.5rem; padding-top: 1.25rem; }
+.class-links { list-style: none; margin: 0; padding: 0; display: grid; align-content: start; gap: 0.25rem; }
+.class-link { display: flex; align-items: baseline; gap: 0.75rem; text-decoration: none; padding: 0.55rem 0.75rem; border-radius: 0.75rem; min-width: 0; }
+.class-link::before { content: "—"; color: var(--muted); flex: none; }
+.class-link:hover, .class-link:focus-visible, .class-link[aria-current="true"] { background: var(--bg); outline: 2px solid var(--accent); outline-offset: -2px; }
+.class-link-platform { font-weight: 700; overflow-wrap: anywhere; }
+.class-link-user { color: var(--muted); font-family: var(--font-mono); font-size: var(--fs-small); overflow-wrap: anywhere; min-width: 0; }
+.class-preview { border: 2px solid var(--fg); border-radius: 1.25rem; overflow: hidden; display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
+.class-preview-media { aspect-ratio: 16 / 9; display: grid; place-items: center; overflow: hidden; background: var(--surface); border-bottom: 2px solid var(--fg); }
+.class-preview-media img { width: 100%; height: 100%; object-fit: cover; }
+.class-preview-media .mono-letter { width: 4.5rem; height: 4.5rem; font-size: 2.4rem; border-radius: 1rem; }
+.class-preview-body { padding: 1.1rem 1.25rem 1.25rem; display: grid; gap: 0.5rem; }
+.class-preview-body h3 { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: 1.9rem; line-height: 1; margin: 0; overflow-wrap: anywhere; }
+.class-preview-user { font-family: var(--font-mono); color: var(--muted); margin: 0; overflow-wrap: anywhere; }
+.class-preview-body .btn { align-self: flex-start; margin-top: 0.5rem; }
+.showcase-filters { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1.5rem; }
+.showcase-filters[hidden] { display: none; }
+.showcase-filter { font-family: var(--font-mono); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: 0.07em; border: 2px solid var(--fg); border-radius: 999px; padding: 0.4rem 1rem; background: transparent; color: var(--fg); cursor: pointer; }
+.showcase-filter:hover, .showcase-filter:focus-visible { background: var(--fg); color: var(--bg); }
+.showcase-filter[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+@media (max-width: 760px) {
+  .class-body { grid-template-columns: minmax(0, 1fr); }
+  .class-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.9rem; }
+  .class-tab { flex: none; }
+}
 footer { border-top: 1px solid var(--line); padding-top: 1.5rem; margin-top: 2.5rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; font-family: var(--font-mono); font-size: var(--fs-small); color: var(--muted); }
 
 /* Première vue : papier crème et contours dessinés à la main.
@@ -856,7 +891,13 @@ main.wrap { max-width: 1280px; }
       <label for="account-filter">Rechercher un compte</label>
       <input id="account-filter" type="search" autocomplete="off" placeholder="Plateforme, pseudo ou catégorie">
     </div>
-    <div id="accounts-groups"></div>
+    <div class="class-panel" id="class-panel">
+      <div class="class-tabs" id="class-tabs" role="tablist" aria-label="Catégories de comptes"></div>
+      <div class="class-body">
+        <ul class="class-links" id="class-links" aria-label="Liens de la catégorie sélectionnée"></ul>
+        <article class="class-preview" id="class-preview" aria-live="polite"></article>
+      </div>
+    </div>
   </section>
 
   <section class="block" id="vitrine" aria-labelledby="vitrine-titre" hidden>
@@ -867,6 +908,7 @@ main.wrap { max-width: 1280px; }
         <p>Code, impression 3D, simulations : les projets en cours et terminés.</p>
       </div>
     </div>
+    <div class="showcase-filters" id="showcase-filters" role="group" aria-label="Filtrer les projets par type" hidden></div>
     <div class="showcase-grid" id="showcase-grid"></div>
     <div class="showcase-detail" id="showcase-detail" hidden></div>
   </section>
@@ -907,12 +949,25 @@ function sanitizePublicAccounts(input) {
     } catch (e) { /* entrée ignorée */ }
     if (!platform || !username || !url) return;
     const order = Number(item.order);
+    const category = /^[a-z0-9][a-z0-9-]{1,39}$/.test(String(item.category || "")) ? String(item.category) : "autre";
+    let image = { source: "mono", url: null, focusX: 50, focusY: 50 };
+    if (item.image && typeof item.image === "object") {
+      const focusX = Math.min(100, Math.max(0, Math.round(Number(item.image.focusX)) || 0));
+      const focusY = Math.min(100, Math.max(0, Math.round(Number(item.image.focusY)) || 0));
+      const imgUrl = String(item.image.url || "");
+      if (item.image.source === "gallery" && imgUrl.startsWith("/api/gallery/")) {
+        image = { source: "gallery", url: imgUrl, focusX: focusX, focusY: focusY };
+      } else if (item.image.source === "github" && /^https:\/\/github\.com\/[A-Za-z0-9-]+\.png$/.test(imgUrl)) {
+        image = { source: "github", url: imgUrl, focusX: focusX, focusY: focusY };
+      }
+    }
     clean.push({
       platform: platform,
       username: username,
       url: url,
-      category: ACCOUNT_CATEGORY_VALUES.has(item.category) ? item.category : "autre",
+      category: category,
       order: Number.isFinite(order) ? order : index,
+      image: image,
       _index: index
     });
   });
@@ -1203,10 +1258,11 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
       showcaseDetailButton = null;
     }
   }
-  function openShowcaseDetail(project, button) {
+  function openShowcaseDetail(project, button, options) {
     var detail = $("showcase-detail");
     if (!detail) return;
-    if (!detail.hidden && detail.getAttribute("data-project-id") === project.id) {
+    var isPreview = Boolean(options && options.preview);
+    if (!isPreview && !detail.hidden && detail.getAttribute("data-project-id") === project.id) {
       showcaseDetailButton = button;
       closeShowcaseDetail();
       return;
@@ -1252,15 +1308,64 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
     closeButton.addEventListener("click", closeShowcaseDetail);
     detail.appendChild(closeButton);
     detail.hidden = false;
-    detail.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "nearest" });
-    closeButton.focus();
+    if (!isPreview) {
+      detail.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "nearest" });
+      closeButton.focus();
+    }
+  }
+  var showcaseFilter = "tous";
+  var showcaseAll = [];
+  function applyShowcaseFilter(value, activeButton, preview) {
+    showcaseFilter = value;
+    document.querySelectorAll(".showcase-filter").forEach(function (btn) {
+      btn.setAttribute("aria-pressed", btn === activeButton ? "true" : "false");
+    });
+    renderShowcaseGrid();
+    if (preview) {
+      var first = showcaseAll.find(function (p) { return value === "tous" || p.type === value; });
+      if (first) openShowcaseDetail(first, null, { preview: true });
+    }
   }
   function renderShowcase(projects) {
+    showcaseAll = projects;
+    var filters = $("showcase-filters");
+    if (filters) {
+      filters.textContent = "";
+      var presentTypes = ["code", "impression3d", "simulation", "autre"].filter(function (type) {
+        return projects.some(function (p) { return p.type === type; });
+      });
+      filters.hidden = presentTypes.length < 2;
+      if (!filters.hidden) {
+        var options = [["tous", "Tout"]].concat(presentTypes.map(function (type) { return [type, SHOWCASE_TYPE_LABELS[type]]; }));
+        options.forEach(function (option) {
+          var button = h("button", {
+            class: "showcase-filter",
+            type: "button",
+            "aria-pressed": showcaseFilter === option[0] ? "true" : "false",
+            text: option[1]
+          });
+          button.addEventListener("click", function () { applyShowcaseFilter(option[0], button, false); });
+          button.addEventListener("mouseenter", function () { applyShowcaseFilter(option[0], button, true); });
+          button.addEventListener("focus", function () { applyShowcaseFilter(option[0], button, true); });
+          filters.appendChild(button);
+        });
+      }
+    }
+    if (!presentTypesCacheHas(showcaseFilter)) showcaseFilter = "tous";
+    renderShowcaseGrid();
+  }
+  function presentTypesCacheHas(filter) {
+    return filter === "tous" || showcaseAll.some(function (p) { return p.type === filter; });
+  }
+  function renderShowcaseGrid() {
     var grid = $("showcase-grid");
     var detail = $("showcase-detail");
     if (!grid) return;
     grid.textContent = "";
     if (detail) { detail.hidden = true; detail.textContent = ""; }
+    var projects = showcaseAll.filter(function (project) {
+      return showcaseFilter === "tous" || project.type === showcaseFilter;
+    });
     projects.forEach(function (project) {
       var card = h("article", { class: "showcase-card" + (project.pinned ? " featured" : "") });
       if (project.coverUrl) {
@@ -1289,6 +1394,8 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
       }
       var button = h("button", { class: "btn showcase-detail-btn", type: "button", "aria-expanded": "false", "aria-controls": "showcase-detail", text: "Détails" });
       button.addEventListener("click", function () { openShowcaseDetail(project, button); });
+      button.addEventListener("mouseenter", function () { openShowcaseDetail(project, button, { preview: true }); });
+      button.addEventListener("focus", function () { openShowcaseDetail(project, button, { preview: true }); });
       card.appendChild(button);
       grid.appendChild(card);
     });
@@ -1419,8 +1526,21 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
     return letters || "L";
   }
   function accountCard(account) {
+    var thumb;
+    if (account.image && account.image.url) {
+      thumb = h("img", {
+        class: "mono-letter account-mono",
+        src: account.image.url,
+        alt: "",
+        loading: "lazy",
+        style: "object-fit:cover;object-position:" + (account.image.focusX || 50) + "% " + (account.image.focusY || 50) + "%",
+        "aria-hidden": "true"
+      });
+    } else {
+      thumb = h("span", { class: "mono-letter account-mono", "aria-hidden": "true", text: accountMonogram(account.platform) });
+    }
     var top = h("div", { class: "account-top" },
-      h("span", { class: "mono-letter account-mono", "aria-hidden": "true", text: accountMonogram(account.platform) }),
+      thumb,
       h("div", { class: "account-id" },
         h("h3", { text: account.platform, title: account.platform }),
         h("p", { class: "account-username", text: account.username, title: account.username })
@@ -1435,41 +1555,155 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
     });
     return h("article", { class: "account-card" }, top, link);
   }
-  function renderAccountGroups(filter) {
-    var container = $("accounts-groups");
-    if (!container) return;
-    container.textContent = "";
+  var classPanelState = { slug: null, accountKey: null };
+  var classPanelVisible = [];
+  function accountKeyOf(account) {
+    return account.platform + "\n" + account.username + "\n" + account.url;
+  }
+  function orderedClassGroups(visible) {
+    var ordered = [];
+    publicClasses.forEach(function (cls) {
+      if (visible.some(function (a) { return a.category === cls.slug; })) ordered.push([cls.slug, cls.name]);
+    });
+    FALLBACK_ACCOUNT_GROUPS.forEach(function (group) {
+      var already = ordered.some(function (o) { return o[0] === group[0]; });
+      if (!already && visible.some(function (a) { return a.category === group[0]; })) ordered.push(group);
+    });
+    return ordered;
+  }
+  function renderClassPreview(account) {
+    var preview = $("class-preview");
+    if (!preview) return;
+    preview.textContent = "";
+    if (!account) {
+      preview.appendChild(h("p", { class: "accounts-empty", text: "Choisis une catégorie puis un lien." }));
+      return;
+    }
+    var media = h("div", { class: "class-preview-media" });
+    if (account.image && account.image.url) {
+      media.appendChild(h("img", {
+        src: account.image.url,
+        alt: "Image du compte " + account.platform,
+        loading: "lazy",
+        style: "object-position:" + (account.image.focusX || 50) + "% " + (account.image.focusY || 50) + "%"
+      }));
+    } else {
+      media.appendChild(h("span", { class: "mono-letter", "aria-hidden": "true", text: accountMonogram(account.platform) }));
+    }
+    preview.appendChild(media);
+    var body = h("div", { class: "class-preview-body" },
+      h("p", { class: "eyebrow", text: accountCategoryLabel(account.category) }),
+      h("h3", { text: account.platform, title: account.platform }),
+      h("p", { class: "class-preview-user", text: account.username, title: account.username })
+    );
+    body.appendChild(h("a", {
+      class: "btn",
+      href: account.url,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      text: "Ouvrir le lien ↗"
+    }));
+    preview.appendChild(body);
+  }
+  function selectClassAccount(account) {
+    classPanelState.accountKey = account ? accountKeyOf(account) : null;
+    document.querySelectorAll(".class-link").forEach(function (link) {
+      if (link.getAttribute("data-account-key") === classPanelState.accountKey) {
+        link.setAttribute("aria-current", "true");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
+    renderClassPreview(account);
+  }
+  function renderClassLinks() {
+    var list = $("class-links");
+    if (!list) return;
+    list.textContent = "";
+    var inClass = classPanelVisible.filter(function (a) { return a.category === classPanelState.slug; });
+    inClass.forEach(function (account) {
+      var link = h("a", {
+        class: "class-link",
+        href: account.url,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        "data-account-key": accountKeyOf(account)
+      },
+        h("span", { class: "class-link-platform", text: account.platform }),
+        h("span", { class: "class-link-user", text: account.username })
+      );
+      link.addEventListener("mouseenter", function () { selectClassAccount(account); });
+      link.addEventListener("focus", function () { selectClassAccount(account); });
+      list.appendChild(h("li", {}, link));
+    });
+    var current = inClass.find(function (a) { return accountKeyOf(a) === classPanelState.accountKey; }) || inClass[0] || null;
+    selectClassAccount(current);
+  }
+  function selectClassCategory(slug) {
+    classPanelState.slug = slug;
+    classPanelState.accountKey = null;
+    document.querySelectorAll(".class-tab").forEach(function (tab) {
+      tab.setAttribute("aria-selected", tab.getAttribute("data-class-slug") === slug ? "true" : "false");
+    });
+    renderClassLinks();
+  }
+  function renderClassPanel(filter) {
+    var tabs = $("class-tabs");
+    var list = $("class-links");
+    var preview = $("class-preview");
+    if (!tabs || !list || !preview) return;
     var needle = String(filter || "").trim().toLowerCase();
-    var visible = publicAccounts.filter(function (account) {
+    classPanelVisible = publicAccounts.filter(function (account) {
       if (!needle) return true;
       var haystack = (account.platform + " " + account.username + " " + accountCategoryLabel(account.category)).toLowerCase();
       return haystack.indexOf(needle) !== -1;
     });
-    if (!visible.length) {
+    tabs.textContent = "";
+    list.textContent = "";
+    preview.textContent = "";
+    if (!classPanelVisible.length) {
       if (publicAccounts.length) {
-        container.appendChild(h("p", { class: "accounts-empty", text: "Aucun compte ne correspond à la recherche." }));
+        preview.appendChild(h("p", { class: "accounts-empty", text: "Aucun compte ne correspond à la recherche." }));
       }
+      classPanelState.slug = null;
       return;
     }
-    var orderedGroups = [];
-    publicClasses.forEach(function (cls) {
-      if (visible.some(function (a) { return a.category === cls.slug; })) orderedGroups.push([cls.slug, cls.name]);
+    var ordered = orderedClassGroups(classPanelVisible);
+    if (!ordered.some(function (g) { return g[0] === classPanelState.slug; })) {
+      classPanelState.slug = ordered[0][0];
+      classPanelState.accountKey = null;
+    }
+    ordered.forEach(function (group, index) {
+      var count = classPanelVisible.filter(function (a) { return a.category === group[0]; }).length;
+      var tab = h("button", {
+        class: "class-tab",
+        type: "button",
+        role: "tab",
+        "data-class-slug": group[0],
+        "aria-selected": group[0] === classPanelState.slug ? "true" : "false"
+      }, group[1], h("span", { class: "class-count", text: String(count) }));
+      tab.addEventListener("mouseenter", function () { selectClassCategory(group[0]); });
+      tab.addEventListener("focus", function () { selectClassCategory(group[0]); });
+      tab.addEventListener("click", function () { selectClassCategory(group[0]); });
+      tab.addEventListener("keydown", function (event) {
+        var nextIndex = null;
+        if (event.key === "ArrowRight") nextIndex = (index + 1) % ordered.length;
+        else if (event.key === "ArrowLeft") nextIndex = (index - 1 + ordered.length) % ordered.length;
+        else if (event.key === "Home") nextIndex = 0;
+        else if (event.key === "End") nextIndex = ordered.length - 1;
+        if (nextIndex !== null) {
+          event.preventDefault();
+          selectClassCategory(ordered[nextIndex][0]);
+          var nextTab = tabs.querySelectorAll(".class-tab")[nextIndex];
+          if (nextTab) nextTab.focus();
+        }
+      });
+      tabs.appendChild(tab);
     });
-    FALLBACK_ACCOUNT_GROUPS.forEach(function (group) {
-      var already = orderedGroups.some(function (o) { return o[0] === group[0]; });
-      if (!already && visible.some(function (a) { return a.category === group[0]; })) orderedGroups.push(group);
-    });
-    orderedGroups.forEach(function (group) {
-      var inGroup = visible.filter(function (account) { return account.category === group[0]; });
-      if (!inGroup.length) return;
-      var section = h("section", { class: "account-group", "aria-label": group[1] });
-      section.appendChild(h("h3", { class: "account-group-title", text: group[1] }));
-      var grid = h("div", { class: "accounts-grid" });
-      inGroup.forEach(function (account) { grid.appendChild(accountCard(account)); });
-      section.appendChild(grid);
-      container.appendChild(section);
-    });
+    renderClassLinks();
   }
+  function renderAccountGroups(filter) { renderClassPanel(filter); }
+
   function renderPublicAccounts() {
     var comptes = $("comptes"), hero = $("hero-profiles"), heroList = $("hero-accounts");
     var jeux = $("jeux"), platformsGrid = $("platforms-grid");
@@ -1497,6 +1731,27 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
     renderAccountGroups("");
   }
   renderPublicAccounts();
+  /* Navigation : surbrillance de la section visible dans les pilules du haut. */
+  (function initScrollspy() {
+    if (!("IntersectionObserver" in window)) return;
+    var links = Array.prototype.slice.call(document.querySelectorAll('.top nav a[href^="#"]'));
+    var byId = {};
+    links.forEach(function (link) {
+      var id = link.getAttribute("href").slice(1);
+      var section = document.getElementById(id);
+      if (section) byId[id] = { link: link, section: section };
+    });
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        var item = byId[entry.target.id];
+        if (item && entry.isIntersecting) {
+          links.forEach(function (l) { l.classList.remove("is-active"); });
+          item.link.classList.add("is-active");
+        }
+      });
+    }, { rootMargin: "-35% 0px -55% 0px" });
+    Object.keys(byId).forEach(function (id) { spy.observe(byId[id].section); });
+  })();
   /* La présence a démarré via loadPresence() plus haut (polling 30 s, pause si onglet caché). */
 })();
 </script>
