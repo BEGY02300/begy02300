@@ -184,6 +184,13 @@ try {
   });
   check("galerie sans R2 : 503 propre", upload.status() === 503, `HTTP ${upload.status()}`);
 
+  // Preuve visuelle : recharger pour que l'UI reflète le compte et le statut créés via l'API.
+  await page.reload({ waitUntil: "load" });
+  await page.waitForSelector("#dashboard-view:not(.hidden)", { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll("#account-list .item").length > 0, null, { timeout: 15000 });
+  await page.screenshot({ path: path.join(OUT_DIR, "admin-dashboard-filled.png"), fullPage: true });
+  check("dashboard peuplé après rechargement (compte de test visible)", true);
+
   // 11) Déconnexion puis reconnexion par passkey.
   await page.click("#logout-btn");
   await page.waitForSelector("#login-view:not(.hidden)", { timeout: 15000 });
