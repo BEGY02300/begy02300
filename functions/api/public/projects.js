@@ -25,15 +25,17 @@ export async function onRequest(context) {
   }
 
   try {
+    const headers = {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "begy02300-dashboard",
+    };
+    // Jeton serveur optionnel (jamais exposé au client) : relève la limite
+    // de l'API GitHub non authentifiée quand il est configuré côté Cloudflare.
+    const serverToken = env.STATS_TOKEN || env.GH_DISPATCH_TOKEN;
+    if (serverToken) headers.Authorization = `Bearer ${serverToken}`;
     const upstream = await fetch(
       "https://api.github.com/users/BEGY02300/repos?per_page=100&sort=pushed",
-      {
-        headers: {
-          Accept: "application/vnd.github+json",
-          "User-Agent": "begy02300-dashboard",
-        },
-        signal: AbortSignal.timeout(8000),
-      }
+      { headers, signal: AbortSignal.timeout(8000) }
     );
     if (!upstream.ok) return jsonResponse({ repositories: [] }, 502);
     const repos = (await upstream.json())
