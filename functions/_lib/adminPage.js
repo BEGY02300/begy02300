@@ -38,6 +38,11 @@ code, pre { font-family:ui-monospace,Consolas,monospace; }
 pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:10px; padding:14px; overflow-x:auto; }
 .small { font-size:.88rem; color:var(--muted); }
 .hidden { display:none !important; }
+.item.drag-over { outline:2px solid var(--accent); outline-offset:4px; }
+.item.dragging { opacity:.45; }
+.preview-card { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; overflow-wrap:anywhere; }
+.preview-invalid { border-color:var(--bad); }
+.undo-bar { border:1px solid var(--accent); border-radius:10px; padding:10px 12px; margin:10px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 </style>
 </head>
 <body>
@@ -79,6 +84,9 @@ pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:1
 <h2>Comptes</h2>
 <p class="small">Les comptes marqués « public » alimentent la section Comptes du site. Ce dashboard ne stocke **jamais** de mot de passe ni de code de récupération : garde-les dans ton gestionnaire de mots de passe.</p>
 <form id="account-add" class="card">
+<label>Coller une URL (ou plusieurs, une par ligne)</label>
+<textarea id="account-paste" rows="3" placeholder="https://github.com/ton-pseudo"></textarea>
+<p class="small">L’analyse se fait sur le texte seul : le dashboard ne contacte jamais ces sites. La première URL remplit le formulaire ; « Ajouter toutes les lignes » crée un compte par ligne. Tout est corrigeable à la main.</p>
 <div class="row">
 <div><label>Plateforme</label><input name="platform" required maxlength="40" placeholder="Steam"></div>
 <div><label>Pseudo</label><input name="username" required maxlength="80"></div>
@@ -93,6 +101,17 @@ pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:1
 <textarea name="notes" maxlength="500"></textarea>
 <button type="submit" class="primary">Ajouter le compte</button>
 </form>
+<div id="account-preview" class="card" aria-live="polite"></div>
+<div class="card">
+<h3>Ajout en masse et sauvegarde</h3>
+<label>Visibilité pour l’ajout en masse</label>
+<select id="bulk-visibility"><option value="public">Public</option><option value="private">Privé</option></select>
+<button type="button" id="bulk-add">Ajouter toutes les lignes collées</button>
+<button type="button" id="export-accounts">Exporter en JSON</button>
+<label>Importer une sauvegarde JSON</label>
+<input type="file" id="import-accounts" accept="application/json,.json">
+<p class="small">L’import ajoute les comptes du fichier à la suite des comptes existants. Les mots de passe et codes restent refusés, comme à la saisie.</p>
+</div>
 <div id="account-list" class="card"></div>
 </section>
 
@@ -320,17 +339,159 @@ async function loadAll() {
   ]);
   $("status-text").value = status.text || "";
   renderAccounts(accounts.accounts || []);
+  renderAccountPreview();
   renderProjects(projects.repositories || [], overrides.overrides || []);
   renderGallery(gallery.items || [], gallery.storage);
   renderSecurity(security);
 }
 
+let accountState = [];
+const pendingDeletes = new Map();
+const ACCOUNT_CATEGORY_LABELS = { jeux: "Jeux", dev: "Dev", reseaux: "Réseaux", autre: "Autre" };
+function cleanSeg(value) {
+  try { return decodeURIComponent(value || "").trim(); } catch (e) { return String(value || "").trim(); }
+}
+// Détection depuis le texte de l’URL uniquement : aucune requête vers ces sites.
+function detectAccountUrl(rawInput) {
+  const raw = String(rawInput || "").trim();
+  let u;
+  try { u = new URL(raw); } catch (e) { return { platform: "Lien", username: "", category: "autre", url: "", valid: false }; }
+  const valid = u.protocol === "https:" && !u.username && !u.password;
+  u.hash = "";
+  const host = u.hostname.toLowerCase().replace(/^www\\./, "");
+  const segs = u.pathname.split("/").filter(Boolean).map(cleanSeg);
+  const segAfter = (marker) => { const i = segs.indexOf(marker); return i >= 0 ? (segs[i + 1] || "") : ""; };
+  const reserved = ["login","signup","settings","explore","search","topics","marketplace","pricing","features","security","trending","orgs","accounts","directory","videos","clips","channel","channels","watch","reel","reels","p","user","users","profile","profiles","id","groups","discover","home","about","help","legal","store","games","jam","devlogs"];
+  const firstFree = () => { for (const s of segs) { if (!reserved.includes(s.toLowerCase())) return s; } return ""; };
+  const cleanUser = (v) => cleanSeg(v).replace(/^@+/, "").slice(0, 80);
+  const R = (platform, username, category) => ({ platform, username: cleanUser(username), category, url: valid ? u.href : "", valid });
+  if (host === "itch.io") return R("itch.io", reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0], "jeux");
+  if (host.endsWith(".itch.io")) return R("itch.io", host.split(".")[0], "jeux");
+  if (host === "tracker.gg") {
+    const names = { bf6: "BF6 Tracker", fortnite: "Fortnite Tracker", r6mobile: "R6 Mobile Tracker" };
+    let username = segAfter("profile");
+    if (username.toLowerCase() === "ign") username = segs[segs.indexOf("profile") + 2] || "";
+    return R(names[(segs[0] || "").toLowerCase()] || "Tracker.gg", username, "jeux");
+  }
+  if (host === "steamcommunity.com" || host === "steampowered.com") return R("Steam", segAfter("profiles") || segAfter("id") || segAfter("groups"), "jeux");
+  if (host === "github.com") return R("GitHub", segAfter("orgs") || firstFree(), "dev");
+  if (host === "gitlab.com") return R("GitLab", segAfter("groups") || segAfter("users") || firstFree(), "dev");
+  if (host === "replit.com") return R("Replit", segs.find((s) => s.startsWith("@")) || "", "dev");
+  if (host === "discord.com" || host === "discordapp.com") return R("Discord", segAfter("users"), "reseaux");
+  if (host === "xbox.com") return R("Xbox", segAfter("profile"), "jeux");
+  if (host === "playstation.com") return R("PlayStation", segAfter("profile"), "jeux");
+  if (host === "epicgames.com") return R("Epic Games", segAfter("id"), "jeux");
+  if (host === "roblox.com") return R("Roblox", segAfter("users"), "jeux");
+  if (host === "ubisoft.com") return R("Ubisoft Connect", segAfter("profile"), "jeux");
+  if (host === "ea.com" || host.endsWith(".ea.com")) return R("Electronic Arts", segs[0], "jeux");
+  if (host === "rockstargames.com" || host.endsWith(".rockstargames.com")) return R("Rockstar", segAfter("member"), "jeux");
+  if (host === "battle.net" || host.endsWith(".battle.net") || host === "battlenet.com.cn") return R("Battle.net", segAfter("profile").split("-")[0], "jeux");
+  if (host === "gog.com") return R("GOG", segAfter("u") || (reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0]), "jeux");
+  if (host === "twitch.tv") return R("Twitch", reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0], "reseaux");
+  if (host === "youtube.com") {
+    const at = segs.find((s) => s.startsWith("@"));
+    return R("YouTube", at || segAfter("channel") || segAfter("c") || segAfter("user"), "reseaux");
+  }
+  if (host === "x.com" || host === "twitter.com") return R("X", reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0], "reseaux");
+  if (host === "instagram.com") return R("Instagram", reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0], "reseaux");
+  if (host === "threads.net" || host === "threads.com") return R("Threads", segs.find((s) => s.startsWith("@")) || "", "reseaux");
+  if (host === "tiktok.com") return R("TikTok", segs.find((s) => s.startsWith("@")) || "", "reseaux");
+  if (host === "reddit.com") return R("Reddit", segAfter("user") || segAfter("u"), "reseaux");
+  if (host === "facebook.com") return R("Facebook", reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0], "reseaux");
+  if (host === "linkedin.com") return R("LinkedIn", segAfter("in") || segAfter("company"), "reseaux");
+  if (host === "bsky.app") return R("Bluesky", segAfter("profile"), "reseaux");
+  if (host === "spotify.com" || host.endsWith(".spotify.com")) return R("Spotify", segAfter("user"), "reseaux");
+  if (host === "patreon.com") return R("Patreon", segAfter("c") || segs[0], "reseaux");
+  const atSeg = segs.find((s) => s.startsWith("@"));
+  if (atSeg && u.pathname.startsWith("/@")) return R("Mastodon", atSeg, "reseaux");
+  return R("Lien", "", "autre");
+}
+function pastedEntries(text) {
+  return String(text || "").split(/\\r?\\n/).map((line, i) => ({ line: i + 1, raw: line.trim() }))
+    .filter((e) => e.raw && !e.raw.startsWith("#"))
+    .map((e) => ({ line: e.line, raw: e.raw, detected: detectAccountUrl(e.raw) }));
+}
+function renderAccountPreview() {
+  const box = $("account-preview");
+  if (!box) return;
+  box.textContent = "";
+  box.appendChild(el("h3", "Aperçu comme sur le site"));
+  let entries = pastedEntries($("account-paste") ? $("account-paste").value : "");
+  if (!entries.length) {
+    const form = $("account-add");
+    const url = form && form.elements.url ? form.elements.url.value.trim() : "";
+    if (!url) {
+      const empty = el("p", "Colle une URL pour voir la carte détectée.");
+      empty.className = "small";
+      box.appendChild(empty);
+      return;
+    }
+    entries = [{ line: 1, raw: url, detected: detectAccountUrl(url) }];
+    const d0 = entries[0].detected;
+    if (form.elements.platform.value.trim()) d0.platform = form.elements.platform.value.trim();
+    if (form.elements.username.value.trim()) d0.username = form.elements.username.value.trim();
+    if (form.elements.category.value) d0.category = form.elements.category.value;
+  }
+  entries.forEach((entry) => {
+    const d = entry.detected;
+    const card = el("div");
+    card.className = "preview-card" + (d.valid ? "" : " preview-invalid");
+    card.appendChild(el("strong", d.platform || "Lien"));
+    card.appendChild(document.createTextNode(" — " + (d.username ? "@" + d.username : "Pseudo à compléter")));
+    card.appendChild(document.createElement("br"));
+    card.appendChild(el("span", (ACCOUNT_CATEGORY_LABELS[d.category] || "Autre") + (d.valid ? "" : " · HTTPS uniquement")));
+    box.appendChild(card);
+  });
+}
+function applyPasteToForm() {
+  const entries = pastedEntries($("account-paste").value);
+  if (entries.length) {
+    const form = $("account-add");
+    const d = entries[0].detected;
+    if (d.platform) form.elements.platform.value = d.platform;
+    if (d.username) form.elements.username.value = d.username;
+    form.elements.url.value = entries[0].raw;
+    if (d.category) form.elements.category.value = d.category;
+  }
+  renderAccountPreview();
+}
+
 function renderAccounts(accounts) {
+  accountState = accounts;
   const list = $("account-list");
   list.textContent = "";
   if (!accounts.length) { list.appendChild(el("p", "Aucun compte pour le moment.")); return; }
   accounts.forEach((acc, index) => {
     const item = el("div", undefined); item.className = "item";
+    item.draggable = true;
+    item.dataset.accountId = acc.id;
+    item.title = "Glisser pour réordonner";
+    item.addEventListener("dragstart", (e) => {
+      e.dataTransfer.setData("text/plain", acc.id);
+      e.dataTransfer.effectAllowed = "move";
+      item.classList.add("dragging");
+    });
+    item.addEventListener("dragend", () => item.classList.remove("dragging"));
+    item.addEventListener("dragover", (e) => { e.preventDefault(); item.classList.add("drag-over"); });
+    item.addEventListener("dragleave", () => item.classList.remove("drag-over"));
+    item.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      item.classList.remove("drag-over");
+      const draggedId = e.dataTransfer.getData("text/plain");
+      if (!draggedId || draggedId === acc.id) return;
+      const from = accountState.findIndex((a) => a.id === draggedId);
+      const to = accountState.findIndex((a) => a.id === acc.id);
+      if (from < 0 || to < 0) return;
+      const moved = accountState.splice(from, 1)[0];
+      accountState.splice(to, 0, moved);
+      try {
+        await api("/api/admin/accounts/reorder", { method: "POST", body: JSON.stringify({ ids: accountState.map((a) => a.id) }) });
+        await loadAll();
+      } catch (err) {
+        showMsg("Réordonnancement refusé : " + err.message, true);
+        await loadAll();
+      }
+    });
     const row = el("div", undefined); row.className = "row";
     const platform = textInput(acc.platform, 40);
     const username = textInput(acc.username, 80);
@@ -345,6 +506,7 @@ function renderAccounts(accounts) {
     const save = el("button", "Enregistrer"); save.type = "button"; save.className = "primary";
     save.addEventListener("click", async () => {
       try {
+        Object.assign(acc, { platform: platform.value, username: username.value, url: url.value, category: category.value, visibility: visibility.value });
         await api("/api/admin/accounts/" + encodeURIComponent(acc.id), {
           method: "PUT",
           body: JSON.stringify({ platform: platform.value, username: username.value, url: url.value, category: category.value, visibility: visibility.value, notes: notes.value || null, hue: hue.value === "" ? null : Number(hue.value) }),
@@ -353,10 +515,41 @@ function renderAccounts(accounts) {
       } catch (err) { showMsg("Erreur : " + err.message, true); }
     });
     const del = el("button", "Supprimer"); del.type = "button"; del.className = "danger";
-    del.addEventListener("click", async () => {
-      if (!confirm("Supprimer ce compte du dashboard ?")) return;
-      await api("/api/admin/accounts/" + encodeURIComponent(acc.id), { method: "DELETE" });
-      await loadAll();
+    del.addEventListener("click", () => {
+      const index = accountState.findIndex((a) => a.id === acc.id);
+      if (index < 0 || pendingDeletes.has(acc.id)) return;
+      const removed = accountState.splice(index, 1)[0];
+      renderAccounts(accountState);
+      const bar = el("div");
+      bar.className = "undo-bar";
+      bar.setAttribute("role", "status");
+      bar.appendChild(el("span", "Compte supprimé. Annulation possible pendant 10 secondes."));
+      const undo = el("button", "Annuler");
+      undo.type = "button";
+      const timer = setTimeout(async () => {
+        pendingDeletes.delete(acc.id);
+        try {
+          await api("/api/admin/accounts/" + encodeURIComponent(acc.id), { method: "DELETE" });
+          await loadAll();
+          showMsg("Compte supprimé définitivement.");
+        } catch (err) {
+          showMsg("Suppression refusée : " + err.message, true);
+          await loadAll();
+        }
+      }, 10000);
+      pendingDeletes.set(acc.id, { removed, index, timer });
+      undo.addEventListener("click", () => {
+        const pending = pendingDeletes.get(acc.id);
+        if (!pending) return;
+        clearTimeout(pending.timer);
+        pendingDeletes.delete(acc.id);
+        accountState.splice(Math.min(pending.index, accountState.length), 0, pending.removed);
+        renderAccounts(accountState);
+        showMsg("Suppression annulée.");
+      });
+      bar.appendChild(undo);
+      list.prepend(bar);
+      undo.focus();
     });
     const up = el("button", "Monter"); up.type = "button";
     up.addEventListener("click", async () => {
@@ -379,6 +572,52 @@ function renderAccounts(accounts) {
   });
 }
 
+$("account-paste").addEventListener("input", applyPasteToForm);
+$("account-paste").addEventListener("change", applyPasteToForm);
+$("account-add").addEventListener("input", renderAccountPreview);
+$("bulk-add").addEventListener("click", async () => {
+  const text = $("account-paste").value;
+  if (!text.trim()) { showMsg("Colle d’abord des URL dans la zone ci-dessus, une par ligne.", true); return; }
+  try {
+    const data = await api("/api/admin/accounts/bulk", { method: "POST", body: JSON.stringify({ text: text, visibility: $("bulk-visibility").value }) });
+    let message = (data.created || []).length + " compte(s) ajouté(s).";
+    if (data.errors && data.errors.length) message += " " + data.errors.length + " ligne(s) refusée(s) : " + data.errors.map((e) => "l. " + e.line + " " + e.error).join(" · ");
+    showMsg(message, Boolean(data.errors && data.errors.length));
+    $("account-paste").value = "";
+    renderAccountPreview();
+    await loadAll();
+  } catch (err) { showMsg("Ajout en masse refusé : " + err.message, true); }
+});
+$("export-accounts").addEventListener("click", async () => {
+  try {
+    const data = await api("/api/admin/accounts");
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), accounts: data.accounts || [] }, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "begy-comptes.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    showMsg("Sauvegarde exportée.");
+  } catch (err) { showMsg("Export refusé : " + err.message, true); }
+});
+$("import-accounts").addEventListener("change", async (event) => {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    const accounts = Array.isArray(parsed) ? parsed : parsed.accounts;
+    if (!Array.isArray(accounts)) throw new Error("Format attendu : tableau ou { accounts: [...] }");
+    const data = await api("/api/admin/accounts/import", { method: "POST", body: JSON.stringify({ accounts: accounts }) });
+    let message = (data.created || []).length + " compte(s) importé(s).";
+    if (data.errors && data.errors.length) message += " " + data.errors.length + " entrée(s) refusée(s).";
+    showMsg(message, Boolean(data.errors && data.errors.length));
+    await loadAll();
+  } catch (err) { showMsg("Import refusé : " + err.message, true); }
+  event.target.value = "";
+});
+
 $("account-add").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
@@ -387,6 +626,9 @@ $("account-add").addEventListener("submit", async (event) => {
   try {
     await api("/api/admin/accounts", { method: "POST", body: JSON.stringify(data) });
     form.reset();
+    const paste = $("account-paste");
+    if (paste) paste.value = "";
+    renderAccountPreview();
     showMsg("Compte ajouté.");
     await loadAll();
   } catch (err) { showMsg("Erreur : " + err.message, true); }

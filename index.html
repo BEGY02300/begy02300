@@ -384,6 +384,29 @@ section.block { padding-block: clamp(2.5rem, 6vw, 4.5rem); border-top: 1px solid
 .tracker-segment-head h4 { margin: 0; font-size: 1.1rem; }
 .tracker-segment-tiles .tile .v { font-size: clamp(1.25rem, 4vw, 2rem); }
 
+/* Comptes publics lus dans le dashboard (aucun logo : texte + monogramme typographique) */
+.accounts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 1rem; }
+.accounts-search { display: grid; gap: 0.45rem; max-width: 28rem; margin-bottom: 0.5rem; }
+.accounts-search[hidden] { display: none; }
+.accounts-search label { font-family: var(--font-mono); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.accounts-search input { background: var(--surface); color: var(--fg); border: 1px solid var(--line); padding: 0.65rem 0.8rem; font: inherit; min-height: 2.75rem; }
+.account-group { margin-top: 2rem; }
+.account-group:first-child { margin-top: 0; }
+.account-group-title { font-family: var(--font-mono); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 0 0 1rem; }
+.account-card { display: flex; flex-direction: column; gap: 1rem; min-width: 0; background: var(--surface); border: 1px solid var(--line); padding: 1.25rem; }
+.account-top { display: flex; gap: 1rem; align-items: flex-start; min-width: 0; }
+.account-mono { border-radius: 0.9rem; }
+.account-id { min-width: 0; }
+.account-id h3 { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: 1.6rem; line-height: 1; margin: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.account-username { font-family: var(--font-mono); margin: 0.35rem 0 0; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.account-link { align-self: flex-start; margin-top: auto; }
+.accounts-empty { color: var(--muted); margin: 0; }
+.hero-account-list { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.5rem; max-height: 22rem; overflow: auto; }
+.hero-account-list a { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; text-decoration: none; border: 1px solid var(--line); padding: 0.55rem 0.75rem; background: var(--surface); }
+.hero-account-list a:hover { border-color: var(--accent); color: var(--accent); }
+.hero-account-platform { font-weight: 700; overflow-wrap: anywhere; }
+.hero-account-user { font-family: var(--font-mono); color: var(--muted); overflow-wrap: anywhere; text-align: right; min-width: 0; }
+
 footer { border-top: 1px solid var(--line); padding-top: 1.5rem; margin-top: 2.5rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; font-family: var(--font-mono); font-size: var(--fs-small); color: var(--muted); }
 
 /* Première vue : papier crème et contours dessinés à la main.
@@ -764,17 +787,12 @@ main.wrap { max-width: 1280px; }
           <dl id="sheet"></dl>
         </aside>
       </div>
-      <aside class="hero-profile" aria-label="Mes profils en ligne">
+      <aside class="hero-profile" id="hero-profiles" aria-label="Mes profils en ligne" hidden>
         <div class="profile-heading">
           <p class="eyebrow">Mes profils</p>
           <p>Retrouve-moi sur le web.</p>
         </div>
-        <div class="stage" id="stage" tabindex="0" role="region" aria-roledescription="carrousel" aria-label="Mes comptes, flèches gauche et droite pour changer de carte"></div>
-        <div class="deck-nav">
-          <button type="button" class="arrow-btn" id="d-prev" aria-label="Compte précédent">←</button>
-          <div class="dots" id="dots"></div>
-          <button type="button" class="arrow-btn" id="d-next" aria-label="Compte suivant">→</button>
-        </div>
+        <ul class="hero-account-list" id="hero-accounts"></ul>
       </aside>
     </div>
   </div>
@@ -792,32 +810,28 @@ main.wrap { max-width: 1280px; }
     </div>
   </section>
 
-  <section class="block" id="jeux" aria-labelledby="jeux-titre">
+  <section class="block" id="jeux" aria-labelledby="jeux-titre" hidden>
     <div class="head">
       <div>
         <h2 id="jeux-titre">Mes plateformes</h2>
         <p>Les comptes sur lesquels je joue. Un clic ouvre le profil.</p>
       </div>
-      <div class="ctrl">
-        <button type="button" id="prev" aria-label="Plateformes précédentes">←</button>
-        <button type="button" id="next" aria-label="Plateformes suivantes">→</button>
-      </div>
     </div>
-    <div class="track" id="track" tabindex="0" role="region" aria-label="Carrousel des plateformes de jeu"></div>
+    <div class="accounts-grid" id="platforms-grid"></div>
   </section>
 
-  <section class="block" id="comptes" aria-labelledby="comptes-titre">
+  <section class="block" id="comptes" aria-labelledby="comptes-titre" hidden>
     <div class="head">
       <div>
         <p class="eyebrow">On se retrouve ?</p>
         <h2 id="comptes-titre">Mes comptes<span class="pt">.</span></h2>
       </div>
     </div>
-    <div class="panel-wrap" id="panel-wrap" aria-hidden="true">
-      <div class="panel-inner">
-        <section class="panel" id="panel" aria-live="polite" aria-label="Détails du compte affiché" inert></section>
-      </div>
+    <div class="accounts-search" id="accounts-search" hidden>
+      <label for="account-filter">Rechercher un compte</label>
+      <input id="account-filter" type="search" autocomplete="off" placeholder="Plateforme, pseudo ou catégorie">
     </div>
+    <div id="accounts-groups"></div>
   </section>
 
   <section class="block" id="galerie" aria-labelledby="galerie-titre" hidden>
@@ -844,15 +858,59 @@ import { initializePortfolioApis } from "./api/index.js";
 
 await initializePortfolioApis(window.PORTFOLIO_CONFIG);
 
-/* Comptes/statuts externes (lecture publique uniquement). */
+/* Comptes publics : source unique = /api/public/accounts (table D1 du dashboard).
+   Si l'API échoue, on affiche la dernière version en cache du navigateur, ou rien.
+   Aucune liste de comptes codée en dur n'est utilisée en repli. */
+const PUBLIC_ACCOUNTS_KEY = "begy-public-accounts-v1";
+const ACCOUNT_CATEGORY_VALUES = new Set(["jeux", "dev", "reseaux", "autre"]);
+function sanitizePublicAccounts(input) {
+  if (!Array.isArray(input)) return null;
+  const clean = [];
+  input.forEach(function (item, index) {
+    if (!item || typeof item !== "object") return;
+    const platform = String(item.platform || "").trim().slice(0, 40);
+    const username = String(item.username || "").trim().slice(0, 80);
+    let url = "";
+    try {
+      const parsed = new URL(String(item.url || ""));
+      if (parsed.protocol === "https:" && !parsed.username && !parsed.password) {
+        parsed.hash = "";
+        url = parsed.href;
+      }
+    } catch (e) { /* entrée ignorée */ }
+    if (!platform || !username || !url) return;
+    const order = Number(item.order);
+    clean.push({
+      platform: platform,
+      username: username,
+      url: url,
+      category: ACCOUNT_CATEGORY_VALUES.has(item.category) ? item.category : "autre",
+      order: Number.isFinite(order) ? order : index,
+      _index: index
+    });
+  });
+  clean.sort(function (a, b) { return a.order - b.order || a._index - b._index; });
+  clean.forEach(function (a) { delete a._index; });
+  return clean;
+}
+function cachedPublicAccounts() {
+  try {
+    const raw = localStorage.getItem(PUBLIC_ACCOUNTS_KEY);
+    return raw ? sanitizePublicAccounts(JSON.parse(raw)) : null;
+  } catch (e) { return null; }
+}
+let loadedPublicAccounts = null;
 try {
-  const dashRes = await fetch("/api/public/accounts");
-  if (dashRes.ok) {
-    const dashData = await dashRes.json();
-    window.PORTFOLIO_CONFIG.externalAccounts = Array.isArray(dashData.accounts) ? dashData.accounts : [];
-    window.PORTFOLIO_CONFIG.hiddenPlatforms = Array.isArray(dashData.hiddenPlatforms) ? dashData.hiddenPlatforms : [];
-  }
-} catch (e) { /* repli sur profile.js : le site reste complet sans la source externe */ }
+  const dashRes = await fetch("/api/public/accounts", { cache: "no-store" });
+  if (!dashRes.ok) throw new Error("HTTP " + dashRes.status);
+  const dashData = await dashRes.json();
+  loadedPublicAccounts = sanitizePublicAccounts(dashData && dashData.accounts);
+  if (loadedPublicAccounts === null) throw new Error("Réponse invalide");
+  try { localStorage.setItem(PUBLIC_ACCOUNTS_KEY, JSON.stringify(loadedPublicAccounts)); } catch (e) { /* stockage indisponible */ }
+} catch (e) {
+  loadedPublicAccounts = cachedPublicAccounts();
+}
+window.PORTFOLIO_CONFIG.publicAccounts = loadedPublicAccounts || [];
 
 (function () {
   /* ---------- Réglages ---------- */
@@ -860,88 +918,15 @@ try {
      par les API via initializePortfolioApis. Les comptes ci-dessous resteront
      fusionnés avec les profils sociaux récupérés en direct. */
   var profileConfig = window.PORTFOLIO_CONFIG || {};
+  var publicAccounts = Array.isArray(profileConfig.publicAccounts) ? profileConfig.publicAccounts : [];
   var CONFIG = {
     displayName: profileConfig.displayName || "Auguste",
     bio: profileConfig.bio || "Je crée, je teste, je recommence.",
     location: profileConfig.location || "France",
     githubUsername: profileConfig.githubUsername || "BEGY02300",
     discordId: profileConfig.discordId || "1125783712316002424",
-    showActivityDetails: profileConfig.showActivityDetails !== false,
-    autoplayMs: Number.isFinite(profileConfig.autoplayMs) ? profileConfig.autoplayMs : 6500,
-    gamingPlatforms: (profileConfig.gamingPlatforms || []).map(function (platform) {
-      return Object.assign({}, platform, {
-        games: Array.isArray(platform.games) ? platform.games : []
-      });
-    }),
-    accounts: (profileConfig.accounts || []).map(function (account) {
-      return Object.assign({}, account);
-    })
+    showActivityDetails: profileConfig.showActivityDetails !== false
   };
-
-  CONFIG.accounts.forEach(function (account) {
-    var social = (profileConfig.socials || []).filter(function (item) {
-      return item.name.toLowerCase() === account.name.toLowerCase();
-    })[0];
-    if (!social) return;
-    account.username = social.username || account.username;
-    account.url = social.url || account.url;
-    account.image = social.avatarUrl || account.image;
-    if (social.profile && social.profile.description) {
-      account.description = social.profile.description;
-    } else if (social.description) {
-      account.description = social.description;
-    }
-    if (Array.isArray(social.details) && social.details.length) {
-      account.details = social.details.map(function (detail) {
-        return Array.isArray(detail) ? detail : [detail.label, detail.value];
-      });
-    }
-  });
-
-  /* Surcouches externes : pseudo/URL des comptes publics par plateforme,
-     et retrait des cartes marquées privées. */
-  (profileConfig.externalAccounts || []).forEach(function (entry) {
-    var account = CONFIG.accounts.filter(function (item) {
-      return item.name.toLowerCase() === String(entry.platform || "").toLowerCase();
-    })[0];
-    if (!account) return;
-    if (entry.username) account.username = entry.username;
-    if (entry.url) account.url = entry.url;
-  });
-  var hiddenPlatformNames = (profileConfig.hiddenPlatforms || []).map(function (name) {
-    return String(name).toLowerCase();
-  });
-  if (hiddenPlatformNames.length) {
-    CONFIG.accounts = CONFIG.accounts.filter(function (account) {
-      return hiddenPlatformNames.indexOf(account.name.toLowerCase()) === -1;
-    });
-  }
-
-  var trackerAccountNames = {
-    bf6: "BF6 Tracker",
-    fortnite: "Fortnite Tracker",
-    r6: "R6 Mobile Tracker"
-  };
-  Object.keys(trackerAccountNames).forEach(function (game) {
-    var liveStats = profileConfig.trackerStats &&
-      profileConfig.trackerStats[game];
-    if (!Array.isArray(liveStats)) return;
-
-    var trackerAccount = CONFIG.accounts.filter(function (account) {
-      return account.name === trackerAccountNames[game];
-    })[0];
-    if (!trackerAccount) return;
-
-    trackerAccount.trackerProfile = profileConfig.trackerProfiles &&
-      profileConfig.trackerProfiles[game];
-    trackerAccount.stats = {
-      example: false,
-      updated: new Date().toISOString(),
-      cta: "Voir toutes mes stats",
-      items: liveStats
-    };
-  });
-
   /* ---------- Outils ---------- */
   function h(tag, attrs) {
     var el = document.createElement(tag);
@@ -1125,8 +1110,8 @@ try {
     ["Pseudo", CONFIG.githubUsername],
     ["Lieu", CONFIG.location],
     ["Projets", String((profileConfig.repositories || []).length)],
-    ["Plateformes", String(CONFIG.gamingPlatforms.length)],
-    ["Comptes", String(CONFIG.accounts.length)]
+    ["Plateformes", String(new Set(publicAccounts.map(function (a) { return a.platform.toLowerCase(); })).size)],
+    ["Comptes", String(publicAccounts.length)]
   ].forEach(function (p) {
     sheet.appendChild(h("dt", { text: p[0] }));
     sheet.appendChild(h("dd", { text: p[1] }));
@@ -1173,7 +1158,6 @@ try {
     presenceText.textContent = "";
     presenceText.appendChild(h("span", { class: "main", text: d.main }));
     if (d.sub) presenceText.appendChild(h("span", { class: "sub", text: " · " + d.sub }));
-    refreshLive();
   }
   function presenceUnavailable() {
     presenceEl.setAttribute("data-state", "off");
@@ -1217,560 +1201,96 @@ try {
     };
   }
 
-  function safeExternalUrl(value) {
-    try {
-      var url = new URL(value);
-      return url.protocol === "https:" ? url.href : "";
-    } catch (e) {
-      return "";
+  /* ---------- Comptes publics (table D1 via /api/public/accounts) ---------- */
+  var ACCOUNT_GROUPS = [
+    ["reseaux", "Réseaux"],
+    ["jeux", "Jeux"],
+    ["dev", "Dev"],
+    ["autre", "Autre"]
+  ];
+  function accountCategoryLabel(value) {
+    for (var i = 0; i < ACCOUNT_GROUPS.length; i++) {
+      if (ACCOUNT_GROUPS[i][0] === value) return ACCOUNT_GROUPS[i][1];
     }
+    return "Autre";
   }
-  function formatMinutes(minutes) {
-    if (!Number.isFinite(minutes) || minutes < 0) return "";
-    return minutes >= 60 ? fr(minutes / 60, 1) + " h" : fr(minutes) + " min";
+  function accountMonogram(platform) {
+    var letters = String(platform || "Lien").trim().split(/\s+/).map(function (word) {
+      return word.charAt(0);
+    }).join("").slice(0, 2).toUpperCase();
+    return letters || "L";
   }
-  function formatDate(value) {
-    var date = new Date(value);
-    return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("fr-FR");
-  }
-  function activityErrorMessage(error) {
-    var message = error && error.message ? error.message : "";
-    if (/failed to fetch|load failed|networkerror/i.test(message)) {
-      return "API indisponible : ouvre cette page sur Cloudflare Pages ou avec Wrangler.";
-    }
-    return message || "Impossible de charger l’activité.";
-  }
-  function appendGameGroup(container, title, games, platform, recent) {
-    if (!games.length) return;
-    container.appendChild(h("p", { class: "activity-heading", text: title }));
-    var list = h("ul", { class: "activity-list" });
-    games.slice(0, 3).forEach(function (game) {
-      var gameUrl = safeExternalUrl(game.url);
-      var name = gameUrl
-        ? h("a", { class: "activity-game-name", href: gameUrl, target: "_blank", rel: "noopener noreferrer", text: game.name })
-        : h("span", { class: "activity-game-name", text: game.name });
-      var details = [];
-      if (platform.provider === "steam" && recent && game.recentPlaytimeMinutes > 0) {
-        details.push(formatMinutes(game.recentPlaytimeMinutes) + " / 14 j");
-      }
-      if (game.playtimeMinutes > 0) details.push(formatMinutes(game.playtimeMinutes) + " au total");
-      if (platform.provider === "playstation" && game.lastPlayedAt) {
-        details.push(formatDate(game.lastPlayedAt));
-      }
-      list.appendChild(h("li", {}, name, h("span", {
-        class: "activity-game-meta",
-        text: details.join(" · ")
-      })));
-    });
-    container.appendChild(list);
-  }
-  function renderPlatformActivity(platform, slot, data) {
-    slot.textContent = "";
-    var summary = h("div", { class: "activity-summary" });
-    if (platform.provider === "roblox") {
-      var profile = data.profile;
-      if (profile) {
-        summary.appendChild(h("img", {
-          class: "activity-avatar",
-          src: profile.avatarUrl,
-          alt: "Avatar de " + profile.displayName,
-          loading: "lazy"
-        }));
-        summary.appendChild(h("p", {
-          class: "activity-heading",
-          text: profile.displayName + " · profil public Roblox"
-        }));
-        if (profile.description) {
-          summary.appendChild(h("p", { class: "activity-message", text: profile.description }));
-        }
-        if (profile.created) {
-          summary.appendChild(h("p", {
-            class: "activity-note",
-            text: "Compte créé le " + formatDate(profile.created)
-          }));
-        }
-      } else {
-        summary.appendChild(h("p", {
-          class: "activity-message",
-          text: "Profil public Roblox indisponible ; le lien du compte reste accessible."
-        }));
-      }
-    } else {
-      var recentGames = Array.isArray(data.recentGames) ? data.recentGames : [];
-      var topGames = Array.isArray(data.topPlayedGames) ? data.topPlayedGames : [];
-      appendGameGroup(
-        summary,
-        platform.provider === "steam" ? "Joués ces 14 derniers jours" : "Derniers jeux joués",
-        recentGames,
-        platform,
-        true
-      );
-      appendGameGroup(summary, "Top 3 · temps total", topGames, platform, false);
-      if (Array.isArray(data.games) && data.games.length) {
-        var details = h("details", { class: "activity-details" });
-        details.appendChild(h("summary", {
-          text: "Bibliothèque complète · " + fr(data.totalGames || data.games.length) + " jeux"
-        }));
-        details.addEventListener("toggle", function () {
-          if (!details.open || details.getAttribute("data-loaded")) return;
-          var list = h("ul", { class: "games", "aria-label": "Bibliothèque " + platform.name });
-          data.games.forEach(function (game) {
-            var label = game.name;
-            if (game.playtimeMinutes > 0) label += " · " + formatMinutes(game.playtimeMinutes);
-            list.appendChild(h("li", { text: label }));
-          });
-          details.appendChild(list);
-          details.setAttribute("data-loaded", "true");
-        });
-        summary.appendChild(details);
-      }
-    }
-    if (data.activityNote) summary.appendChild(h("p", { class: "activity-note", text: data.activityNote }));
-    slot.appendChild(summary);
-  }
-  function loadPlatformActivity(platform, slot) {
-    if (platform.provider === "roblox") {
-      var robloxProfile = window.PORTFOLIO_API_DATA &&
-        window.PORTFOLIO_API_DATA.roblox;
-      renderPlatformActivity(platform, slot, { profile: robloxProfile });
-      return;
-    }
-
-    if (platform.provider === "steam") {
-      var loadedSteamData = window.PORTFOLIO_API_DATA &&
-        window.PORTFOLIO_API_DATA.steam;
-      if (loadedSteamData) {
-        if (loadedSteamData.activityNote) {
-          loadedSteamData.activityNote =
-            loadedSteamData.activityNote +
-            (loadedSteamData.cache === "stale-session"
-              ? " (cache de session)"
-              : "");
-        }
-        renderPlatformActivity(platform, slot, loadedSteamData);
-        return;
-      }
-
-      var configuredPlatforms = window.PORTFOLIO_CONFIG &&
-        window.PORTFOLIO_CONFIG.gamingPlatforms;
-      var configuredSteam = Array.isArray(configuredPlatforms)
-        ? configuredPlatforms.filter(function (item) { return item.id === "steam"; })[0]
-        : null;
-      var fallbackPlatform = {
-        games: configuredSteam && Array.isArray(configuredSteam.games)
-          ? configuredSteam.games
-          : platform.games,
-        gamesFile: configuredSteam && configuredSteam.gamesFile
-          ? configuredSteam.gamesFile
-          : platform.gamesFile
-      };
-
-      window.PortfolioApiLoader.loadSteamLibrary(fallbackPlatform)
-        .then(function (result) {
-          var games = result.data.games.map(function (game) { return game.name; });
-          platform.games = games;
-
-          if (configuredSteam) configuredSteam.games = games.slice();
-
-          if (result.message) result.data.activityNote = result.message;
-          renderPlatformActivity(platform, slot, result.data);
-        })
-        .catch(function (error) {
-          console.error("Chargement de la bibliothèque Steam impossible.", error);
-          slot.textContent = "";
-          slot.appendChild(h("p", {
-            class: "activity-message",
-            text: "Données Steam indisponibles ; la liste locale est conservée."
-          }));
-        });
-      return;
-    }
-
-    slot.textContent = "";
-    slot.appendChild(h("p", {
-      class: "activity-note",
-      text: platform.notice || "Aucune API publique configurée ; les données et le lien restent manuels."
-    }));
-  }
-
-  /* ---------- Plateformes de jeu ---------- */
-  var track = $("track");
-  CONFIG.gamingPlatforms.forEach(function (p) {
-    var linked = !!(p.url && p.accountName);
-    var foot = h("div", { class: "foot" });
-    if (p.games.length) {
-      var list = h("ul", { class: "games", "aria-label": "Jeux " + p.name });
-      p.games.forEach(function (g) { list.appendChild(h("li", { text: g })); });
-      foot.appendChild(list);
-    } else if (linked) {
-      foot.appendChild(h("p", { class: "note", text: "Liste de jeux à venir." }));
-    } else {
-      foot.appendChild(h("p", { class: "note", text: "Aucun compte renseigné pour le moment." }));
-    }
-    if (p.provider) {
-      var activity = h("div", { class: "activity-summary", "aria-live": "polite" },
-        h("p", { class: "activity-message", text: "Chargement de l’activité…" })
-      );
-      foot.appendChild(activity);
-      loadPlatformActivity(p, activity);
-    }
-    if (linked) foot.appendChild(h("a", { class: "btn", href: p.url, target: "_blank", rel: "noopener noreferrer", text: "Voir le profil ↗" }));
-    track.appendChild(
-      h("article", { class: "card plat" + (linked ? "" : " off") },
-        h("div", { class: "mono-letter", "aria-hidden": "true", text: p.name.charAt(0) }),
-        h("div", {}, h("h3", { text: p.name }), h("p", { class: "acct", text: p.accountName || "—" })),
-        h("span", { class: "badge", text: linked ? "Compte lié" : "À venir" }),
-        foot
+  function accountCard(account) {
+    var top = h("div", { class: "account-top" },
+      h("span", { class: "mono-letter account-mono", "aria-hidden": "true", text: accountMonogram(account.platform) }),
+      h("div", { class: "account-id" },
+        h("h3", { text: account.platform, title: account.platform }),
+        h("p", { class: "account-username", text: account.username, title: account.username })
       )
     );
-  });
-  var prev = $("prev"), next = $("next");
-  function syncTrack() {
-    var max = track.scrollWidth - track.clientWidth - 2;
-    prev.disabled = track.scrollLeft <= 2;
-    next.disabled = track.scrollLeft >= max;
-  }
-  function stepTrack(dir) {
-    var card = track.querySelector(".plat");
-    var w = card ? card.getBoundingClientRect().width + 16 : 300;
-    track.scrollBy({ left: dir * w, behavior: reduceMotion() ? "auto" : "smooth" });
-  }
-  prev.addEventListener("click", function () { stepTrack(-1); });
-  next.addEventListener("click", function () { stepTrack(1); });
-  track.addEventListener("scroll", syncTrack, { passive: true });
-  window.addEventListener("resize", syncTrack);
-  syncTrack();
-
-  /* ---------- Paquet de comptes ---------- */
-  var stage = $("stage"), dotsEl = $("dots");
-  var accounts = CONFIG.accounts, total = accounts.length, active = 0;
-  var cards = [], dots = [];
-
-  function flash(btn, msg) {
-    var old = btn.getAttribute("data-label");
-    btn.textContent = msg;
-    setTimeout(function () { btn.textContent = old; }, 1400);
-  }
-  function copyValue(btn, codeEl) {
-    function fallback() {
-      try {
-        var r = document.createRange();
-        r.selectNodeContents(codeEl);
-        var s = window.getSelection();
-        s.removeAllRanges();
-        s.addRange(r);
-        flash(btn, "Sélectionné");
-      } catch (e) { flash(btn, "Copie impossible"); }
-    }
-    try {
-      navigator.clipboard.writeText(codeEl.textContent).then(function () { flash(btn, "Copié ✓"); }, fallback);
-    } catch (e) { fallback(); }
-  }
-
-  accounts.forEach(function (a, i) {
-    var kv = h("div", { class: "kv" });
-    a.details.forEach(function (d) {
-      var code = h("code", { text: d[1] });
-      var btn = h("button", { class: "copy", type: "button", "data-label": "Copier", "aria-label": "Copier " + d[0].toLowerCase() + " " + a.name, text: "Copier" });
-      btn.addEventListener("click", function () { copyValue(btn, code); });
-      kv.appendChild(h("div", { class: "item" }, h("span", { class: "lab", text: d[0] }), h("span", { class: "val" }, code, btn)));
+    var link = h("a", {
+      class: "btn account-link",
+      href: account.url,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      text: "Ouvrir ↗"
     });
-    var banner = h("div", { class: "banner p" + (i % 6), "aria-hidden": "true" });
-    if (a.image) banner.appendChild(h("img", { src: a.image, alt: "", loading: "lazy" }));
-    banner.appendChild(h("p", { class: "count", text: "Compte " + pad(i + 1) + " / " + pad(total) }));
-    var card = h("article", { class: "acct-card", "aria-label": a.name + ", compte " + (i + 1) + " sur " + total },
-      banner,
-      h("div", { class: "acct-top" },
-        h("div", { class: "mono-letter", "aria-hidden": "true", text: a.name.charAt(0) }),
-        h("h3", { text: a.name })
-      ),
-      h("p", { class: "acct-user", text: "@" + a.username }),
-      h("p", { class: "acct-desc", text: a.description }),
-      kv,
-      h("a", { class: "btn", href: a.url, target: "_blank", rel: "noopener noreferrer", text: "Ouvrir mon profil ↗" })
-    );
-    card.style.setProperty("--ah", a.hue);
-    cards.push(card);
-    stage.appendChild(card);
-
-    var dot = h("button", { class: "dot-btn", type: "button", "aria-label": "Compte " + (i + 1) + " : " + a.name });
-    dot.addEventListener("click", function () { userAction(); go(i); });
-    dots.push(dot);
-    dotsEl.appendChild(dot);
-  });
-
-  /* ---------- Panneau de stats ---------- */
-  var wrap = $("panel-wrap"), panel = $("panel");
-
-  function countUp(el, to, dec, suffix) {
-    var fmt = function (n) { return fr(n, dec) + (suffix || ""); };
-    el.textContent = fmt(to);
-    if (reduceMotion()) return;
-    var t0 = null, dur = 1000;
-    requestAnimationFrame(function step(ts) {
-      if (t0 === null) t0 = ts;
-      var p = Math.min(1, (ts - t0) / dur);
-      el.textContent = fmt(to * (1 - Math.pow(1 - p, 3)));
-      if (p < 1) requestAnimationFrame(step);
+    return h("article", { class: "account-card" }, top, link);
+  }
+  function renderAccountGroups(filter) {
+    var container = $("accounts-groups");
+    if (!container) return;
+    container.textContent = "";
+    var needle = String(filter || "").trim().toLowerCase();
+    var visible = publicAccounts.filter(function (account) {
+      if (!needle) return true;
+      var haystack = (account.platform + " " + account.username + " " + accountCategoryLabel(account.category)).toLowerCase();
+      return haystack.indexOf(needle) !== -1;
     });
-  }
-
-  function liveItems() {
-    if (!lastPresence) return [{ label: "Statut", value: "Indisponible" }];
-    var d = describe(lastPresence);
-    var items = [{ label: "Statut", value: d.label }];
-    if (d.doing) items.push({ label: "En ce moment", value: d.main });
-    if (d.sub) items.push({ label: d.doing ? "Détail" : "Message", value: d.sub });
-    return items;
-  }
-
-  function loadRobloxActivity() {
-    if (robloxActivity.status !== "idle") return;
-    var profile = window.PORTFOLIO_API_DATA &&
-      window.PORTFOLIO_API_DATA.roblox;
-    robloxActivity = profile
-      ? { status: "loaded", data: profile, message: "" }
-      : {
-          status: "error",
-          data: null,
-          message: "Profil public Roblox indisponible ; les informations manuelles restent affichées."
-        };
-  }
-
-  function robloxItems(data) {
-    var profile = data.profile || data;
-    var items = [
-      { label: "Identifiant", value: profile.username || "Indisponible" },
-      { label: "Nom affiché", value: profile.displayName || "Indisponible" },
-      { label: "Compte créé", value: formatDate(profile.created) || "Indisponible" }
-    ];
-    if (profile.hasVerifiedBadge) items.push({ label: "Compte", value: "Vérifié" });
-    return items;
-  }
-
-  function buildPanel(animate) {
-    if (!panelReady) return;
-    var a = accounts[active], items = null, eyebrow = "", example = false, updated = "", cta = "Voir le profil", note = "";
-    if (a.live === "discord") { eyebrow = "En direct · " + a.name; items = liveItems(); cta = "Ouvrir mon profil"; }
-    else if (a.live === "roblox") {
-      eyebrow = "Données publiques · " + a.name;
-      cta = "Ouvrir mon profil";
-      if (robloxActivity.status === "idle") loadRobloxActivity();
-      if (robloxActivity.status === "loaded") {
-        items = robloxItems(robloxActivity.data);
-        updated = formatDate(robloxActivity.data.updatedAt);
-        note = robloxActivity.data.activityNote;
-      } else if (robloxActivity.status === "error") {
-        items = [{ label: "Statut", value: "Indisponible" }];
-        note = robloxActivity.message;
-      } else {
-        items = [{ label: "Profil", value: "Chargement…" }];
+    if (!visible.length) {
+      if (publicAccounts.length) {
+        container.appendChild(h("p", { class: "accounts-empty", text: "Aucun compte ne correspond à la recherche." }));
       }
-    }
-    else if (a.stats) { eyebrow = "Stats · " + a.name; items = a.stats.items; example = !!a.stats.example; updated = a.stats.updated || ""; cta = a.stats.cta || cta; }
-    if (!items) {
-      wrap.classList.remove("open");
-      wrap.setAttribute("aria-hidden", "true");
-      panel.setAttribute("inert", "");
       return;
     }
-    panel.style.setProperty("--ah", a.hue);
-    panel.className = "panel" + (animate ? "" : " still");
-    panel.textContent = "";
-
-    var tags = h("div", { class: "tags" });
-    if (example) tags.appendChild(h("span", { class: "tag", text: "Chiffres d'exemple" }));
-    if (updated) tags.appendChild(h("span", { text: "Mis à jour le " + updated }));
-    if (a.live === "discord") tags.appendChild(h("span", { text: "Mise à jour automatique" }));
-    if (a.live === "roblox") tags.appendChild(h("span", { text: "API publique" }));
-    var head = h("div", { class: "panel-head", style: "--k:0" },
-      h("div", {}, h("p", { class: "eyebrow", text: eyebrow }), h("h3", { text: a.name })),
-      tags
-    );
-    var tiles = h("div", { class: "tiles", style: "--k:1" });
-    items.forEach(function (it, k) {
-      var v = h("span", { class: "v" + (typeof it.value === "number" ? "" : " txt") });
-      if (typeof it.value === "number") {
-        if (animate) countUp(v, it.value, it.decimals, it.suffix);
-        else v.textContent = fr(it.value, it.decimals) + (it.suffix || "");
-      } else v.textContent = it.value;
-      tiles.appendChild(h("div", { class: "tile", style: "--k:" + k }, h("span", { class: "l", text: it.label }), v));
+    ACCOUNT_GROUPS.forEach(function (group) {
+      var inGroup = visible.filter(function (account) { return account.category === group[0]; });
+      if (!inGroup.length) return;
+      var section = h("section", { class: "account-group", "aria-label": group[1] });
+      section.appendChild(h("h3", { class: "account-group-title", text: group[1] }));
+      var grid = h("div", { class: "accounts-grid" });
+      inGroup.forEach(function (account) { grid.appendChild(accountCard(account)); });
+      section.appendChild(grid);
+      container.appendChild(section);
     });
-    var trackerDetails = [];
-    if (a.trackerProfile) {
-      var trackerProfile = a.trackerProfile;
-      var avatarUrl = safeExternalUrl(trackerProfile.avatarUrl);
-      if (avatarUrl) {
-        trackerDetails.push(h("div", { class: "tracker-profile" },
-          h("img", {
-            src: avatarUrl,
-            alt: "Image de profil Tracker.gg de " + (trackerProfile.accountName || a.username),
-            loading: "lazy",
-            referrerpolicy: "no-referrer"
-          }),
-          h("span", { text: trackerProfile.accountName || a.username })
-        ));
-      }
-
-      var segments = Array.isArray(trackerProfile.segments)
-        ? trackerProfile.segments
-        : [];
-      segments.slice(0, 16).forEach(function (segment) {
-        if (!Array.isArray(segment.stats) || !segment.stats.length) return;
-        var segmentImageUrl = safeExternalUrl(segment.imageUrl);
-        var segmentHeading = h("div", { class: "tracker-segment-head" });
-        if (segmentImageUrl) {
-          segmentHeading.appendChild(h("img", {
-            src: segmentImageUrl,
-            alt: "",
-            loading: "lazy",
-            referrerpolicy: "no-referrer"
-          }));
-        }
-        segmentHeading.appendChild(h("h4", { text: segment.title }));
-        segmentHeading.appendChild(h("span", {
-          class: "tag",
-          text: segment.category === "weapons"
-            ? "Armes"
-            : segment.category === "modes"
-              ? "Mode"
-              : segment.type
-        }));
-
-        var segmentTiles = h("div", { class: "tiles tracker-segment-tiles" });
-        segment.stats.slice(0, 12).forEach(function (stat, statIndex) {
-          var statValue = h("span", {
-            class: "v" + (typeof stat.value === "number" ? "" : " txt"),
-            text: typeof stat.value === "number"
-              ? fr(stat.value)
-              : String(stat.value)
-          });
-          segmentTiles.appendChild(h("div", {
-            class: "tile",
-            style: "--k:" + statIndex
-          }, h("span", { class: "l", text: stat.label }), statValue));
-        });
-        trackerDetails.push(h("section", { class: "tracker-segment" },
-          segmentHeading,
-          segmentTiles
-        ));
-      });
+  }
+  function renderPublicAccounts() {
+    var comptes = $("comptes"), hero = $("hero-profiles"), heroList = $("hero-accounts");
+    var jeux = $("jeux"), platformsGrid = $("platforms-grid");
+    var search = $("accounts-search"), filter = $("account-filter");
+    if (!publicAccounts.length) {
+      [comptes, hero, jeux].forEach(function (el) { if (el) el.hidden = true; });
+      return;
     }
-    var btn = h("a", { class: "btn", style: "--k:2", href: a.url, target: "_blank", rel: "noopener noreferrer", text: cta + " ↗" });
-    panel.appendChild(head);
-    panel.appendChild(tiles);
-    trackerDetails.forEach(function (element) {
-      panel.appendChild(element);
+    publicAccounts.forEach(function (account) {
+      var link = h("a", { href: account.url, target: "_blank", rel: "noopener noreferrer" },
+        h("span", { class: "hero-account-platform", text: account.platform }),
+        h("span", { class: "hero-account-user", text: account.username })
+      );
+      heroList.appendChild(h("li", {}, link));
     });
-    if (note) panel.appendChild(h("p", {
-      class: "activity-note" + (robloxActivity.status === "error" ? " error" : ""),
-      text: note
-    }));
-    panel.appendChild(btn);
-
-    wrap.classList.add("open");
-    wrap.removeAttribute("aria-hidden");
-    panel.removeAttribute("inert");
-  }
-  function refreshLive() {
-    if (panelReady && (accounts[active].live === "discord" || accounts[active].live === "roblox")) buildPanel(false);
-  }
-
-  /* ---------- Navigation du paquet ---------- */
-  function go(i, dir) {
-    var old = active;
-    var d = dir !== undefined ? dir : (i > old ? 1 : -1);
-    active = ((i % total) + total) % total;
-    if (active === old) return;
-    if (d > 0) {
-      var out = cards[old];
-      out.setAttribute("data-exit", "left");
-      setTimeout(function () { out.removeAttribute("data-exit"); }, 600);
+    if (hero) hero.hidden = false;
+    var jeuxAccounts = publicAccounts.filter(function (account) { return account.category === "jeux"; });
+    if (jeuxAccounts.length && platformsGrid) {
+      jeuxAccounts.forEach(function (account) { platformsGrid.appendChild(accountCard(account)); });
+      if (jeux) jeux.hidden = false;
     }
-    var incoming = cards[active];
-    incoming.setAttribute("data-enter", d > 0 ? "next" : "prev");
-    setTimeout(function () { incoming.removeAttribute("data-enter"); }, 600);
-    paint();
-    restartProgress();
+    if (search) search.hidden = publicAccounts.length <= 12;
+    if (comptes) comptes.hidden = false;
+    if (filter) filter.addEventListener("input", function () { renderAccountGroups(filter.value); });
+    renderAccountGroups("");
   }
-  function paint() {
-    cards.forEach(function (c, idx) {
-      var off = (idx - active + total) % total;
-      c.setAttribute("data-pos", off < 3 ? String(off) : "hide");
-      if (off === 0) { c.removeAttribute("inert"); c.removeAttribute("aria-hidden"); }
-      else { c.setAttribute("inert", ""); c.setAttribute("aria-hidden", "true"); }
-    });
-    dots.forEach(function (dt, idx) {
-      if (idx === active) dt.setAttribute("aria-current", "true");
-      else dt.removeAttribute("aria-current");
-    });
-    buildPanel(true);
-  }
-
-  /* Lecture automatique : démarre quand le paquet est visible, s'arrête au premier geste */
-  var autoTimer = null, autoStopped = !CONFIG.autoplayMs, stageVisible = false;
-  dotsEl.style.setProperty("--auto-ms", CONFIG.autoplayMs + "ms");
-  function stopTimer() { if (autoTimer) { clearInterval(autoTimer); autoTimer = null; } }
-  function restartProgress() {
-    dotsEl.classList.remove("auto");
-    if (autoTimer) { void dotsEl.offsetWidth; dotsEl.classList.add("auto"); }
-  }
-  function startAuto() {
-    stopTimer();
-    if (autoStopped || reduceMotion() || !stageVisible) { dotsEl.classList.remove("auto"); return; }
-    autoTimer = setInterval(function () { go(active + 1, 1); }, CONFIG.autoplayMs);
-    restartProgress();
-  }
-  function userAction() {
-    autoStopped = true;
-    stopTimer();
-    dotsEl.classList.remove("auto");
-  }
-
-  $("d-prev").addEventListener("click", function () { userAction(); go(active - 1, -1); });
-  $("d-next").addEventListener("click", function () { userAction(); go(active + 1, 1); });
-  stage.addEventListener("keydown", function (e) {
-    if (e.key === "ArrowLeft") { e.preventDefault(); userAction(); go(active - 1, -1); }
-    if (e.key === "ArrowRight") { e.preventDefault(); userAction(); go(active + 1, 1); }
-  });
-  var startX = null;
-  stage.addEventListener("pointerdown", function (e) { startX = e.clientX; });
-  stage.addEventListener("pointerup", function (e) {
-    if (startX === null) return;
-    var dx = e.clientX - startX;
-    startX = null;
-    if (Math.abs(dx) > 45) { userAction(); go(active + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }
-  });
-  stage.addEventListener("pointercancel", function () { startX = null; });
-  stage.addEventListener("pointermove", function (e) {
-    var c = cards[active];
-    if (!c || e.pointerType === "touch") return;
-    var r = c.getBoundingClientRect();
-    c.style.setProperty("--mx", (e.clientX - r.left) + "px");
-    c.style.setProperty("--my", (e.clientY - r.top) + "px");
-  });
-  stage.addEventListener("pointerenter", function () { if (autoTimer) { stopTimer(); dotsEl.classList.remove("auto"); } });
-  stage.addEventListener("pointerleave", function () { if (!autoStopped) startAuto(); });
-  stage.addEventListener("focusin", function () { userAction(); });
-
-  var played = false;
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        stageVisible = en.isIntersecting;
-        if (en.isIntersecting && !played && !reduceMotion()) {
-          played = true;
-          stage.classList.add("play");
-          setTimeout(function () { stage.classList.remove("play"); }, 1600);
-        }
-        if (en.isIntersecting) startAuto(); else { stopTimer(); dotsEl.classList.remove("auto"); }
-      });
-    }, { threshold: 0.35 }).observe(stage);
-  }
-
-  panelReady = true;
-  paint();
-
+  renderPublicAccounts();
   /* Le statut démarre en dernier, une fois le paquet prêt */
   poll();
   connect();
