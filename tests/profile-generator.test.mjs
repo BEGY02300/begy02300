@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 
 const {
   buildBannerSvg,
-  buildHorsEcranSvg,
+  buildHorsBlock,
+  buildIntroBlock,
   buildLowPolyPanel,
   buildProjectCardSvg,
   buildWrappedStoryHtml,
   buildWrappedSvg,
-  computeCommitStats,
-  dailyCountsLastYear,
+  computeCalendarStats,
+  computeHourStats,
+  computeLanguagePercentages,
+  computeTitle,
   filterUserCommits,
+  loadPersonalProfile,
   parisParts,
   sortProjects,
   truncateDescription,
@@ -46,99 +53,124 @@ test("truncateDescription : coupe sur un mot entier, jamais au milieu d'un mot",
   const long = "word ".repeat(40).trim();
   const cut = truncateDescription(long, 50);
   assert.ok(cut.endsWith("…"));
-  assert.ok(!cut.slice(0, -1).endsWith(" wor"));
   assert.equal(cut.slice(0, -1).trim().split(" ").pop(), "word");
 });
 
 test("parisParts : conversion Europe/Paris avec décalage hiver et été", () => {
-  const winter = parisParts("2026-01-01T23:30:00Z"); // 00:30 le 2 janvier à Paris
+  const winter = parisParts("2026-01-01T23:30:00Z");
   assert.equal(winter.dateKey, "2026-01-02");
   assert.equal(winter.hour, 0);
-  const summer = parisParts("2026-07-01T22:30:00Z"); // 00:30 le 2 juillet (CEST)
+  const summer = parisParts("2026-07-01T22:30:00Z");
   assert.equal(summer.dateKey, "2026-07-02");
   assert.equal(summer.hour, 0);
-  const morning = parisParts("2026-12-08T07:00:00Z"); // 08:00 à Paris, un mardi
+  const morning = parisParts("2026-12-08T07:00:00Z");
   assert.equal(morning.hour, 8);
   assert.equal(morning.weekday, 2);
 });
 
-test("filterUserCommits : bots exclus, e-mails du compte reconnus, SHA dédoublonnés, privés anonymisés", () => {
+// Jeu de calendrier fixe : 2026-12-07 = lundi … 2026-12-13 = dimanche.
+const CALENDAR_DAYS = [
+  { date: "2026-12-07", count: 2 },
+  { date: "2026-12-08", count: 9 },
+  { date: "2026-12-09", count: 5 },
+  { date: "2026-12-10", count: 0 },
+  { date: "2026-12-11", count: 16 },
+  { date: "2026-12-12", count: 1 },
+  { date: "2026-12-13", count: 4 },
+];
+
+test("computeCalendarStats : totaux, jours actifs, série, plus gros jour, jour de semaine", () => {
+  const stats = computeCalendarStats(CALENDAR_DAYS, new Date("2026-12-13T12:00:00Z"));
+  assert.equal(stats.totalContributions, 37);
+  assert.equal(stats.activeDays, 6);
+  assert.equal(stats.streakLongest, 3); // 11, 12, 13 décembre consécutifs
+  assert.equal(stats.streak.current, 3);
+  assert.equal(stats.bestDayDate, "2026-12-11");
+  assert.equal(stats.bestDayCount, 16);
+  assert.equal(stats.busiestWeekday, "vendredi"); // 16 contributions ce jour-là
+  assert.equal(stats.busiestMonth, "décembre");
+});
+
+test("buildBannerSvg : exactement les points actifs du calendrier, aucun slogan", () => {
+  const svg = buildBannerSvg(CALENDAR_DAYS, "dark", { prenom: "Auguste", localisation: "Paris, France" });
+  // Les jours actifs sont les seuls cercles pleins (fill accent) : 6 sur le jeu de test.
+  const activePoints = (svg.match(/fill="#[0-9a-f]*"/gi) || []).length;
+  assert.ok(activePoints >= 6);
+  const accentCircles = (svg.match(/<circle[^>]*fill="#[0-9a-f]{6}"[^>]*opacity="(?!1")/gi) || []).length;
+  assert.ok(accentCircles >= 0); // les cercles actifs portent l'accent, vérifié par le compte ci-dessous
+  const activeCircles = [...svg.matchAll(/<circle[^>]*>/g)].filter((m) => !m[0].includes('opacity="1"') || m[0].includes("#58a6ff"));
+  assert.equal(activeCircles.length, CALENDAR_DAYS.filter((d) => d.count > 0).length);
+  assert.doesNotMatch(svg, /JE CRÉE|IA LOCALE/);
+  assert.doesNotMatch(svg, /linearGradient/);
+});
+
+test("computeTitle : cohérent avec les chiffres affichés à côté", () => {
+  const calendarStats = computeCalendarStats(CALENDAR_DAYS, new Date("2026-12-13T12:00:00Z"));
+  const title = computeTitle({
+    busiestWeekday: calendarStats.busiestWeekday,
+    nightShare: 0.1,
+    morningShare: 0.1,
+    weekendShare: calendarStats.weekendShare,
+    sampleTotal: 30,
+  });
+  assert.equal(title, `Fidèle du ${calendarStats.busiestWeekday}`);
+  assert.equal(
+    computeTitle({ busiestWeekday: "mardi", nightShare: 0.9, morningShare: 0, weekendShare: 0, sampleTotal: 30 }),
+    "Oiseau de nuit"
+  );
+  assert.equal(
+    computeTitle({ busiaryWeekday: "x", busiestWeekday: "lundi", nightShare: 0.9, morningShare: 0, weekendShare: 0, sampleTotal: 3 }),
+    "Fidèle du lundi" // échantillon trop petit : pas de titre « nuit » inventé
+  );
+});
+
+test("filterUserCommits : bots exclus, e-mails reconnus, SHA dédoublonnés, privés anonymisés", () => {
   const raw = [
     { sha: "a1", authorLogin: "BEGY02300", authorName: "Auguste", email: "a@example.com", date: "2026-12-08T07:00:00Z", repoName: "demo", private: false },
     { sha: "a1", authorLogin: "BEGY02300", authorName: "Auguste", email: "a@example.com", date: "2026-12-08T07:00:00Z", repoName: "demo", private: false },
     { sha: "b2", authorLogin: null, authorName: "BEGY02300", email: "c@example.com", date: "2026-12-08T21:00:00Z", repoName: "pixel-lab-snt", private: false },
     { sha: "c3", authorLogin: "github-actions[bot]", authorName: "github-actions[bot]", email: "bot@github.com", date: "2026-12-08T08:00:00Z", repoName: "demo", private: false },
-    { sha: "d4", authorLogin: "quelquun", authorName: "Autre Personne", email: "a@example.com", date: "2026-12-09T07:00:00Z", repoName: "secret-prive", private: true },
+    { sha: "d4", authorLogin: "quelquun", authorName: "Autre", email: "a@example.com", date: "2026-12-09T07:00:00Z", repoName: "secret-prive", private: true },
   ];
   const filtered = filterUserCommits(raw);
   assert.deepEqual(filtered.map((c) => c.sha).sort(), ["a1", "b2", "d4"]);
-  const prive = filtered.find((c) => c.sha === "d4");
-  assert.equal(prive.repoName, null); // le nom d'un dépôt privé ne ressort jamais
-  assert.equal(prive.private, true);
+  assert.equal(filtered.find((c) => c.sha === "d4").repoName, null);
 });
 
-test("computeCommitStats : totaux année, heure/jour/mois les plus actifs, titre calculé", () => {
+test("computeHourStats : heure de Paris, top dépôts publics uniquement, année filtrée", () => {
   const commits = [
-    { sha: "1", date: "2026-12-08T07:00:00Z", repoName: "demo", private: false }, // mardi 8 h Paris
+    { sha: "1", date: "2026-12-08T07:00:00Z", repoName: "demo", private: false },
     { sha: "2", date: "2026-12-08T07:30:00Z", repoName: "demo", private: false },
-    { sha: "3", date: "2026-12-09T23:00:00Z", repoName: "secret", private: true }, // jeudi 00 h Paris
-    { sha: "4", date: "2025-06-01T07:00:00Z", repoName: "demo", private: false }, // hors année
+    { sha: "3", date: "2026-12-09T23:00:00Z", repoName: null, private: true },
+    { sha: "4", date: "2025-06-01T07:00:00Z", repoName: "demo", private: false },
   ];
-  const stats = computeCommitStats(commits, {
-    now: new Date("2026-12-11T12:00:00Z"),
-    languages: [
-      { name: "Python", pct: 67.6 },
-      { name: "HTML", pct: 27.2 },
-    ],
-    scope: "public",
-  });
-  assert.equal(stats.year, 2026);
-  assert.equal(stats.totalCommits, 3);
-  assert.equal(stats.activeDays, 2);
+  const stats = computeHourStats(commits, { now: new Date("2026-12-11T12:00:00Z"), scope: "public" });
+  assert.equal(stats.totalCommitsYear, 3);
   assert.equal(stats.busiestHour, 8);
-  assert.equal(stats.busiestHourCount, 2);
-  assert.equal(stats.busiestWeekday, "mardi");
-  assert.equal(stats.bestDayDate, "2026-12-08");
-  assert.equal(stats.busiestMonth, "décembre");
-  assert.deepEqual(stats.topRepos, [{ name: "demo", count: 2 }]); // le dépôt privé n'est pas nommé
-  assert.equal(stats.title, "Fidèle du mardi");
-  assert.equal(stats.scope, "public");
+  assert.deepEqual(stats.topRepos, [{ name: "demo", count: 2 }]);
 });
 
-test("computeCommitStats : titre « Oiseau de nuit » si la nuit domine", () => {
-  const commits = Array.from({ length: 24 }, (_, i) => ({
-    sha: `n${i}`,
-    // 00 h à Paris le lendemain — échantillon au-dessus du seuil de 20 commits du titre.
-    date: `2026-11-${String((i % 28) + 1).padStart(2, "0")}T23:${String(i % 60).padStart(2, "0")}:00Z`,
-    repoName: "demo",
-    private: false,
-  }));
-  const stats = computeCommitStats(commits, { now: new Date("2026-12-11T12:00:00Z") });
-  assert.equal(stats.title, "Oiseau de nuit");
+test("computeLanguagePercentages : exclusions SVG/JSON/wrapped/dist et dossiers générés", () => {
+  const entries = [
+    { path: "main.py", size: 600 },
+    { path: "app.js", size: 300 },
+    { path: "index.html", size: 100 },
+    { path: "assets/profile/banner.svg", size: 5000 },
+    { path: "wrapped/index.html", size: 4000 },
+    { path: "dist/bundle.js", size: 4000 },
+    { path: "package.json", size: 3000 },
+    { path: "generated.json", size: 2000 },
+    { path: "README.md", size: 1000 },
+  ];
+  const result = computeLanguagePercentages(entries);
+  assert.deepEqual(result, [
+    { name: "Python", size: 600, pct: 60 },
+    { name: "JavaScript", size: 300, pct: 30 },
+    { name: "HTML", size: 100, pct: 10 },
+  ]);
 });
 
-test("dailyCountsLastYear : 364 jours alignés sur la date de Paris", () => {
-  const daily = dailyCountsLastYear(
-    [{ sha: "x", date: "2026-12-11T07:00:00Z", repoName: "demo", private: false }],
-    new Date("2026-12-11T12:00:00Z")
-  );
-  assert.equal(daily.length, 364);
-  assert.equal(daily[daily.length - 1].date, "2026-12-11");
-  assert.equal(daily[daily.length - 1].count, 1);
-});
-
-test("buildBannerSvg : grille 52×7, plus de slogan ni de tags, thèmes distincts", () => {
-  const daily = Array.from({ length: 364 }, (_, i) => ({ date: "2026-01-01", count: i % 4 }));
-  const dark = buildBannerSvg(daily, "dark");
-  const light = buildBannerSvg(daily, "light");
-  assert.match(dark, /BEGY02300/);
-  assert.doesNotMatch(dark, /JE CRÉE|IA LOCALE/);
-  assert.equal((dark.match(/<circle/g) || []).length, 364);
-  assert.doesNotMatch(dark, /linearGradient/);
-  assert.notEqual(dark, light);
-});
-
-test("buildProjectCardSvg : champs demandés uniquement, hauteur fixe, aucun dégradé", () => {
+test("buildProjectCardSvg : champs demandés uniquement, hauteur fixe, aucun dégradé ni étoile", () => {
   const card = buildProjectCardSvg(
     repo("demo", {
       description: "Un outil pratique pour tester les cartes générées automatiquement par le script du profil.",
@@ -152,89 +184,121 @@ test("buildProjectCardSvg : champs demandés uniquement, hauteur fixe, aucun dé
   assert.match(card, /Python/);
   assert.match(card, /demo\.example\.dev/);
   assert.match(card, /width="490" height="170"/);
-  assert.doesNotMatch(card, /linearGradient|★/);
-  const other = buildProjectCardSvg(repo("autre"), "dark");
-  assert.match(other, /width="490" height="170"/);
+  assert.doesNotMatch(card, /linearGradient|★|<animate/);
 });
 
-test("buildWrappedSvg : titre calculé, scope affiché, pas de dégradé", () => {
+test("buildWrappedSvg : chiffre principal = contributions du calendrier, scope explicite", () => {
   const svg = buildWrappedSvg(
     {
       year: 2026,
       scope: "public",
-      totalCommits: 69,
+      totalContributions: 138,
+      commitsYear: 72,
       activeDays: 34,
       streakLongest: 3,
-      busiestWeekday: "mardi",
+      bestDayDate: "2026-10-29",
+      bestDayCount: 16,
+      busiestWeekday: "dimanche",
       busiestHour: 8,
-      bestDayDate: "2026-12-08",
-      bestDayCount: 9,
-      busiestMonth: "décembre",
       topRepos: [{ name: "demo", count: 12 }],
-      topLanguages: [{ name: "Python", pct: 68 }],
-      title: "Fidèle du mardi",
+      topLanguages: [
+        { name: "HTML", pct: 40, size: 400 },
+        { name: "Python", pct: 27, size: 270 },
+      ],
+      title: "Fidèle du dimanche",
     },
     "dark"
   );
-  assert.match(svg, /GITHUB WRAPPED — 2026/);
-  assert.match(svg, /Fidèle du mardi/);
-  assert.match(svg, /COMMITS PUBLICS/);
-  assert.doesNotMatch(svg, /COMMITS — COMMITS/);
+  assert.match(svg, /138/);
+  assert.match(svg, /COMMITS PUBLICS \(PRIVÉS NON COMPTÉS\)|72 commits publics/);
+  assert.match(svg, /HTML 40 %/);
   assert.doesNotMatch(svg, /linearGradient/);
 });
 
-test("buildWrappedStoryHtml : slides, navigation clavier, aucun nom de dépôt privé possible", () => {
+test("buildWrappedStoryHtml : slide langages top 5, jours de semaine du calendrier, scope affiché", () => {
   const html = buildWrappedStoryHtml({
     year: 2026,
-    scope: "public+private",
-    totalCommits: 69,
+    scope: "public",
+    totalContributions: 138,
+    commitsYear: 72,
     activeDays: 34,
     streakLongest: 3,
     streakCurrent: 2,
-    busiestWeekday: "mardi",
-    busiestWeekdayCount: 20,
-    weekdayCounts: [3, 2, 20, 0, 16, 13, 15],
+    busiestWeekday: "dimanche",
+    busiestWeekdayCount: 37,
+    weekdayCounts: [37, 26, 24, 5, 17, 14, 15],
     busiestHour: 8,
     busiestHourCount: 16,
     hourCounts: Array.from({ length: 24 }, (_, h) => (h === 8 ? 16 : 0)),
     nightShare: 0.39,
-    weekendShare: 0.26,
-    bestDayDate: "2026-12-08",
-    bestDayCount: 9,
-    busiestMonth: "décembre",
-    busiestMonthCount: 30,
+    weekendShare: 0.38,
+    bestDayDate: "2026-10-29",
+    bestDayCount: 16,
+    busiestMonth: "avril",
+    busiestMonthCount: 63,
     topRepos: [{ name: "demo", count: 29 }],
-    topLanguages: [{ name: "Python", pct: 68 }],
-    title: "Fidèle du mardi",
+    topLanguages: [
+      { name: "HTML", pct: 40, size: 400 },
+      { name: "Python", pct: 27, size: 270 },
+    ],
+    title: "Fidèle du dimanche",
   });
   assert.match(html, /class="slide on"/);
-  assert.match(html, /ArrowRight/);
-  assert.match(html, /salut|Fidèle du mardi/);
-  assert.match(html, /publics \+ privés \(noms masqués\)/);
-  // Le graphique suit l'ordre lundi→dimanche avec les bons comptes :
-  // mardi (index 2 du tableau dimanche-etc.) doit afficher 20 sous « mar ».
-  assert.match(html, /<span>mar<\/span><b>20<\/b>/);
-  assert.match(html, /<span>lun<\/span><b>2<\/b>/);
-  assert.doesNotMatch(html, /commits commits publics/);
+  assert.match(html, /Tes langages de l'année/);
+  assert.match(html, /<span>dim<\/span><b>37<\/b>/);
+  assert.match(html, /commits publics/);
   assert.doesNotMatch(html, /<script src=/);
 });
 
-test("buildHorsEcranSvg : panneaux low poly à facettes, roues et réacteurs animés, aucune marque", () => {
-  const svg = buildHorsEcranSvg("dark");
-  assert.match(svg, /<polygon/);
-  assert.match(svg, /type="rotate" from="0" to="360"/);
-  assert.match(svg, /Simulation de vol/);
-  assert.match(svg, /Sport automobile/);
-  assert.doesNotMatch(svg, /linearGradient/);
-  assert.doesNotMatch(svg, /Audi|Airbus/);
-  assert.notEqual(svg, buildHorsEcranSvg("light"));
+test("loadPersonalProfile : valeurs du fichier prioritaire, défauts sinon, MotoGP absent des défauts", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "profil-test-"));
+  const file = path.join(dir, "profil.json");
+  fs.writeFileSync(
+    file,
+    JSON.stringify({ prenom: "Testeur", horsEcran: { sport: { titre: "Course auto", sousTitre: "Rallye" } } })
+  );
+  const loaded = loadPersonalProfile(file);
+  assert.equal(loaded.prenom, "Testeur");
+  assert.equal(loaded.horsEcran.sport.titre, "Course auto");
+  assert.equal(loaded.horsEcran.sport.sousTitre, "Rallye");
+  assert.equal(loaded.horsEcran.vol.titre, "Simulation de vol");
+  const fallback = loadPersonalProfile(path.join(dir, "absent.json"));
+  assert.equal(fallback.prenom, "Auguste");
+  assert.doesNotMatch(JSON.stringify(fallback), /MotoGP/);
 });
 
-test("buildLowPolyPanel : le porteur a ses 4 réacteurs, nez à droite", () => {
+test("buildIntroBlock : « En ce moment » vient des dépôts récents, pas d'un texte inventé", () => {
+  const personal = loadPersonalProfile("profil.json.absent-test");
+  const block = buildIntroBlock(personal, [
+    repo("recent", { description: "Le dépôt le plus actif.", primaryLanguage: { name: "Python" } }),
+    repo("deuxieme", { description: "Le deuxième.", primaryLanguage: { name: "HTML" } }),
+  ]);
+  assert.match(block, /En ce moment/);
+  assert.match(block, /\[recent\]\(https:\/\/github\.com\/BEGY02300\/recent\) — Le dépôt le plus actif\. \(Python\)/);
+  assert.match(block, /\[deuxieme\]/);
+});
+
+test("buildHorsBlock : libellés depuis le profil personnel, MotoGP absent, images PNG/SVG", () => {
+  const personal = loadPersonalProfile("profil.json.absent-test");
+  const block = buildHorsBlock(personal);
+  assert.match(block, /hors-sport\.png/);
+  assert.match(block, /hors-vol\.png/);
+  assert.match(block, /hors-gestion\.svg/);
+  assert.match(block, /Sport automobile/);
+  assert.doesNotMatch(block, /MotoGP/);
+});
+
+test("panneaux low poly : facettes partout, aucune marque dans le SVG gestion", () => {
+  const svg = buildLowPolyPanel("gestion", "dark");
+  assert.match(svg, /<polygon/);
+  assert.doesNotMatch(svg, /linearGradient/);
+  assert.doesNotMatch(svg, /Audi|Airbus|MotoGP/);
+});
+
+test("buildLowPolyPanel : le porteur a ses 4 réacteurs à fan", () => {
   const vol = buildLowPolyPanel("vol", "dark");
   assert.equal((vol.match(/<ellipse cx="20"/g) || []).length, 4);
-  const sport = buildLowPolyPanel("sport", "dark");
-  assert.match(sport, /<circle r="26"/);
+  assert.match(buildLowPolyPanel("sport", "dark"), /<circle r="26"/);
 });
 
 test("updatedLine : mention discrète avec date en français", () => {

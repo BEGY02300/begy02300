@@ -124,41 +124,90 @@ const themeOf = (theme) => THEMES[theme] || THEMES.dark;
 
 // ---------- Données GitHub ----------
 
-async function loadProfile() {
-  // Seuls les langages (en octets, dépôts publics) sont pris par GraphQL :
-  // tout le reste du Wrapped vient du dataset de commits ci-dessous.
+const WEEKDAY_NAMES = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const MONTH_NAMES = [
+  "janvier", "février", "mars", "avril", "mai", "juin",
+  "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+];
+
+// Source de vérité unique des chiffres du calendrier : contributionsCollection
+// GraphQL sur les 12 derniers mois glissants (la même fenêtre que le profil GitHub).
+async function loadCalendar(now = new Date()) {
+  const from = new Date(now.getTime() - 365 * 24 * 3600 * 1000).toISOString();
   const d = await gql(`query {
     user(login: "${LOGIN}") {
-      repositories(first: 100, ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC) {
-        totalCount
-        nodes {
-          languages(first: 10, orderBy: { field: SIZE, direction: DESC }) {
-            edges { size node { name color } }
-          }
+      contributionsCollection(from: "${from}") {
+        totalCommitContributions
+        restrictedContributionsCount
+        contributionCalendar {
+          totalContributions
+          weeks { contributionDays { date contributionCount } }
         }
       }
     }
   }`);
-  const langTotals = {};
-  for (const repo of d.user.repositories.nodes) {
-    for (const e of repo.languages.edges) {
-      const l = (langTotals[e.node.name] ||= { size: 0, color: e.node.color });
-      l.size += e.size;
-    }
-  }
-  const langSum = Object.values(langTotals).reduce((a, l) => a + l.size, 0);
-  const languages = Object.entries(langTotals)
-    .sort((a, b) => b[1].size - a[1].size)
-    .slice(0, 7)
-    .map(([name, l]) => ({
-      name,
-      color: l.color || "#8b949e",
-      pct: langSum ? (l.size / langSum) * 100 : 0,
-    }));
-  return { languages, repoCount: d.user.repositories.totalCount };
+  const cc = d.user.contributionsCollection;
+  const todayKey = parisParts(now.toISOString())?.dateKey || now.toISOString().slice(0, 10);
+  const days = cc.contributionCalendar.weeks
+    .flatMap((w) => w.contributionDays)
+    .map((x) => ({ date: x.date, count: x.contributionCount }))
+    .filter((day) => day.date >= from.slice(0, 10) && day.date <= todayKey)
+    .sort((a, b) => (a.date < b.date ? -1 : 1));
+  return {
+    totalContributions: cc.contributionCalendar.totalContributions,
+    totalCommitContributions: cc.totalCommitContributions,
+    restrictedContributionsCount: cc.restrictedContributionsCount,
+    days,
+  };
 }
 
-const REPO_FIELDS = `name description url homepageUrl pushedAt primaryLanguage { name }`;
+export function computeCalendarStats(days, now = new Date()) {
+  const year = parisParts(now.toISOString())?.year ?? now.getUTCFullYear();
+  const weekdayCounts = new Array(7).fill(0);
+  const monthCounts = new Array(12).fill(0);
+  let bestDay = { date: "", count: 0 };
+  for (const day of days) {
+    const parsed = new Date(`${day.date}T00:00:00Z`);
+    if (!Number.isNaN(parsed.getTime())) {
+      weekdayCounts[parsed.getUTCDay()] += day.count;
+      monthCounts[parsed.getUTCMonth()] += day.count;
+    }
+    if (day.count > bestDay.count) bestDay = { date: day.date, count: day.count };
+  }
+  let busiestWeekdayIndex = 0;
+  weekdayCounts.forEach((count, i) => {
+    if (count > weekdayCounts[busiestWeekdayIndex]) busiestWeekdayIndex = i;
+  });
+  let busiestMonthIndex = 0;
+  monthCounts.forEach((count, i) => {
+    if (count > monthCounts[busiestMonthIndex]) busiestMonthIndex = i;
+  });
+  const total = days.reduce((sum, d) => sum + d.count, 0);
+  const weekendShare = total ? (weekdayCounts[0] + weekdayCounts[6]) / total : 0;
+  const streakResult = streaks(days.map((d) => ({ count: d.count })));
+  return {
+    year,
+    totalContributions: total,
+    activeDays: days.filter((d) => d.count > 0).length,
+    streak: streakResult,
+    streakLongest: streakResult.longest,
+    streakCurrent: streakResult.current,
+    bestDayDate: bestDay.date,
+    bestDayCount: bestDay.count,
+    weekdayCounts,
+    busiestWeekday: WEEKDAY_NAMES[busiestWeekdayIndex],
+    busiestWeekdayCount: weekdayCounts[busiestWeekdayIndex] || 0,
+    weekendShare,
+    busiestMonth: MONTH_NAMES[busiestMonthIndex],
+    busiestMonthCount: monthCounts[busiestMonthIndex] || 0,
+    monthCounts,
+  };
+}
+
+const REPO_FIELDS = `
+  name description url homepageUrl pushedAt
+  primaryLanguage { name }
+  defaultBranchRef { name }`;
 
 // Tri des projets du profil : activité la plus récente d'abord (pushedAt descendant), plafond 6.
 export function sortProjects(all) {
@@ -178,7 +227,7 @@ async function projectRepos() {
   return sortProjects(d.user.repositories.nodes);
 }
 
-// ---------- Dataset de commits (heures/jours/top dépôts) ----------
+// ---------- Dataset de commits (UNIQUEMENT pour l'heure de la journée et le top dépôts) ----------
 
 function statsToken() {
   return process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
@@ -239,7 +288,11 @@ export function filterUserCommits(rawEntries) {
 async function fetchCommitDataset(publicRepos, now = new Date()) {
   const wantPrivate =
     process.env.STATS_TOKEN_CONFIGURED === "true" && Boolean(process.env.GH_TOKEN);
-  let repoEntries = publicRepos.map((r) => ({ name: r.name, private: false }));
+  let repoEntries = publicRepos.map((r) => ({
+    name: r.name,
+    branch: r.defaultBranchRef?.name || "main",
+    private: false,
+  }));
   let scope = "public";
 
   if (wantPrivate) {
@@ -248,7 +301,11 @@ async function fetchCommitDataset(publicRepos, now = new Date()) {
       if (Array.isArray(all) && all.length) {
         repoEntries = all
           .filter((r) => !r.fork)
-          .map((r) => ({ name: r.name, private: Boolean(r.private) }));
+          .map((r) => ({
+            name: r.name,
+            branch: r.default_branch || "main",
+            private: Boolean(r.private),
+          }));
         scope = "public+private";
       }
     } catch (err) {
@@ -284,7 +341,7 @@ async function fetchCommitDataset(publicRepos, now = new Date()) {
       if (commits.length < 100) break;
     }
   }
-  return { commits: filterUserCommits(raw), scope };
+  return { commits: filterUserCommits(raw), scope, repoEntries };
 }
 
 export function parisParts(isoDate) {
@@ -318,153 +375,181 @@ export function parisParts(isoDate) {
   };
 }
 
-// Comptes par jour sur les 365 derniers jours (heure de Paris), pour la bannière.
-export function dailyCountsLastYear(commits, now = new Date()) {
-  const todayParts = parisParts(now.toISOString());
-  const counts = new Map();
-  for (const commit of commits) {
-    const parts = parisParts(commit.date);
-    if (parts) counts.set(parts.dateKey, (counts.get(parts.dateKey) || 0) + 1);
-  }
-  const result = [];
-  const endUtc = Date.UTC(todayParts.year, todayParts.month - 1, todayParts.day);
-  for (let offset = 363; offset >= 0; offset--) {
-    const day = new Date(endUtc - offset * 24 * 3600 * 1000);
-    const key = day.toISOString().slice(0, 10);
-    result.push({ date: key, count: counts.get(key) || 0 });
-  }
-  return result;
-}
-
-const WEEKDAY_NAMES = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-const MONTH_NAMES = [
-  "janvier", "février", "mars", "avril", "mai", "juin",
-  "juillet", "août", "septembre", "octobre", "novembre", "décembre",
-];
-
-export function computeCommitStats(commits, { now = new Date(), languages = [], scope = "public" } = {}) {
+// Heures (dataset REST) : uniquement pour l'heure la plus active, la nuit et le top dépôts publics.
+export function computeHourStats(commits, { now = new Date(), scope = "public" } = {}) {
   const year = parisParts(now.toISOString())?.year ?? now.getUTCFullYear();
-  const yearCommits = [];
-  for (const commit of commits) {
-    const parts = parisParts(commit.date);
-    if (parts && parts.year === year) yearCommits.push({ ...commit, parts });
-  }
-
-  const dailyCounts = new Map();
-  const weekdayCounts = new Array(7).fill(0);
   const hourCounts = new Array(24).fill(0);
-  const monthCounts = new Array(12).fill(0);
   const repoCounts = new Map();
+  let totalYear = 0;
   let nightCount = 0;
   let morningCount = 0;
-  let weekendCount = 0;
 
-  for (const commit of yearCommits) {
-    const { parts } = commit;
-    dailyCounts.set(parts.dateKey, (dailyCounts.get(parts.dateKey) || 0) + 1);
-    weekdayCounts[parts.weekday]++;
+  for (const commit of commits) {
+    const parts = parisParts(commit.date);
+    if (!parts || parts.year !== year) continue;
+    totalYear++;
     hourCounts[parts.hour]++;
-    monthCounts[parts.month - 1]++;
     if (parts.hour >= 22 || parts.hour < 5) nightCount++;
     if (parts.hour >= 5 && parts.hour < 10) morningCount++;
-    if (parts.weekday === 0 || parts.weekday === 6) weekendCount++;
     if (commit.repoName && !commit.private) {
       repoCounts.set(commit.repoName, (repoCounts.get(commit.repoName) || 0) + 1);
     }
   }
 
-  const total = yearCommits.length;
-  const activeDates = [...dailyCounts.keys()].sort();
-  let longestStreak = 0;
-  let run = 0;
-  let previousTime = null;
-  for (const key of activeDates) {
-    const time = Date.parse(`${key}T00:00:00Z`);
-    run = previousTime !== null && time - previousTime === 24 * 3600 * 1000 ? run + 1 : 1;
-    longestStreak = Math.max(longestStreak, run);
-    previousTime = time;
-  }
-
-  let bestDay = { date: "", count: 0 };
-  for (const [date, count] of dailyCounts) {
-    if (count > bestDay.count) bestDay = { date, count };
-  }
-  let busiestWeekdayIndex = 0;
-  weekdayCounts.forEach((count, i) => {
-    if (count > weekdayCounts[busiestWeekdayIndex]) busiestWeekdayIndex = i;
-  });
   let busiestHour = 0;
   hourCounts.forEach((count, i) => {
     if (count > hourCounts[busiestHour]) busiestHour = i;
   });
-  let busiestMonthIndex = 0;
-  monthCounts.forEach((count, i) => {
-    if (count > monthCounts[busiestMonthIndex]) busiestMonthIndex = i;
-  });
-
-  const topRepos = [...repoCounts.entries()]
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1))
-    .slice(0, 5);
-
-  const nightShare = total ? nightCount / total : 0;
-  const morningShare = total ? morningCount / total : 0;
-  const weekendShare = total ? weekendCount / total : 0;
-  let title;
-  if (total >= 20 && nightShare >= 0.5) title = "Oiseau de nuit";
-  else if (total >= 20 && morningShare >= 0.4) title = "Lève-tôt";
-  else if (total >= 20 && weekendShare >= 0.6) title = "Esprit du week-end";
-  else title = `Fidèle du ${WEEKDAY_NAMES[busiestWeekdayIndex]}`;
 
   return {
     year,
     scope,
-    totalCommits: total,
-    activeDays: activeDates.length,
-    streakLongest: longestStreak,
-    busiestWeekday: WEEKDAY_NAMES[busiestWeekdayIndex],
-    busiestWeekdayCount: weekdayCounts[busiestWeekdayIndex] || 0,
-    weekdayCounts,
+    totalCommitsYear: totalYear,
+    hourCounts,
     busiestHour,
     busiestHourCount: hourCounts[busiestHour] || 0,
-    hourCounts,
-    nightShare,
-    weekendShare,
-    bestDayDate: bestDay.date,
-    bestDayCount: bestDay.count,
-    busiestMonth: MONTH_NAMES[busiestMonthIndex],
-    busiestMonthCount: monthCounts[busiestMonthIndex] || 0,
-    monthCounts,
-    topRepos,
-    topLanguages: languages.slice(0, 3).map((l) => ({ name: l.name, pct: Math.round(l.pct) })),
-    title,
+    nightShare: totalYear ? nightCount / totalYear : 0,
+    morningShare: totalYear ? morningCount / totalYear : 0,
+    topRepos: [...repoCounts.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1))
+      .slice(0, 5),
+  };
+}
+
+// Titre amusant : calculé uniquement depuis les chiffres affichés à côté de lui.
+export function computeTitle({ busiestWeekday, nightShare = 0, morningShare = 0, weekendShare = 0, sampleTotal = 0 }) {
+  if (sampleTotal >= 20 && nightShare >= 0.5) return "Oiseau de nuit";
+  if (sampleTotal >= 20 && morningShare >= 0.4) return "Lève-tôt";
+  if (sampleTotal >= 20 && weekendShare >= 0.6) return "Esprit du week-end";
+  return `Fidèle du ${busiestWeekday}`;
+}
+
+// ---------- Langages (pourcentages, fichiers générés exclus) ----------
+
+export const LANGUAGE_BY_EXTENSION = {
+  py: "Python",
+  js: "JavaScript",
+  mjs: "JavaScript",
+  cjs: "JavaScript",
+  ts: "TypeScript",
+  tsx: "TypeScript",
+  html: "HTML",
+  htm: "HTML",
+  css: "CSS",
+  sh: "Shell",
+  ps1: "PowerShell",
+  java: "Java",
+  go: "Go",
+  rs: "Rust",
+  rb: "Ruby",
+  php: "PHP",
+};
+
+export function computeLanguagePercentages(entries, limit = 5) {
+  const totals = new Map();
+  let total = 0;
+  for (const entry of entries) {
+    const path = entry.path || "";
+    const segments = path.split("/");
+    if (segments.includes("wrapped") || segments.includes("dist")) continue;
+    if (path.startsWith("assets/profile/")) continue;
+    const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+    if (ext === "svg" || ext === "json") continue; // fichiers générés exclus
+    const language = LANGUAGE_BY_EXTENSION[ext];
+    if (!language) continue;
+    const size = entry.size || 0;
+    totals.set(language, (totals.get(language) || 0) + size);
+    total += size;
+  }
+  if (!total) return [];
+  return [...totals.entries()]
+    .map(([name, size]) => ({ name, size, pct: Math.round((size / total) * 1000) / 10 }))
+    .sort((a, b) => b.size - a.size)
+    .slice(0, limit);
+}
+
+async function fetchLanguageStats(repoEntries) {
+  const allEntries = [];
+  for (const entry of repoEntries) {
+    try {
+      const tree = await fetchRestJson(
+        `/repos/${LOGIN}/${encodeURIComponent(entry.name)}/git/trees/${encodeURIComponent(entry.branch)}?recursive=1`
+      );
+      if (Array.isArray(tree?.tree)) allEntries.push(...tree.tree);
+    } catch (err) {
+      console.warn(`Arbre illisible pour un dépôt (${err.message}) ; ignoré pour les langages.`);
+    }
+  }
+  return computeLanguagePercentages(allEntries, 5);
+}
+
+// ---------- Textes personnels : profil.json (modifié par l'utilisateur) ----------
+
+export const PERSONAL_DEFAULTS = {
+  prenom: "Auguste",
+  localisation: "Paris, France",
+  intro:
+    "Je m'appelle Auguste, je vis en France et j'apprends le développement en construisant des choses : des sites statiques, des scripts, des outils, et de l'IA qui tourne sur ma propre machine. Le reste du temps, j'imprime en 3D, je regarde la F1 ou je vole sur Flight Simulator.",
+  siteLibelle: "mon site",
+  siteDescription: "projets, plateformes de jeu et comptes, hébergé en direct sur Cloudflare",
+  siteUrl: "https://begy02300-8dv.pages.dev/",
+  horsEcran: {
+    sport: { titre: "Sport automobile", sousTitre: "F1 · WRC · Le Mans" },
+    vol: { titre: "Simulation de vol", sousTitre: "Microsoft Flight Simulator · aviation" },
+    gestion: { titre: "Simulation & gestion", sousTitre: "Construire · gérer · optimiser" },
+  },
+};
+
+export function loadPersonalProfile(filePath = "profil.json") {
+  let parsed = {};
+  try {
+    parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+  } catch {
+    parsed = {};
+  }
+  return {
+    ...PERSONAL_DEFAULTS,
+    ...parsed,
+    horsEcran: {
+      sport: { ...PERSONAL_DEFAULTS.horsEcran.sport, ...(parsed.horsEcran?.sport || {}) },
+      vol: { ...PERSONAL_DEFAULTS.horsEcran.vol, ...(parsed.horsEcran?.vol || {}) },
+      gestion: { ...PERSONAL_DEFAULTS.horsEcran.gestion, ...(parsed.horsEcran?.gestion || {}) },
+    },
   };
 }
 
 // ---------- Bannière générée (grille de contributions réelle) ----------
 
-export function buildBannerSvg(dailyCounts, theme = "dark") {
+export function buildBannerSvg(calendarDays, theme = "dark", personal = {}) {
   const c = themeOf(theme);
-  const days = (dailyCounts || []).slice(-364);
+  const days = calendarDays || [];
+  const cols = Math.ceil(days.length / 7) || 52;
+  const pitch = Math.min(8.4, 444 / cols);
+  const cell = Math.max(4.5, pitch - 2.4);
+  const gridX = 1144 - cols * pitch;
+  const gridY = 96;
   let cells = "";
-  for (let col = 0; col < 52; col++) {
-    for (let row = 0; row < 7; row++) {
-      const count = days[col * 7 + row]?.count || 0;
-      const cx = 706 + col * 8.4;
-      const cy = 86 + row * 8.4;
-      const r = count === 0 ? 2 : count === 1 ? 3 : count === 2 ? 3.8 : 4.6;
-      const opacity = count === 0 ? 1 : count === 1 ? 0.45 : count === 2 ? 0.7 : 1;
-      const anim =
-        count > 0
-          ? `<animate attributeName="opacity" values="${opacity};${Math.min(1, opacity + 0.25)};${opacity}" dur="3.2s" begin="${(((col + row) % 12) * 0.22).toFixed(2)}s" repeatCount="indefinite"/>`
-          : "";
-      cells += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${count === 0 ? c.track : c.accent}" opacity="${opacity}">${anim}</circle>`;
-    }
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240" role="img" aria-label="Auguste BEGY02300, Paris France">
+  days.forEach((day, index) => {
+    const col = Math.floor(index / 7);
+    const row = index % 7;
+    const cx = gridX + col * pitch + pitch / 2;
+    const cy = gridY + row * pitch + pitch / 2;
+    const count = day.count || 0;
+    const r = count === 0 ? cell * 0.34 : count === 1 ? cell * 0.5 : count === 2 ? cell * 0.62 : cell * 0.75;
+    const opacity = count === 0 ? 1 : count === 1 ? 0.45 : count === 2 ? 0.7 : 1;
+    const anim =
+      count > 0
+        ? `<animate attributeName="opacity" values="${opacity};${Math.min(1, opacity + 0.25)};${opacity}" dur="3.2s" begin="${(((col + row) % 12) * 0.22).toFixed(2)}s" repeatCount="indefinite"/>`
+        : "";
+    cells += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${count === 0 ? c.track : c.accent}" opacity="${opacity}">${anim}</circle>`;
+  });
+  const prenom = (personal.prenom || "Auguste").toUpperCase();
+  const localisation = (personal.localisation || "Paris, France").toUpperCase();
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240" role="img" aria-label="${esc(prenom)} BEGY02300, ${esc(localisation)}">
 <rect width="1200" height="240" fill="${c.bg}"/>
 <rect x="0" y="0" width="10" height="240" fill="${c.accent}"/>
-<text x="56" y="62" font-family="${MONO}" font-size="15" letter-spacing="3" fill="${c.muted}">AUGUSTE — PARIS, FRANCE</text>
+<text x="56" y="62" font-family="${MONO}" font-size="15" letter-spacing="3" fill="${c.muted}">${esc(prenom)} — ${esc(localisation)}</text>
 <text x="52" y="158" font-family="'Arial Narrow', 'Helvetica Neue', Arial, sans-serif" font-size="116" font-weight="800" letter-spacing="-1" fill="${c.ink}">BEGY02300</text>
 ${cells}
 </svg>
@@ -524,58 +609,121 @@ function projectsPictureBlock(repos) {
 
 // ---------- Bandeau « GitHub Wrapped » ----------
 
-const scopeLabel = (scope) =>
-  scope === "public+private" ? "commits publics + privés (noms masqués)" : "commits publics";
+export const LANGUAGE_COLORS = {
+  Python: "#3572a5",
+  JavaScript: "#f1e05a",
+  TypeScript: "#3178c6",
+  HTML: "#e34c26",
+  CSS: "#563d7c",
+  Shell: "#89e051",
+  PowerShell: "#012456",
+  Java: "#b07219",
+  Go: "#00add8",
+  Rust: "#dea584",
+  Ruby: "#701516",
+  PHP: "#4f5d95",
+};
+
+export function scopeLabel(scope) {
+  return scope === "public+private"
+    ? "publics + privés (noms masqués)"
+    : "publics";
+}
 
 export function buildWrappedSvg(stats, theme = "dark") {
   const c = themeOf(theme);
+  const commitsYear = stats.commitsYear ?? stats.totalCommitsYear ?? 0;
+  const scopeText =
+    stats.scope === "public+private"
+      ? "publics + privés (noms masqués)"
+      : "publics (privés non comptés)";
   const tiles = [
-    { value: nf.format(stats.activeDays), labelA: "JOURS ACTIFS", labelB: "cette année" },
+    { value: nf.format(stats.activeDays), labelA: "JOURS ACTIFS", labelB: "calendrier GitHub" },
     { value: `${nf.format(stats.streakLongest)} j`, labelA: "RECORD DE SÉRIE", labelB: "jours consécutifs" },
     {
-      value: stats.bestDayDate ? `${Number(stats.bestDayDate.slice(8, 10))} ${MONTH_NAMES[Number(stats.bestDayDate.slice(5, 7)) - 1]}` : "—",
+      value: stats.bestDayDate
+        ? `${Number(stats.bestDayDate.slice(8, 10))} ${MONTH_NAMES[Number(stats.bestDayDate.slice(5, 7)) - 1]}`
+        : "—",
       labelA: "PLUS GROS JOUR",
-      labelB: `${nf.format(stats.bestDayCount)} commits`,
+      labelB: `${nf.format(stats.bestDayCount)} contributions`,
     },
   ];
-  const tileX = [352, 520, 688];
+  const tileX = [360, 540, 720];
   let tilesSvg = "";
   tiles.forEach((tile, i) => {
     const x = tileX[i];
     const begin = (0.2 + i * 0.18).toFixed(2);
     tilesSvg += `<g><animate attributeName="opacity" values="0;1" dur="0.6s" begin="${begin}s" fill="freeze"/><animateTransform attributeName="transform" type="translate" values="0 14;0 0" dur="0.6s" begin="${begin}s" fill="freeze"/>`;
-    tilesSvg += `<line x1="${x - 22}" y1="62" x2="${x - 22}" y2="162" stroke="${c.border}" stroke-width="1"/>`;
-    tilesSvg += `<text x="${x}" y="108" font-family="${SANS}" font-size="34" font-weight="700" fill="${c.ink}">${esc(tile.value)}</text>`;
-    tilesSvg += `<text x="${x}" y="136" font-family="${MONO}" font-size="12" letter-spacing="1.5" fill="${c.accent}">${esc(tile.labelA)}</text>`;
-    tilesSvg += `<text x="${x}" y="158" font-family="${MONO}" font-size="12" fill="${c.muted}">${esc(tile.labelB)}</text>`;
+    tilesSvg += `<line x1="${x - 24}" y1="66" x2="${x - 24}" y2="150" stroke="${c.border}" stroke-width="1"/>`;
+    tilesSvg += `<text x="${x}" y="106" font-family="${SANS}" font-size="32" font-weight="700" fill="${c.ink}">${esc(tile.value)}</text>`;
+    tilesSvg += `<text x="${x}" y="130" font-family="${MONO}" font-size="11.5" letter-spacing="1.5" fill="${c.accent}">${esc(tile.labelA)}</text>`;
+    tilesSvg += `<text x="${x}" y="150" font-family="${MONO}" font-size="11.5" fill="${c.muted}">${esc(tile.labelB)}</text>`;
     tilesSvg += `</g>`;
   });
 
   const topRepo = stats.topRepos?.[0];
   const bottomParts = [
-    topRepo ? `top dépôt : ${topRepo.name} (${nf.format(topRepo.count)})` : null,
+    topRepo ? `top dépôt : ${topRepo.name} (${nf.format(topRepo.count)} commits)` : null,
     `mois le plus actif : ${stats.busiestMonth}`,
     stats.topLanguages?.[0] ? `langage n°1 : ${stats.topLanguages[0].name}` : null,
   ].filter(Boolean);
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="210" viewBox="0 0 1000 210" role="img" aria-label="GitHub Wrapped ${stats.year} : ${nf.format(stats.totalCommits)} ${scopeLabel(stats.scope)}, titre ${esc(stats.title)}, jour le plus actif ${esc(stats.busiestWeekday)} à ${stats.busiestHour} h">
-<rect x="0.5" y="0.5" width="999" height="209" rx="12" fill="${c.bg}" stroke="${c.border}"/>
+  let langBar = "";
+  let legend = "";
+  let cursorX = 36;
+  for (const lang of stats.topLanguages || []) {
+    const w = (lang.pct / 100) * 928;
+    const color = LANGUAGE_COLORS[lang.name] || c.muted;
+    if (w > 1) langBar += `<rect x="${cursorX.toFixed(1)}" y="192" width="${Math.max(w - 2, 1).toFixed(1)}" height="10" rx="3" fill="${color}"/>`;
+    legend += `<tspan fill="${color}">●</tspan><tspan fill="${c.muted}"> ${esc(lang.name)} ${lang.pct} %  </tspan>`;
+    cursorX += w;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="248" viewBox="0 0 1000 248" role="img" aria-label="GitHub Wrapped ${stats.year} : ${nf.format(stats.totalContributions)} contributions, titre ${esc(stats.title)}, ${nf.format(stats.activeDays)} jours actifs, record de série ${nf.format(stats.streakLongest)} jours, jour le plus actif ${esc(stats.busiestWeekday)}, heure la plus active ${stats.busiestHour} h, ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${esc(scopeLabel(stats.scope))}">
+<rect x="0.5" y="0.5" width="999" height="247" rx="12" fill="${c.bg}" stroke="${c.border}"/>
 <g><animate attributeName="opacity" values="0;1" dur="0.6s" fill="freeze"/>
 <text x="36" y="52" font-family="${MONO}" font-size="15" letter-spacing="3" fill="${c.accent}">GITHUB WRAPPED — ${stats.year}</text>
 <text x="964" y="52" text-anchor="end" font-family="${SANS}" font-size="21" font-weight="700" font-style="italic" fill="${c.accent}">« ${esc(stats.title)} »</text>
-<text x="36" y="128" font-family="${SANS}" font-size="76" font-weight="800" fill="${c.ink}">${nf.format(stats.totalCommits)}</text>
-<text x="36" y="156" font-family="${MONO}" font-size="13" letter-spacing="2" fill="${c.muted}">${esc(scopeLabel(stats.scope).toUpperCase())}</text>
+<text x="36" y="126" font-family="${SANS}" font-size="76" font-weight="800" fill="${c.ink}">${nf.format(stats.totalContributions)}</text>
+<text x="36" y="152" font-family="${MONO}" font-size="12.5" letter-spacing="1.5" fill="${c.muted}">CONTRIBUTIONS — 12 DERNIERS MOIS</text>
+<text x="36" y="174" font-family="${MONO}" font-size="12.5" fill="${c.muted}">dont ${nf.format(commitsYear)} commits ${esc(scopeText)}</text>
 </g>
 ${tilesSvg}
-<line x1="36" y1="182" x2="964" y2="182" stroke="${c.border}" stroke-width="1"/>
-<text x="500" y="202" text-anchor="middle" font-family="${MONO}" font-size="13" fill="${c.muted}">${esc(bottomParts.join(" · "))} — <tspan fill="${c.accent}">récit complet : ${esc("begy02300-8dv.pages.dev/wrapped")}</tspan></text>
+<line x1="36" y1="186" x2="964" y2="186" stroke="${c.border}" stroke-width="1"/>
+${langBar}
+<text x="500" y="222" text-anchor="middle" font-family="${MONO}" font-size="13">${legend}</text>
+<text x="500" y="242" text-anchor="middle" font-family="${MONO}" font-size="12" fill="${c.muted}">${esc(bottomParts.join(" · "))} — <tspan fill="${c.accent}">récit complet : begy02300-8dv.pages.dev/wrapped</tspan></text>
 </svg>
 `;
 }
 
 function wrappedPictureBlock(stats) {
-  const alt = `GitHub Wrapped ${stats.year} : ${nf.format(stats.totalCommits)} ${scopeLabel(stats.scope)}, titre ${stats.title}, ${nf.format(stats.activeDays)} jours actifs, record de série ${nf.format(stats.streakLongest)} jours, jour le plus actif ${stats.busiestWeekday} et heure la plus active ${stats.busiestHour} h`;
+  const alt = `GitHub Wrapped ${stats.year} : ${nf.format(stats.totalContributions)} contributions, ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${scopeLabel(stats.scope)}, titre ${stats.title}, ${nf.format(stats.activeDays)} jours actifs, record de série ${nf.format(stats.streakLongest)} jours, jour le plus actif ${stats.busiestWeekday} et heure la plus active ${stats.busiestHour} h`;
   return `<a href="https://begy02300-8dv.pages.dev/wrapped/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/wrapped-dark.svg"><img alt="${esc(alt)}" src="assets/profile/wrapped-light.svg" width="100%"></picture></a>`;
+}
+
+// ---------- Blocs de texte : personnel (profil.json) et factuel (API) ----------
+
+export function buildIntroBlock(personal, projects) {
+  const recent = (projects || []).slice(0, 3);
+  const nowLines = recent
+    .map((r) => {
+      const lang = r.primaryLanguage?.name ? ` (${esc(r.primaryLanguage.name)})` : "";
+      return `  - [${esc(r.name)}](${esc(r.url)}) — ${esc(truncateDescription(r.description || "Pas de description pour le moment.", 90))}${lang}`;
+    })
+    .join("\n");
+  return `${esc(personal.intro)}
+
+- **En ce moment** :
+${nowLines}
+- **Me trouver** : [${esc(personal.siteLibelle)}](${esc(personal.siteUrl)}) — ${esc(personal.siteDescription)}`;
+}
+
+export function buildHorsBlock(personal) {
+  const h = personal.horsEcran;
+  const cell = (img, entry) =>
+    `<td align="center"><img alt="${esc(entry.titre)}" src="${img}" width="100%"><br><strong>${esc(entry.titre)}</strong><br><sub>${esc(entry.sousTitre)}</sub></td>`;
+  return `<table>\n<tr>\n${cell("assets/profile/hors-sport.png", h.sport)}\n${cell("assets/profile/hors-vol.png", h.vol)}\n${cell("assets/profile/hors-gestion.svg", h.gestion)}\n</tr>\n</table>`;
 }
 
 // ---------- Page « histoire » du Wrapped (site Cloudflare) ----------
@@ -606,12 +754,13 @@ export function buildWrappedStoryHtml(stats) {
     ? stats.topLanguages
         .map(
           (l, i) =>
-            `<li><span class="rank">${i + 1}</span><span class="repo-name">${esc(l.name)}</span><span class="bar-track"><span class="bar-fill" style="width:${l.pct}%"></span></span><b>${l.pct} %</b></li>`
+            `<li><span class="rank">${i + 1}</span><span class="repo-name">${esc(l.name)}</span><span class="bar-track"><span class="bar-fill" style="width:${Math.round((l.pct / stats.topLanguages[0].pct) * 100)}%"></span></span><b>${l.pct} %</b></li>`
         )
         .join("")
     : `<li><span class="repo-name">Pas encore de langage dominant cette année.</span></li>`;
   const nightPct = Math.round(stats.nightShare * 100);
   const weekendPct = Math.round(stats.weekendShare * 100);
+  const scopeText = scopeLabel(stats.scope);
 
   return `<!doctype html>
 <html lang="fr">
@@ -619,11 +768,11 @@ export function buildWrappedStoryHtml(stats) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GitHub Wrapped ${stats.year} — Auguste BEGY02300</title>
-<meta name="description" content="Le bilan ${stats.year} de BEGY02300 en mode histoire : ${nf.format(stats.totalCommits)} ${scopeLabel(stats.scope)}, ${nf.format(stats.activeDays)} jours actifs, titre : ${esc(stats.title)}.">
+<meta name="description" content="Le bilan ${stats.year} de BEGY02300 en mode histoire : ${nf.format(stats.totalContributions)} contributions, ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${esc(scopeText)}, ${nf.format(stats.activeDays)} jours actifs, titre : ${esc(stats.title)}.">
 <meta name="theme-color" content="#0d1117">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1117'/%3E%3Ctext x='32' y='44' font-family='sans-serif' font-weight='800' font-size='30' fill='%2358a6ff' text-anchor='middle'%3EW%3C/text%3E%3C/svg%3E">
 <style>
-:root { color-scheme: dark; --bg:#0d1117; --panel:#131a24; --ink:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --accent2:#f778ba; --accent3:#3fb950; --accent4:#d29922; --line:#30363d; }
+:root { color-scheme: dark; --bg:#0d1117; --panel:#131a24; --ink:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --accent2:#f778ba; --accent3:#3fb950; --line:#30363d; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; overflow:hidden; }
 .progress { position:fixed; top:0; left:0; right:0; display:flex; gap:6px; padding:14px 16px; z-index:10; }
@@ -633,7 +782,7 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-
 .slide.on { display:flex; }
 .slide .kicker { font-family:ui-monospace,Consolas,monospace; letter-spacing:3px; font-size:13px; color:var(--accent); margin:0 0 14px; text-transform:uppercase; }
 .slide h1 { font-size:clamp(2rem,10vw,5.2rem); line-height:1.02; margin:0 0 10px; font-weight:800; letter-spacing:-.02em; overflow-wrap:anywhere; }
-.slide h2 { font-size:clamp(1.8rem,6vw,3.2rem); line-height:1.05; margin:0 0 22px; font-weight:800; }
+.slide h2 { font-size:clamp(1.8rem,6vw,3.2rem); line-height:1.05; margin:0 0 22px; font-weight:800; overflow-wrap:anywhere; }
 .big { font-size:clamp(4.5rem,18vw,9rem); font-weight:800; line-height:1; color:var(--accent); margin:6px 0; font-variant-numeric:tabular-nums; }
 .sub { color:var(--muted); font-size:clamp(1rem,2.6vw,1.3rem); margin:0; max-width:36ch; }
 .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; width:min(820px,100%); margin-top:8px; }
@@ -673,8 +822,8 @@ a { color:var(--accent); }
 <section class="slide on">
 <p class="kicker">GitHub Wrapped — ${stats.year}</p>
 <h1>« ${esc(stats.title)} »</h1>
-<p class="big">${nf.format(stats.totalCommits)}</p>
-<p class="sub">${esc(scopeLabel(stats.scope))} cette année</p>
+<p class="big">${nf.format(stats.totalContributions)}</p>
+<p class="sub">contributions cette année · dont ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${esc(scopeText)}</p>
 </section>
 
 <section class="slide">
@@ -683,39 +832,40 @@ a { color:var(--accent); }
 <div class="stats">
 <div class="stat"><span class="v">${nf.format(stats.activeDays)}</span><span class="l">jours actifs</span></div>
 <div class="stat"><span class="v">${nf.format(stats.streakLongest)} j</span><span class="l">record de série</span></div>
-<div class="stat"><span class="v">${esc(stats.bestDayDate ? `${Number(stats.bestDayDate.slice(8, 10))} ${MONTH_NAMES[Number(stats.bestDayDate.slice(5, 7)) - 1]}` : "—")}</span><span class="l">plus gros jour · ${nf.format(stats.bestDayCount)} commits</span></div>
+<div class="stat"><span class="v">${esc(stats.bestDayDate ? `${Number(stats.bestDayDate.slice(8, 10))} ${MONTH_NAMES[Number(stats.bestDayDate.slice(5, 7)) - 1]}` : "—")}</span><span class="l">plus gros jour · ${nf.format(stats.bestDayCount)} contributions</span></div>
 </div>
+<p class="note">Source : calendrier de contributions GitHub (12 derniers mois). « Contributions » compte aussi les issues et pull requests ; « commits » ne compte que les commits.</p>
 </section>
 
 <section class="slide">
 <p class="kicker">Rythme</p>
 <h2>${esc(stats.busiestWeekday)} · ${stats.busiestHour} h</h2>
 <div class="chart-wrap">
-<div class="chart" aria-label="Commits par jour de semaine">${weekdayBars}</div>
+<div class="chart" aria-label="Contributions par jour de semaine">${weekdayBars}</div>
 <div class="chart chart-hours" aria-label="Commits par heure, heure de Paris">${hourBars}</div>
 </div>
-<p class="note">Heure la plus active : <b>${stats.busiestHour} h</b> (heure de Paris, ${nf.format(stats.busiestHourCount)} commits). Part de nuit (22 h – 5 h) : ${nightPct} % · week-ends : ${weekendPct} %.</p>
+<p class="note">Jours de semaine : contributions du calendrier GitHub. Heures : commits de tes dépôts, heure de Paris — plus active à <b>${stats.busiestHour} h</b> (${nf.format(stats.busiestHourCount)} commits). Part de nuit (22 h – 5 h) : ${nightPct} % · week-ends : ${weekendPct} % des contributions.</p>
 </section>
 
 <section class="slide">
 <p class="kicker">Top dépôts</p>
 <h2>Tes scènes de l'année</h2>
 <ol class="top">${topRepos}</ol>
-<p class="note">Commits comptés par dépôt, bots exclus. Seuls les dépôts publics sont nommés ici.</p>
+<p class="note">Commits comptés par dépôt public, bots exclus, doublons retirés. Seuls les dépôts publics sont nommés ici.</p>
 </section>
 
 <section class="slide">
 <p class="kicker">Genres</p>
 <h2>Tes langages de l'année</h2>
 <ol class="top">${topLangs}</ol>
-<p class="note">Répartition en octets de code sur tes dépôts publics.</p>
+<p class="note">Répartition en octets de code, fichiers générés exclus (SVG, JSON, dossiers wrapped/ et dist/).</p>
 </section>
 
 <section class="slide">
 <p class="kicker">Bilan ${stats.year}</p>
 <h2>${esc(stats.busiestMonth)} a tout emporté</h2>
-<p class="sub">${nf.format(stats.busiestMonthCount)} commits — ton mois le plus actif, porté par ${esc(stats.busiestWeekday)} vers ${stats.busiestHour} h.</p>
-<p class="note">Méthode : ${esc(scopeLabel(stats.scope))}, comptés sur tes dépôts (bots exclus, doublons retirés), heures en Europe/Paris. Les noms de dépôts privés ne sont jamais affichés.<br><a href="../">Retour au site</a> · <a href="https://github.com/BEGY02300">Profil GitHub</a></p>
+<p class="sub">${nf.format(stats.busiestMonthCount)} contributions — ton mois le plus actif, porté par ${esc(stats.busiestWeekday)} vers ${stats.busiestHour} h.</p>
+<p class="note">Méthode : contributions du calendrier GitHub sur 12 mois glissants ; commits comptés sur tes dépôts (${esc(scopeText)}, bots exclus, doublons retirés), heures en Europe/Paris. Les noms de dépôts privés ne sont jamais affichés.<br><a href="../">Retour au site</a> · <a href="https://github.com/BEGY02300">Profil GitHub</a></p>
 </section>
 
 <nav class="nav" aria-label="Navigation entre les slides">
@@ -877,64 +1027,64 @@ export function buildLowPolyPanel(kind, theme = "dark") {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="260" viewBox="0 0 360 260" role="img" aria-label="${esc(kind)}">${lowPolyArt(kind, theme)}</svg>\n`;
 }
 
-export function buildHorsEcranSvg(theme = "dark") {
-  const c = themeOf(theme);
-  const kinds = ["sport", "vol", "gestion"];
-  const panels = kinds
-    .map((kind, i) => `<svg x="${i * 360}" y="0" width="360" height="260" viewBox="0 0 360 260">${lowPolyArt(kind, theme)}</svg>`)
-    .join("\n");
-  const labels = [
-    [180, "Sport automobile", "F1 · WRC · MotoGP · Le Mans"],
-    [540, "Simulation de vol", "Microsoft Flight Simulator · aviation"],
-    [900, "Simulation & gestion", "Construire · gérer · optimiser"],
-  ]
-    .map(
-      ([x, title, sub]) =>
-        `<text x="${x}" y="292" text-anchor="middle" font-family="${SANS}" font-size="18" font-weight="600" fill="${c.ink}">${esc(title)}</text><text x="${x}" y="316" text-anchor="middle" font-family="${SANS}" font-size="14" fill="${c.muted}">${esc(sub)}</text>`
-    )
-    .join("\n");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="330" viewBox="0 0 1080 330" role="img" aria-label="Hors écran : sport automobile, simulation de vol et aviation, jeux de simulation et de gestion">
-${panels}
-<line x1="360" y1="24" x2="360" y2="244" stroke="${c.border}" stroke-width="1.5"/>
-<line x1="720" y1="24" x2="720" y2="244" stroke="${c.border}" stroke-width="1.5"/>
-${labels}
-</svg>
-`;
-}
-
-
-// ---------- Main ----------
-
 function stripUpdatedBlock(content) {
   return content.replace(/<!-- UPDATED-START -->[\s\S]*?<!-- UPDATED-END -->/, "");
 }
 
 async function main() {
   const now = new Date();
-  const [profile, projects] = await Promise.all([loadProfile(), projectRepos()]);
+  const personal = loadPersonalProfile();
+  const [calendar, projects] = await Promise.all([loadCalendar(now), projectRepos()]);
 
-  // Dataset de commits réels (publics, + privés si STATS_TOKEN est configuré).
-  // Les noms de dépôts privés ne quittent jamais cette fonction.
-  let dataset = { commits: [], scope: "public" };
+  // Dataset de commits REST (heures + top dépôts uniquement) : publics, ou tous
+  // les dépôts visibles si STATS_TOKEN est configuré (noms privés jamais exposés).
+  let dataset = { commits: [], scope: "public", repoEntries: [] };
   try {
     dataset = await fetchCommitDataset(projects, now);
   } catch (err) {
-    console.warn(`Dataset de commits indisponible (${err.message}) ; stats à zéro.`);
+    console.warn(`Dataset de commits indisponible (${err.message}) ; heures à zéro.`);
+    dataset = {
+      commits: [],
+      scope: "public",
+      repoEntries: projects.map((r) => ({ name: r.name, branch: r.defaultBranchRef?.name || "main", private: false })),
+    };
   }
-  const stats = computeCommitStats(dataset.commits, {
-    now,
-    languages: profile.languages,
+
+  let languages = [];
+  try {
+    languages = await fetchLanguageStats(dataset.repoEntries);
+  } catch (err) {
+    console.warn(`Langages indisponibles (${err.message}) ; section laissée vide.`);
+  }
+
+  const calendarStats = computeCalendarStats(calendar.days, now);
+  const hourStats = computeHourStats(dataset.commits, { now, scope: dataset.scope });
+  const stats = {
+    ...calendarStats,
     scope: dataset.scope,
+    commitsYear: hourStats.totalCommitsYear,
+    busiestHour: hourStats.busiestHour,
+    busiestHourCount: hourStats.busiestHourCount,
+    hourCounts: hourStats.hourCounts,
+    nightShare: hourStats.nightShare,
+    morningShare: hourStats.morningShare,
+    topRepos: hourStats.topRepos,
+    topLanguages: languages,
+  };
+  stats.title = computeTitle({
+    busiestWeekday: stats.busiestWeekday,
+    nightShare: stats.nightShare,
+    morningShare: stats.morningShare,
+    weekendShare: stats.weekendShare,
+    sampleTotal: stats.commitsYear,
   });
-  const daily = dailyCountsLastYear(dataset.commits, now);
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  fs.writeFileSync(path.join(OUT_DIR, "banner-dark.svg"), buildBannerSvg(daily, "dark"));
-  fs.writeFileSync(path.join(OUT_DIR, "banner-light.svg"), buildBannerSvg(daily, "light"));
+  fs.writeFileSync(path.join(OUT_DIR, "banner-dark.svg"), buildBannerSvg(calendar.days, "dark", personal));
+  fs.writeFileSync(path.join(OUT_DIR, "banner-light.svg"), buildBannerSvg(calendar.days, "light", personal));
   fs.writeFileSync(path.join(OUT_DIR, "wrapped-dark.svg"), buildWrappedSvg(stats, "dark"));
   fs.writeFileSync(path.join(OUT_DIR, "wrapped-light.svg"), buildWrappedSvg(stats, "light"));
-  fs.writeFileSync(path.join(OUT_DIR, "hors-ecran-dark.svg"), buildHorsEcranSvg("dark"));
-  fs.writeFileSync(path.join(OUT_DIR, "hors-ecran-light.svg"), buildHorsEcranSvg("light"));
+  fs.writeFileSync(path.join(OUT_DIR, "hors-gestion.svg"), buildLowPolyPanel("gestion", "light"));
   projects.forEach((repo, i) => {
     fs.writeFileSync(path.join(OUT_DIR, `project-${i}-dark.svg`), buildProjectCardSvg(repo, "dark"));
     fs.writeFileSync(path.join(OUT_DIR, `project-${i}-light.svg`), buildProjectCardSvg(repo, "light"));
@@ -942,18 +1092,23 @@ async function main() {
   fs.mkdirSync("wrapped", { recursive: true });
   fs.writeFileSync(path.join("wrapped", "index.html"), buildWrappedStoryHtml(stats));
 
-  // Anciens visuels remplacés : on retire les orphelins (surplus de projets, anciennes cartes).
+  // Anciens visuels remplacés : on retire les orphelins (surplus de projets, ancienne scène combinée).
   const keep = new Set(projects.flatMap((_, i) => [`project-${i}-dark.svg`, `project-${i}-light.svg`]));
   for (const f of fs.readdirSync(OUT_DIR)) {
     const obsolete =
-      (/^(project-\d+(?:-(?:light|dark))?|activity|stack)\.svg$/.test(f) && !keep.has(f)) || f === "banner.svg";
+      (/^(project-\d+(?:-(?:light|dark))?|activity|stack)\.svg$/.test(f) && !keep.has(f)) ||
+      f === "banner.svg" ||
+      f === "hors-ecran-dark.svg" ||
+      f === "hors-ecran-light.svg";
     if (obsolete) fs.unlinkSync(path.join(OUT_DIR, f));
   }
   console.log(`Visuels écrits dans ${OUT_DIR} (${projects.length} projet(s), scope ${dataset.scope})`);
 
   const original = fs.readFileSync(README, "utf8");
-  let updated = replaceBlock(original, "PINNED-REPOS", projectsPictureBlock(projects));
+  let updated = replaceBlock(original, "INTRO", buildIntroBlock(personal, projects));
+  updated = replaceBlock(updated, "PINNED-REPOS", projectsPictureBlock(projects));
   updated = replaceBlock(updated, "ACTIVITY", wrappedPictureBlock(stats));
+  updated = replaceBlock(updated, "HORS", buildHorsBlock(personal));
   const candidate = replaceBlock(updated, "UPDATED", updatedLine(now));
 
   // La date de génération ne doit pas provoquer un commit si rien d'autre n'a changé.
