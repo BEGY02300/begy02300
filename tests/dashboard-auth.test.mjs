@@ -188,7 +188,7 @@ test("validation des comptes : refus des mots de passe, URL et catégories contr
   assert.deepEqual(ok.errors, []);
   assert.equal(ok.clean.platform, "Steam");
 
-  const bad = validateAccount({ platform: "X", username: "y", url: "javascript:alert(1)", category: "inconnue", visibility: "bientot" });
+  const bad = validateAccount({ platform: "X", username: "y", url: "javascript:alert(1)", category: "Slug Pas Valide", visibility: "bientot" });
   assert.ok(bad.errors.length >= 3);
 
   const partial = validateAccount({ visibility: "private" }, { partial: true });

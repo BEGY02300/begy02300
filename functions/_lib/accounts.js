@@ -10,6 +10,27 @@ export const CATEGORY_LABELS = {
   autre: "Autre",
 };
 
+// Classes créées par l'utilisateur : le slug est stocké dans accounts.category,
+// le nom affichable vit dans la table account_classes.
+export const CLASS_SLUG_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
+
+export function slugifyClassName(name) {
+  const base = String(name || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/g, "");
+  if (!base) return "classe";
+  return /^[a-z]/.test(base) ? base : `c-${base}`;
+}
+
+export function isClassSlug(value) {
+  return typeof value === "string" && CLASS_SLUG_RE.test(value);
+}
+
 export function normalizeHttpsUrl(value, maxLength = 300) {
   if (typeof value !== "string") return null;
   const raw = value.trim();
@@ -48,10 +69,12 @@ const RESERVED = new Set([
 ]);
 
 function result(platform, username, category, url, extra = {}) {
+  const slug = isClassSlug(category) ? category : "autre";
   return {
     platform,
     username: cleanUsername(username),
-    category: CATEGORY_VALUES.includes(category) ? category : "autre",
+    category: slug,
+    className: extra.className || CATEGORY_LABELS[slug] || "Autre",
     url,
     ...extra,
   };
@@ -149,12 +172,12 @@ export function detectPlatformFromUrl(input) {
   }
   if (host === "twitch.tv") {
     const username = RESERVED.has(seg(0).toLowerCase()) ? "" : seg(0);
-    return result("Twitch", username, "reseaux", url, errorSuffix);
+    return result("Twitch", username, "video", url, { ...errorSuffix, className: "Vidéo" });
   }
   if (host === "youtube.com") {
     const at = segments.find((s) => s.startsWith("@"));
     const username = at || segAfter("channel") || segAfter("c") || segAfter("user");
-    return result("YouTube", username, "reseaux", url, errorSuffix);
+    return result("YouTube", username, "video", url, { ...errorSuffix, className: "Vidéo" });
   }
   if (host === "x.com" || host === "twitter.com") {
     const username = RESERVED.has(seg(0).toLowerCase()) ? "" : seg(0);
@@ -170,7 +193,7 @@ export function detectPlatformFromUrl(input) {
   }
   if (host === "tiktok.com") {
     const at = segments.find((s) => s.startsWith("@"));
-    return result("TikTok", at || "", "reseaux", url, errorSuffix);
+    return result("TikTok", at || "", "video", url, { ...errorSuffix, className: "Vidéo" });
   }
   if (host === "reddit.com") {
     return result("Reddit", segAfter("user") || segAfter("u"), "reseaux", url, errorSuffix);
@@ -190,6 +213,30 @@ export function detectPlatformFromUrl(input) {
   }
   if (host === "patreon.com") {
     return result("Patreon", segAfter("c") || seg(0), "reseaux", url, errorSuffix);
+  }
+  if (host === "discord.gg" || host === "discord.com" && seg(0) === "invite") {
+    return result("Discord", segAfter("invite") || seg(0), "communaute", url, { ...errorSuffix, className: "Communauté" });
+  }
+  if (host === "cults3d.com") {
+    return result("Cults3D", segAfter("users"), "impression-3d", url, { ...errorSuffix, className: "Impression 3D" });
+  }
+  if (host === "printables.com") {
+    const at = segments.find((s) => s.startsWith("@"));
+    return result("Printables", at || segAfter("user"), "impression-3d", url, { ...errorSuffix, className: "Impression 3D" });
+  }
+  if (host === "makerworld.com") {
+    const at = segments.find((s) => s.startsWith("@"));
+    return result("MakerWorld", at || "", "impression-3d", url, { ...errorSuffix, className: "Impression 3D" });
+  }
+  if (host === "thingiverse.com") {
+    const username = RESERVED.has(seg(0).toLowerCase()) ? "" : seg(0);
+    return result("Thingiverse", username, "impression-3d", url, { ...errorSuffix, className: "Impression 3D" });
+  }
+  if (host === "thangs.com") {
+    return result("Thangs", segAfter("designer") || firstFree(), "3d", url, { ...errorSuffix, className: "3D" });
+  }
+  if (host === "sketchfab.com") {
+    return result("Sketchfab", firstFree(), "3d", url, { ...errorSuffix, className: "3D" });
   }
   const atSegment = segments.find((s) => s.startsWith("@"));
   if (atSegment && parsed.pathname.startsWith("/@")) {
@@ -221,7 +268,7 @@ export function publicAccountView(row, fallbackOrder = 0) {
     platform: platform.slice(0, 40),
     username: username.slice(0, 80),
     url,
-    category: CATEGORY_VALUES.includes(row.category) ? row.category : "autre",
+    category: isClassSlug(row.category) ? row.category : "autre",
     order: Number.isFinite(order) ? order : fallbackOrder,
   };
 }

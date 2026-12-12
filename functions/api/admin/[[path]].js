@@ -19,9 +19,15 @@ import {
 import {
   CATEGORY_VALUES,
   detectPlatformFromUrl,
+  isClassSlug,
   normalizeHttpsUrl,
   parsePastedUrls,
+  slugifyClassName,
 } from "../../_lib/accounts.js";
+import { fetchPublicRepos } from "../../_lib/githubRepos.js";
+import { PRESENCE_KEYS, readPresenceSettings } from "../../_lib/presence.js";
+import { parseLinks, parseTags, validateProject } from "../../_lib/showcase.js";
+import { imageStorage } from "../../_lib/storage.js";
 import { MAX_GALLERY_IMAGES, MAX_IMAGE_BYTES, sniffImage } from "../../_lib/gallery.js";
 import { inHours, jsonResponse, nowISO, randomToken, sha256Hex, timingSafeEqualText } from "../../_lib/util.js";
 import {
@@ -80,7 +86,7 @@ function validateAccount(body, { partial = false } = {}) {
     else clean.url = normalized;
   }
   if (body?.category !== undefined) {
-    if (!CATEGORIES.includes(body.category)) errors.push("category doit être : " + CATEGORIES.join(", "));
+    if (!isClassSlug(body.category)) errors.push("category invalide (classe inconnue)");
     else clean.category = body.category;
   } else if (!partial) clean.category = "autre";
   if (body?.visibility !== undefined) {
@@ -108,6 +114,85 @@ async function invalidatePublicAccounts(request) {
   } catch {
     /* Cache API indisponible (tests locaux) : le TTL court prend le relais. */
   }
+}
+
+async function invalidatePublicCache(request, pathname) {
+  try {
+    const url = new URL(pathname, request.url);
+    await caches.default.delete(url);
+  } catch { /* le TTL court prend le relais */ }
+}
+
+async function listClasses(db) {
+  try {
+    const { results } = await db.prepare("SELECT slug, name, sort_order FROM account_classes ORDER BY sort_order ASC, created_at ASC").all();
+    return results || [];
+  } catch {
+    return [];
+  }
+}
+
+async function classExists(db, slug) {
+  if (!isClassSlug(slug)) return false;
+  try {
+    const row = await db.prepare("SELECT slug FROM account_classes WHERE slug = ?").bind(slug).first();
+    return Boolean(row);
+  } catch {
+    return false;
+  }
+}
+
+async function ensureClass(db, slug, name) {
+  if (!isClassSlug(slug)) return false;
+  if (await classExists(db, slug)) return true;
+  const maxRow = await db.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM account_classes").first().catch(() => null);
+  await db.prepare("INSERT INTO account_classes (slug, name, sort_order, created_at) VALUES (?, ?, ?, ?)")
+    .bind(slug, String(name || slug).slice(0, 60), (maxRow?.m ?? -1) + 1, nowISO())
+    .run();
+  return true;
+}
+
+async function uniqueClassSlug(db, base) {
+  let slug = slugifyClassName(base);
+  let suffix = 2;
+  while (await classExists(db, slug)) {
+    slug = `${slugifyClassName(base).slice(0, 34)}-${suffix++}`;
+    if (suffix > 50) break;
+  }
+  return slug;
+}
+
+async function getSettingsMap(db) {
+  try {
+    const { results } = await db.prepare("SELECT key, value FROM settings").all();
+    const map = {};
+    for (const row of results || []) map[row.key] = row.value;
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+async function setSetting(db, key, value) {
+  await db.prepare(
+    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+  ).bind(key, value).run();
+}
+
+async function imagesExist(db, ids) {
+  for (const id of ids || []) {
+    const row = await db.prepare("SELECT id FROM gallery_items WHERE id = ?").bind(id).first();
+    if (!row) return false;
+  }
+  return true;
+}
+
+async function syncProjectImages(db, projectId, imageIds) {
+  await db.prepare("DELETE FROM project_images WHERE project_id = ?").bind(projectId).run();
+  const statements = (imageIds || []).map((imageId, i) =>
+    db.prepare("INSERT INTO project_images (project_id, image_id, sort_order) VALUES (?, ?, ?)").bind(projectId, imageId, i)
+  );
+  if (statements.length) await db.batch(statements);
 }
 
 async function nextSortOrder(db) {
@@ -345,6 +430,9 @@ export async function onRequest(context) {
     }
     const { clean, errors } = validateAccount(body || {});
     if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
+    if (!(await classExists(env.DB, clean.category))) {
+      return jsonResponse({ error: "Classe inconnue : crée-la d'abord dans le dashboard" }, 400);
+    }
     const id = await insertAccount(env.DB, clean, await nextSortOrder(env.DB));
     await audit(env.DB, request, "account_created", clean.platform);
     await invalidatePublicAccounts(request);
@@ -405,6 +493,7 @@ export async function onRequest(context) {
         errors.push({ line: entry.line, url: entry.raw, error: errs.join(" · ") });
         continue;
       }
+      await ensureClass(env.DB, clean.category, detected.className);
       const id = await insertAccount(env.DB, clean, order++);
       created.push({ id, platform: clean.platform, username: clean.username, url: clean.url, category: clean.category });
     }
@@ -432,17 +521,18 @@ export async function onRequest(context) {
         continue;
       }
       const candidate = { ...(item || {}) };
-      if (!String(candidate.platform || "").trim() || !String(candidate.username || "").trim() || !CATEGORIES.includes(candidate.category)) {
+      if (!String(candidate.platform || "").trim() || !String(candidate.username || "").trim() || !isClassSlug(candidate.category)) {
         const detected = detectPlatformFromUrl(String(candidate.url || ""));
         if (!String(candidate.platform || "").trim()) candidate.platform = detected.platform;
         if (!String(candidate.username || "").trim()) candidate.username = detected.username;
-        if (!CATEGORIES.includes(candidate.category)) candidate.category = detected.category;
+        if (!isClassSlug(candidate.category)) candidate.category = detected.category;
       }
       const { clean, errors: errs } = validateAccount(candidate);
       if (errs.length) {
         errors.push({ index, error: errs.join(" · ") });
         continue;
       }
+      await ensureClass(env.DB, clean.category, candidate.category);
       const id = await insertAccount(env.DB, clean, order++);
       created.push(id);
     }
@@ -464,6 +554,9 @@ export async function onRequest(context) {
     }
     const { clean, errors } = validateAccount(body || {}, { partial: true });
     if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
+    if (clean.category !== undefined && !(await classExists(env.DB, clean.category))) {
+      return jsonResponse({ error: "Classe inconnue : crée-la d'abord dans le dashboard" }, 400);
+    }
     const fields = Object.keys(clean);
     if (!fields.length) return jsonResponse({ error: "Rien à modifier" }, 400);
     const sets = fields.map((f) => `${f} = ?`).join(", ");
@@ -480,6 +573,118 @@ export async function onRequest(context) {
     await audit(env.DB, request, "account_deleted", segments[1]);
     await invalidatePublicAccounts(request);
     return jsonResponse({ ok: true });
+  }
+
+  // --- Classes de comptes (créées par l'utilisateur) ---
+  if (route === "classes" && request.method === "GET") {
+    return jsonResponse({ classes: await listClasses(env.DB) });
+  }
+  if (route === "classes" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    const name = String(body?.name || "").trim().slice(0, 60);
+    if (!name) return jsonResponse({ error: "Nom de classe requis" }, 400);
+    const slug = await uniqueClassSlug(env.DB, name);
+    const maxRow = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM account_classes").first().catch(() => null);
+    await env.DB.prepare("INSERT INTO account_classes (slug, name, sort_order, created_at) VALUES (?, ?, ?, ?)")
+      .bind(slug, name, (maxRow?.m ?? -1) + 1, nowISO()).run();
+    await audit(env.DB, request, "class_created", slug);
+    await invalidatePublicCache(request, "/api/public/accounts");
+    return jsonResponse({ slug, name }, 201);
+  }
+  if (route === "classes/reorder" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    if (!Array.isArray(body?.slugs)) return jsonResponse({ error: "slugs manquants" }, 400);
+    const statements = [];
+    body.slugs.forEach((slug, i) => {
+      if (typeof slug === "string" && isClassSlug(slug)) {
+        statements.push(env.DB.prepare("UPDATE account_classes SET sort_order = ? WHERE slug = ?").bind(i, slug));
+      }
+    });
+    if (statements.length) await env.DB.batch(statements).catch(() => null);
+    await audit(env.DB, request, "classes_reordered", "");
+    await invalidatePublicCache(request, "/api/public/accounts");
+    return jsonResponse({ ok: true });
+  }
+  if (route === "classes/delete" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    const slug = String(body?.slug || "");
+    const reassignTo = String(body?.reassignTo || "");
+    if (!isClassSlug(slug) || !isClassSlug(reassignTo) || slug === reassignTo) {
+      return jsonResponse({ error: "Choisis une autre classe de destination" }, 400);
+    }
+    if (slug === "autre") return jsonResponse({ error: "La classe Autre protège les comptes sans classe et ne peut pas être supprimée" }, 400);
+    if (!(await classExists(env.DB, slug)) || !(await classExists(env.DB, reassignTo))) {
+      return jsonResponse({ error: "Classe introuvable" }, 400);
+    }
+    const moved = await env.DB.prepare("UPDATE accounts SET category = ?, updated_at = ? WHERE category = ?")
+      .bind(reassignTo, nowISO(), slug).run();
+    await env.DB.prepare("DELETE FROM account_classes WHERE slug = ?").bind(slug).run();
+    await audit(env.DB, request, "class_deleted", `${slug} -> ${reassignTo}`);
+    await invalidatePublicCache(request, "/api/public/accounts");
+    return jsonResponse({ ok: true, moved: moved?.meta?.changes ?? 0 });
+  }
+  if (segments[0] === "classes" && segments[1] && request.method === "PUT") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    const name = String(body?.name || "").trim().slice(0, 60);
+    if (!name) return jsonResponse({ error: "Nom de classe requis" }, 400);
+    if (!(await classExists(env.DB, segments[1]))) return jsonResponse({ error: "Classe introuvable" }, 404);
+    await env.DB.prepare("UPDATE account_classes SET name = ? WHERE slug = ?").bind(name, segments[1]).run();
+    await audit(env.DB, request, "class_renamed", segments[1]);
+    await invalidatePublicCache(request, "/api/public/accounts");
+    return jsonResponse({ ok: true });
+  }
+
+  // --- Présence Discord (réglages servis par /api/public/presence) ---
+  if (route === "presence" && request.method === "GET") {
+    return jsonResponse(readPresenceSettings(await getSettingsMap(env.DB)));
+  }
+  if (route === "presence" && request.method === "PUT") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    const current = readPresenceSettings(await getSettingsMap(env.DB));
+    const next = { ...current };
+    const errors = [];
+    if (body?.enabled !== undefined) next.enabled = Boolean(body.enabled);
+    if (body?.showGame !== undefined) next.showGame = Boolean(body.showGame);
+    if (body?.showSpotify !== undefined) next.showSpotify = Boolean(body.showSpotify);
+    if (body?.discordId !== undefined) {
+      const id = String(body.discordId || "").trim();
+      if (!/^\d{17,20}$/.test(id)) errors.push("ID Discord invalide (17 à 20 chiffres)");
+      else next.discordId = id;
+    }
+    if (body?.hiddenGames !== undefined) {
+      const raw = Array.isArray(body.hiddenGames)
+        ? body.hiddenGames
+        : typeof body.hiddenGames === "string" ? body.hiddenGames.split(/[\n,;]/) : null;
+      if (!raw) errors.push("hiddenGames invalide");
+      else next.hiddenGames = raw.map((v) => String(v || "").trim().slice(0, 60)).filter(Boolean).slice(0, 50);
+    }
+    if (body?.manualText !== undefined) next.manualText = String(body.manualText || "").trim().slice(0, 80);
+    if (body?.manualUntil !== undefined) {
+      const raw = body.manualUntil === null ? "" : String(body.manualUntil || "").trim();
+      if (!raw) next.manualUntil = "";
+      else {
+        const until = new Date(raw);
+        if (Number.isNaN(until.getTime())) errors.push("Date du statut manuel invalide");
+        else if (until.getTime() <= Date.now()) errors.push("La date du statut manuel doit être dans le futur");
+        else next.manualUntil = until.toISOString();
+      }
+    }
+    if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
+    await setSetting(env.DB, PRESENCE_KEYS.enabled, next.enabled ? "1" : "0");
+    await setSetting(env.DB, PRESENCE_KEYS.showGame, next.showGame ? "1" : "0");
+    await setSetting(env.DB, PRESENCE_KEYS.showSpotify, next.showSpotify ? "1" : "0");
+    await setSetting(env.DB, PRESENCE_KEYS.discordId, next.discordId);
+    await setSetting(env.DB, PRESENCE_KEYS.hiddenGames, JSON.stringify(next.hiddenGames));
+    await setSetting(env.DB, PRESENCE_KEYS.manualText, next.manualText);
+    await setSetting(env.DB, PRESENCE_KEYS.manualUntil, next.manualUntil);
+    await audit(env.DB, request, "presence_settings_updated", next.enabled ? "on" : "off");
+    await invalidatePublicCache(request, "/api/public/presence");
+    return jsonResponse(next);
   }
 
   // --- Statut du moment ---
@@ -533,6 +738,229 @@ export async function onRequest(context) {
     return jsonResponse({ ok: true });
   }
 
+  // --- Vitrine de projets (manuels + GitHub enrichissables) ---
+  const toAdminProject = (row, imageIds, synthesized = false) => ({
+    id: row.id,
+    sourceRepo: row.source_repo || row.sourceRepo || null,
+    title: row.title || "",
+    summary: row.summary || "",
+    description: row.description || "",
+    type: row.type || "autre",
+    tags: parseTags(row.tags),
+    status: row.status || "en-cours",
+    coverImageId: row.cover_image_id ?? row.coverImageId ?? null,
+    imageIds: imageIds || [],
+    links: parseLinks(row.links),
+    pinned: Boolean(row.pinned),
+    visible: row.visible === undefined ? true : Boolean(row.visible),
+    sortOrder: Number(row.sort_order ?? row.sortOrder) || 0,
+    synthesized,
+  });
+  const loadShowcaseItems = async () => {
+    const [{ results: rows }, { results: imageRows }, { results: overrideRows }] = await Promise.all([
+      env.DB.prepare("SELECT * FROM projects").all(),
+      env.DB.prepare("SELECT project_id, image_id FROM project_images ORDER BY project_id, sort_order ASC").all(),
+      env.DB.prepare("SELECT * FROM project_overrides").all().catch(() => ({ results: [] })),
+    ]);
+    const imagesByProject = new Map();
+    for (const r of imageRows || []) {
+      if (!imagesByProject.has(r.project_id)) imagesByProject.set(r.project_id, []);
+      imagesByProject.get(r.project_id).push(r.image_id);
+    }
+    const overrides = new Map((overrideRows || []).map((r) => [r.repo_name, r]));
+    const byRepo = new Map((rows || []).filter((p) => p.source_repo).map((p) => [p.source_repo, p]));
+    const { ok, repos } = await fetchPublicRepos(env, overrides, { includeHidden: true });
+    const items = [];
+    const seen = new Set();
+    if (ok) {
+      repos.forEach((repo, index) => {
+        const row = byRepo.get(repo.name);
+        const override = overrides.get(repo.name);
+        if (row) {
+          items.push(toAdminProject(row, imagesByProject.get(row.id) || []));
+          seen.add(row.id);
+        } else {
+          items.push(toAdminProject({
+            id: `repo:${repo.name}`, source_repo: repo.name, title: repo.name,
+            summary: repo.description || "", description: "", type: "code",
+            tags: JSON.stringify(repo.language ? [repo.language] : []), status: "en-cours",
+            cover_image_id: null, links: JSON.stringify(parseLinks({ github: repo.url, site: repo.homepageUrl || "" })),
+            pinned: Boolean(override?.pinned), visible: !override?.hidden,
+            sort_order: override?.sort_order ?? 1000 + index,
+          }, [], true));
+        }
+      });
+    }
+    for (const row of rows || []) {
+      if (row.source_repo || seen.has(row.id)) continue;
+      items.push(toAdminProject(row, imagesByProject.get(row.id) || []));
+    }
+    if (!ok) {
+      for (const row of rows || []) {
+        if (row.source_repo && !seen.has(row.id)) items.push(toAdminProject(row, imagesByProject.get(row.id) || []));
+      }
+    }
+    items.sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+      return a.title.localeCompare(b.title, "fr");
+    });
+    return { items, githubOk: ok, repos, overrides };
+  };
+  const projectSets = (clean) => {
+    const columnMap = {
+      title: "title", summary: "summary", description: "description", type: "type",
+      status: "status", pinned: "pinned", visible: "visible",
+      coverImageId: "cover_image_id", sourceRepo: "source_repo",
+    };
+    const fields = [];
+    const values = [];
+    for (const [key, column] of Object.entries(columnMap)) {
+      if (clean[key] !== undefined) { fields.push(`${column} = ?`); values.push(clean[key]); }
+    }
+    if (clean.tags !== undefined) { fields.push("tags = ?"); values.push(JSON.stringify(clean.tags)); }
+    if (clean.links !== undefined) { fields.push("links = ?"); values.push(JSON.stringify(clean.links)); }
+    return { fields, values };
+  };
+
+  if (route === "showcase" && request.method === "GET") {
+    const { items, githubOk } = await loadShowcaseItems();
+    return jsonResponse({ projects: items, githubOk });
+  }
+  if (route === "showcase" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    if (hasForbiddenKey(body)) {
+      return jsonResponse({ error: "Refusé : ce dashboard ne stocke jamais de mots de passe ni de codes de récupération." }, 400);
+    }
+    const { clean, errors } = validateProject(body || {});
+    if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
+    if (clean.sourceRepo) return jsonResponse({ error: "Un projet GitHub se crée en l'enrichissant depuis la liste, pas à la main ici." }, 400);
+    if (clean.coverImageId && !(await imagesExist(env.DB, [clean.coverImageId]))) return jsonResponse({ error: "Image de couverture introuvable" }, 400);
+    if (clean.imageIds && !(await imagesExist(env.DB, clean.imageIds))) return jsonResponse({ error: "Image de galerie introuvable" }, 400);
+    const id = randomToken(16);
+    const now = nowISO();
+    const maxRow = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM projects").first().catch(() => null);
+    await env.DB.prepare(
+      "INSERT INTO projects (id, title, summary, description, type, tags, status, cover_image_id, pinned, visible, links, source_repo, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(id, clean.title, clean.summary, clean.description, clean.type, JSON.stringify(clean.tags), clean.status, clean.coverImageId, clean.pinned, clean.visible, JSON.stringify(clean.links), null, (maxRow?.m ?? -1) + 1, now, now).run();
+    if (clean.imageIds) await syncProjectImages(env.DB, id, clean.imageIds);
+    await audit(env.DB, request, "showcase_created", clean.title);
+    await invalidatePublicCache(request, "/api/public/showcase");
+    return jsonResponse({ id }, 201);
+  }
+  if (route === "showcase/reorder" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    if (!Array.isArray(body?.ids)) return jsonResponse({ error: "ids manquants" }, 400);
+    let reposByName = null;
+    for (let index = 0; index < body.ids.length; index++) {
+      const rawId = String(body.ids[index] || "");
+      if (rawId.startsWith("repo:")) {
+        const repoName = rawId.slice(5);
+        let row = await env.DB.prepare("SELECT id FROM projects WHERE source_repo = ?").bind(repoName).first().catch(() => null);
+        if (!row) {
+          if (!reposByName) {
+            const overrides = new Map(((await env.DB.prepare("SELECT * FROM project_overrides").all().catch(() => ({ results: [] }))).results || []).map((r) => [r.repo_name, r]));
+            const { repos } = await fetchPublicRepos(env, overrides, { includeHidden: true });
+            reposByName = new Map(repos.map((r) => [r.name, r]));
+          }
+          const repo = reposByName.get(repoName);
+          if (!repo) continue;
+          const newId = randomToken(16);
+          const now = nowISO();
+          await env.DB.prepare(
+            "INSERT INTO projects (id, title, summary, description, type, tags, status, cover_image_id, pinned, visible, links, source_repo, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+          ).bind(newId, repo.name, repo.description || "", null, "code", JSON.stringify(repo.language ? [repo.language] : []), "en-cours", null, 0, 1, JSON.stringify(parseLinks({ github: repo.url, site: repo.homepageUrl || "" })), repoName, index, now, now).run();
+          row = { id: newId };
+        }
+        await env.DB.prepare("UPDATE projects SET sort_order = ?, updated_at = ? WHERE id = ?").bind(index, nowISO(), row.id).run();
+      } else if (rawId) {
+        await env.DB.prepare("UPDATE projects SET sort_order = ?, updated_at = ? WHERE id = ?").bind(index, nowISO(), rawId).run();
+      }
+    }
+    await audit(env.DB, request, "showcase_reordered", String(body.ids.length));
+    await invalidatePublicCache(request, "/api/public/showcase");
+    return jsonResponse({ ok: true });
+  }
+  if (segments[0] === "showcase" && segments[1] && request.method === "PUT") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    if (hasForbiddenKey(body)) {
+      return jsonResponse({ error: "Refusé : ce dashboard ne stocke jamais de mots de passe ni de codes de récupération." }, 400);
+    }
+    const rawId = decodeURIComponent(segments[1] || "");
+    let projectId = rawId;
+    let existing = null;
+    if (rawId.startsWith("repo:")) {
+      const repoName = rawId.slice(5);
+      existing = await env.DB.prepare("SELECT * FROM projects WHERE source_repo = ?").bind(repoName).first().catch(() => null);
+      if (!existing) {
+        const overrides = new Map(((await env.DB.prepare("SELECT * FROM project_overrides").all().catch(() => ({ results: [] }))).results || []).map((r) => [r.repo_name, r]));
+        const { repos } = await fetchPublicRepos(env, overrides, { includeHidden: true });
+        const repo = repos.find((r) => r.name === repoName);
+        const defaults = {
+          title: repo?.name || repoName,
+          summary: repo?.description || "",
+          type: "code",
+          tags: repo?.language ? [repo.language] : [],
+          links: { github: repo?.url || "", site: repo?.homepageUrl || "" },
+          pinned: Boolean(overrides.get(repoName)?.pinned),
+          visible: !overrides.get(repoName)?.hidden,
+          sourceRepo: repoName,
+        };
+        const { clean, errors } = validateProject({ ...defaults, ...(body || {}) });
+        if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
+        if (clean.coverImageId && !(await imagesExist(env.DB, [clean.coverImageId]))) return jsonResponse({ error: "Image de couverture introuvable" }, 400);
+        if (clean.imageIds && !(await imagesExist(env.DB, clean.imageIds))) return jsonResponse({ error: "Image de galerie introuvable" }, 400);
+        projectId = randomToken(16);
+        const now = nowISO();
+        const maxRow = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM projects").first().catch(() => null);
+        await env.DB.prepare(
+          "INSERT INTO projects (id, title, summary, description, type, tags, status, cover_image_id, pinned, visible, links, source_repo, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        ).bind(projectId, clean.title, clean.summary, clean.description, clean.type, JSON.stringify(clean.tags), clean.status, clean.coverImageId, clean.pinned, clean.visible, JSON.stringify(clean.links), repoName, (maxRow?.m ?? -1) + 1, now, now).run();
+        if (clean.imageIds) await syncProjectImages(env.DB, projectId, clean.imageIds);
+        await audit(env.DB, request, "showcase_enriched", repoName);
+        await invalidatePublicCache(request, "/api/public/showcase");
+        return jsonResponse({ id: projectId });
+      }
+      projectId = existing.id;
+    } else {
+      existing = await env.DB.prepare("SELECT * FROM projects WHERE id = ?").bind(rawId).first().catch(() => null);
+      if (!existing) return jsonResponse({ error: "Projet introuvable" }, 404);
+    }
+    const { clean, errors } = validateProject(body || {}, { partial: true });
+    if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
+    if (clean.coverImageId && !(await imagesExist(env.DB, [clean.coverImageId]))) return jsonResponse({ error: "Image de couverture introuvable" }, 400);
+    if (clean.imageIds && !(await imagesExist(env.DB, clean.imageIds))) return jsonResponse({ error: "Image de galerie introuvable" }, 400);
+    const { fields, values } = projectSets(clean);
+    if (!fields.length && clean.imageIds === undefined) return jsonResponse({ error: "Rien à modifier" }, 400);
+    if (fields.length) {
+      await env.DB.prepare(`UPDATE projects SET ${fields.join(", ")}, updated_at = ? WHERE id = ?`)
+        .bind(...values, nowISO(), projectId).run();
+    } else {
+      await env.DB.prepare("UPDATE projects SET updated_at = ? WHERE id = ?").bind(nowISO(), projectId).run();
+    }
+    if (clean.imageIds !== undefined) await syncProjectImages(env.DB, projectId, clean.imageIds);
+    await audit(env.DB, request, "showcase_updated", projectId);
+    await invalidatePublicCache(request, "/api/public/showcase");
+    return jsonResponse({ ok: true, id: projectId });
+  }
+  if (segments[0] === "showcase" && segments[1] && request.method === "DELETE") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const rawId = decodeURIComponent(segments[1] || "");
+    const projectId = rawId.startsWith("repo:")
+      ? (await env.DB.prepare("SELECT id FROM projects WHERE source_repo = ?").bind(rawId.slice(5)).first().catch(() => null))?.id
+      : rawId;
+    if (projectId) {
+      await env.DB.prepare("DELETE FROM project_images WHERE project_id = ?").bind(projectId).run();
+      await env.DB.prepare("DELETE FROM projects WHERE id = ?").bind(projectId).run();
+    }
+    await audit(env.DB, request, "showcase_deleted", rawId);
+    await invalidatePublicCache(request, "/api/public/showcase");
+    return jsonResponse({ ok: true });
+  }
+
   // --- Galerie (stockage KV, métadonnées en D1) ---
   if (route === "gallery" && request.method === "GET") {
     const { results } = await env.DB.prepare("SELECT * FROM gallery_items ORDER BY sort_order ASC, created_at ASC").all();
@@ -582,7 +1010,7 @@ export async function onRequest(context) {
     const caption = String(form.get("caption") || "").trim().slice(0, 200);
     const visibility = VISIBILITIES.includes(form.get("visibility")) ? form.get("visibility") : "public";
     const id = randomToken(16);
-    await env.GALLERY_KV.put(key, bytes, { metadata: { contentType: sniffed.type } });
+    await imageStorage(env).put(key, bytes, sniffed.type);
     const maxRow = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM gallery_items").first();
     await env.DB.prepare(
       "INSERT INTO gallery_items (id, storage_key, caption, visibility, sort_order, size_bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
@@ -606,12 +1034,15 @@ export async function onRequest(context) {
   if (segments[0] === "gallery" && segments[1] && request.method === "DELETE") {
     if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
     const row = await env.DB.prepare("SELECT storage_key FROM gallery_items WHERE id = ?").bind(segments[1]).first();
+    await env.DB.prepare("UPDATE projects SET cover_image_id = NULL WHERE cover_image_id = ?").bind(segments[1]).run().catch(() => null);
+    await env.DB.prepare("DELETE FROM project_images WHERE image_id = ?").bind(segments[1]).run().catch(() => null);
+    await invalidatePublicCache(request, "/api/public/showcase");
     await env.DB.prepare("DELETE FROM gallery_items WHERE id = ?").bind(segments[1]).run();
     if (row?.storage_key && env.GALLERY_KV) {
       const remaining = await env.DB.prepare("SELECT COUNT(*) AS n FROM gallery_items WHERE storage_key = ?").bind(row.storage_key).first();
       if (!remaining?.n) {
         try {
-          await env.GALLERY_KV.delete(row.storage_key);
+          await imageStorage(env).delete(row.storage_key);
         } catch {
           // la suppression KV est un nettoyage : la ligne D1 fait foi
         }

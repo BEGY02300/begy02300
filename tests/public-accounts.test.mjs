@@ -11,8 +11,8 @@ test("détection par motif d'URL : plateforme, pseudo et catégorie", () => {
   const cases = [
     ["https://github.com/BEGY02300", "GitHub", "BEGY02300", "dev"],
     ["https://gitlab.com/begy02", "GitLab", "begy02", "dev"],
-    ["https://www.twitch.tv/begy02300", "Twitch", "begy02300", "reseaux"],
-    ["https://www.youtube.com/@Begy02300", "YouTube", "Begy02300", "reseaux"],
+    ["https://www.twitch.tv/begy02300", "Twitch", "begy02300", "video"],
+    ["https://www.youtube.com/@Begy02300", "YouTube", "Begy02300", "video"],
     ["https://x.com/begy02300", "X", "begy02300", "reseaux"],
     ["https://twitter.com/begy02300", "X", "begy02300", "reseaux"],
     ["https://www.instagram.com/auguste_begy02300/", "Instagram", "auguste_begy02300", "reseaux"],

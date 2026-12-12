@@ -21,13 +21,27 @@ export async function onRequest(context) {
       .map((row, i) => publicAccountView(row, i))
       .filter(Boolean)
       .sort((a, b) => a.order - b.order);
-    const body = JSON.stringify({ accounts });
+    // Classes réellement représentées parmi les comptes publics, dans l'ordre
+    // choisi dans le dashboard (les classes vides ne sont jamais exposées).
+    let classes = [];
+    try {
+      const { results: classRows } = await env.DB.prepare(
+        "SELECT slug, name, sort_order FROM account_classes ORDER BY sort_order ASC, created_at ASC"
+      ).all();
+      const used = new Set(accounts.map((a) => a.category));
+      classes = (classRows || [])
+        .filter((r) => used.has(r.slug))
+        .map((r) => ({ slug: r.slug, name: String(r.name || r.slug), order: Number(r.sort_order) || 0 }));
+    } catch {
+      classes = [];
+    }
+    const body = JSON.stringify({ accounts, classes });
     const etag = `"${await sha256Hex(body)}"`;
     const headers = { "Cache-Control": PUBLIC_CACHE, ETag: etag };
     if (request.headers.get("If-None-Match") === etag) {
       return new Response(null, { status: 304, headers });
     }
-    return jsonResponse({ accounts }, 200, headers);
+    return jsonResponse({ accounts, classes }, 200, headers);
   } catch {
     return jsonResponse({ error: "Comptes indisponibles" }, 500);
   }

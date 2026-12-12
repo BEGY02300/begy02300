@@ -3,6 +3,7 @@
 // Les réponses publiques passent par le cache edge pour économiser lectures KV
 // et invocations de Functions.
 import { getSession } from "../../_lib/auth.js";
+import { imageStorage } from "../../_lib/storage.js";
 import { sniffImage } from "../../_lib/gallery.js";
 import { jsonResponse } from "../../_lib/util.js";
 
@@ -29,7 +30,7 @@ export async function onRequest(context) {
     if (cached) return cached;
   }
 
-  const stored = await env.GALLERY_KV.getWithMetadata(item.storage_key, { type: "arrayBuffer" }).catch(() => null);
+  const stored = await imageStorage(env).getWithMetadata(item.storage_key).catch(() => null);
   if (!stored?.value) return jsonResponse({ error: "Not found" }, 404);
 
   const bytes = new Uint8Array(stored.value);
