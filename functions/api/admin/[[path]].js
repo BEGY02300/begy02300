@@ -16,6 +16,12 @@ import {
   revokeAllSessions,
   sessionCookies,
 } from "../../_lib/auth.js";
+import {
+  CATEGORY_VALUES,
+  detectPlatformFromUrl,
+  normalizeHttpsUrl,
+  parsePastedUrls,
+} from "../../_lib/accounts.js";
 import { MAX_GALLERY_IMAGES, MAX_IMAGE_BYTES, sniffImage } from "../../_lib/gallery.js";
 import { inHours, jsonResponse, nowISO, randomToken, sha256Hex, timingSafeEqualText } from "../../_lib/util.js";
 import {
@@ -27,7 +33,7 @@ import {
   verifyRegistration,
 } from "../../_lib/webauthn.js";
 
-const CATEGORIES = ["jeux", "dev", "reseaux", "autre"];
+const CATEGORIES = CATEGORY_VALUES;
 const VISIBILITIES = ["public", "private"];
 const FORBIDDEN_KEYS = /pass(word)?|passwd|secret|recovery|totp|otp|code/i;
 
@@ -67,12 +73,11 @@ function validateAccount(body, { partial = false } = {}) {
   str("username", 80, true);
   str("url", 300, true);
   if (clean.url) {
-    try {
-      const parsed = new URL(clean.url);
-      if (!["http:", "https:"].includes(parsed.protocol)) errors.push("url doit être http(s)");
-    } catch {
-      errors.push("url invalide");
-    }
+    // https uniquement : javascript:, data:, http: et tout autre schéma sont refusés.
+    // L'URL est normalisée (hôte en minuscules, fragment retiré) sans jamais la fetcher.
+    const normalized = normalizeHttpsUrl(clean.url);
+    if (!normalized) errors.push("url doit être une adresse https:// valide");
+    else clean.url = normalized;
   }
   if (body?.category !== undefined) {
     if (!CATEGORIES.includes(body.category)) errors.push("category doit être : " + CATEGORIES.join(", "));
@@ -92,6 +97,33 @@ function validateAccount(body, { partial = false } = {}) {
     else clean.hue = hue;
   }
   return { clean, errors };
+}
+
+// Invalidation du cache edge de l'endpoint public sur ce colo ; le TTL de 60 s
+// couvre le reste des colos (mise à jour visible en moins d'une minute).
+async function invalidatePublicAccounts(request) {
+  try {
+    const url = new URL("/api/public/accounts", request.url);
+    await caches.default.delete(url);
+  } catch {
+    /* Cache API indisponible (tests locaux) : le TTL court prend le relais. */
+  }
+}
+
+async function nextSortOrder(db) {
+  const maxRow = await db.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM accounts").first();
+  return (maxRow?.m ?? -1) + 1;
+}
+
+async function insertAccount(db, clean, sortOrder) {
+  const id = randomToken(16);
+  const now = nowISO();
+  await db.prepare(
+    "INSERT INTO accounts (id, platform, username, url, category, visibility, notes, hue, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  )
+    .bind(id, clean.platform, clean.username, clean.url, clean.category, clean.visibility, clean.notes ?? null, clean.hue ?? null, sortOrder, now, now)
+    .run();
+  return id;
 }
 
 async function requireSession(context) {
@@ -313,15 +345,9 @@ export async function onRequest(context) {
     }
     const { clean, errors } = validateAccount(body || {});
     if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
-    const maxRow = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM accounts").first();
-    const id = randomToken(16);
-    const now = nowISO();
-    await env.DB.prepare(
-      "INSERT INTO accounts (id, platform, username, url, category, visibility, notes, hue, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    )
-      .bind(id, clean.platform, clean.username, clean.url, clean.category, clean.visibility, clean.notes ?? null, clean.hue ?? null, (maxRow?.m ?? -1) + 1, now, now)
-      .run();
+    const id = await insertAccount(env.DB, clean, await nextSortOrder(env.DB));
     await audit(env.DB, request, "account_created", clean.platform);
+    await invalidatePublicAccounts(request);
     return jsonResponse({ id }, 201);
   }
 
@@ -333,7 +359,98 @@ export async function onRequest(context) {
       .filter((id) => typeof id === "string")
       .map((id, i) => env.DB.prepare("UPDATE accounts SET sort_order = ? WHERE id = ?").bind(i, id));
     if (statements.length) await env.DB.batch(statements);
+    await invalidatePublicAccounts(request);
     return jsonResponse({ ok: true });
+  }
+
+  // Ajout en masse : une URL par ligne, plateforme/pseudo/catégorie détectés
+  // depuis le seul texte des URL (aucune requête vers ces sites).
+  if (route === "accounts/bulk" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    if (hasForbiddenKey(body)) {
+      return jsonResponse(
+        { error: "Refusé : ce dashboard ne stocke jamais de mots de passe ni de codes de récupération. Garde-les dans ton gestionnaire de mots de passe." },
+        400
+      );
+    }
+    let entries = [];
+    if (Array.isArray(body?.urls)) {
+      entries = body.urls.map((raw, i) => ({ line: i + 1, raw: String(raw || ""), detected: detectPlatformFromUrl(String(raw || "")) }));
+    } else if (typeof body?.text === "string") {
+      entries = parsePastedUrls(body.text);
+    }
+    entries = entries.filter((e) => e.raw.trim());
+    if (!entries.length) return jsonResponse({ error: "Aucune URL à ajouter" }, 400);
+    if (entries.length > 200) return jsonResponse({ error: "Trop de lignes (200 max par envoi)" }, 400);
+    const visibility = VISIBILITIES.includes(body?.visibility) ? body.visibility : "public";
+    const created = [];
+    const errors = [];
+    let order = await nextSortOrder(env.DB);
+    for (const entry of entries) {
+      const detected = entry.detected;
+      let hostFallback = "";
+      try { hostFallback = new URL(entry.raw).hostname; } catch { /* validé plus bas */ }
+      const candidate = {
+        platform: detected.platform,
+        username: detected.username || hostFallback,
+        url: entry.raw,
+        category: detected.category,
+        visibility,
+        hue: null,
+        notes: null,
+      };
+      const { clean, errors: errs } = validateAccount(candidate);
+      if (errs.length) {
+        errors.push({ line: entry.line, url: entry.raw, error: errs.join(" · ") });
+        continue;
+      }
+      const id = await insertAccount(env.DB, clean, order++);
+      created.push({ id, platform: clean.platform, username: clean.username, url: clean.url, category: clean.category });
+    }
+    if (created.length) {
+      await audit(env.DB, request, "accounts_bulk_created", String(created.length));
+      await invalidatePublicAccounts(request);
+    }
+    return jsonResponse({ created, errors }, created.length ? 201 : 400);
+  }
+
+  // Import d'une sauvegarde JSON exportée depuis le dashboard (mêmes refus qu'à la saisie).
+  if (route === "accounts/import" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    const items = Array.isArray(body?.accounts) ? body.accounts : Array.isArray(body) ? body : null;
+    if (!items) return jsonResponse({ error: "Format attendu : { accounts: [...] }" }, 400);
+    if (items.length > 500) return jsonResponse({ error: "Trop de comptes (500 max par import)" }, 400);
+    const created = [];
+    const errors = [];
+    let order = await nextSortOrder(env.DB);
+    for (let index = 0; index < items.length; index++) {
+      const item = items[index];
+      if (hasForbiddenKey(item)) {
+        errors.push({ index, error: "Champ de mot de passe ou de code refusé" });
+        continue;
+      }
+      const candidate = { ...(item || {}) };
+      if (!String(candidate.platform || "").trim() || !String(candidate.username || "").trim() || !CATEGORIES.includes(candidate.category)) {
+        const detected = detectPlatformFromUrl(String(candidate.url || ""));
+        if (!String(candidate.platform || "").trim()) candidate.platform = detected.platform;
+        if (!String(candidate.username || "").trim()) candidate.username = detected.username;
+        if (!CATEGORIES.includes(candidate.category)) candidate.category = detected.category;
+      }
+      const { clean, errors: errs } = validateAccount(candidate);
+      if (errs.length) {
+        errors.push({ index, error: errs.join(" · ") });
+        continue;
+      }
+      const id = await insertAccount(env.DB, clean, order++);
+      created.push(id);
+    }
+    if (created.length) {
+      await audit(env.DB, request, "accounts_imported", String(created.length));
+      await invalidatePublicAccounts(request);
+    }
+    return jsonResponse({ created, errors }, created.length ? 201 : 400);
   }
 
   if (segments[0] === "accounts" && segments[1] && request.method === "PUT") {
@@ -353,6 +470,7 @@ export async function onRequest(context) {
     await env.DB.prepare(`UPDATE accounts SET ${sets}, updated_at = ? WHERE id = ?`)
       .bind(...fields.map((f) => clean[f]), nowISO(), segments[1])
       .run();
+    await invalidatePublicAccounts(request);
     return jsonResponse({ ok: true });
   }
 
@@ -360,6 +478,7 @@ export async function onRequest(context) {
     if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
     await env.DB.prepare("DELETE FROM accounts WHERE id = ?").bind(segments[1]).run();
     await audit(env.DB, request, "account_deleted", segments[1]);
+    await invalidatePublicAccounts(request);
     return jsonResponse({ ok: true });
   }
 

@@ -1,36 +1,34 @@
-// Lecture publique des comptes marqués publics uniquement.
-// Aucune note privée n'est jamais exposée ici.
-import { jsonResponse } from "../../_lib/util.js";
+// Lecture publique des comptes : source unique = la table D1 des comptes.
+// Ne renvoie QUE les comptes publics, avec les seuls champs sûrs
+// (plateforme, pseudo, URL, catégorie, ordre). Jamais de notes, jamais de
+// comptes privés, jamais de champ interne (id, hue, dates, visibilité).
+// Cache edge court (60 s) + ETag ; l'écriture dashboard invalide le cache du colo.
+import { publicAccountView } from "../../_lib/accounts.js";
+import { jsonResponse, sha256Hex } from "../../_lib/util.js";
 
-function hueFor(platform) {
-  let hash = 0;
-  for (const ch of platform) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return hash % 360;
-}
+const PUBLIC_CACHE = "public, max-age=0, s-maxage=60, stale-while-revalidate=30";
 
 export async function onRequest(context) {
   const { request, env } = context;
   if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405);
-  if (!env.DB) return jsonResponse({ accounts: [], hiddenPlatforms: [] });
+  if (!env.DB) return jsonResponse({ error: "Comptes indisponibles" }, 500);
   try {
     const { results } = await env.DB.prepare(
-      "SELECT platform, username, url, category, visibility, hue FROM accounts ORDER BY sort_order ASC, created_at ASC"
+      "SELECT platform, username, url, category, sort_order, visibility FROM accounts WHERE visibility = 'public' ORDER BY sort_order ASC, created_at ASC"
     ).all();
-    const rows = results || [];
-    const accounts = rows
-      .filter((r) => r.visibility === "public")
-      .map((r) => ({
-        platform: r.platform,
-        username: r.username,
-        url: r.url,
-        category: r.category,
-        hue: r.hue ?? hueFor(r.platform),
-      }));
-    const hiddenPlatforms = [
-      ...new Set(rows.filter((r) => r.visibility === "private").map((r) => r.platform)),
-    ];
-    return jsonResponse({ accounts, hiddenPlatforms });
+    const accounts = (results || [])
+      .filter((row) => row && row.visibility === "public")
+      .map((row, i) => publicAccountView(row, i))
+      .filter(Boolean)
+      .sort((a, b) => a.order - b.order);
+    const body = JSON.stringify({ accounts });
+    const etag = `"${await sha256Hex(body)}"`;
+    const headers = { "Cache-Control": PUBLIC_CACHE, ETag: etag };
+    if (request.headers.get("If-None-Match") === etag) {
+      return new Response(null, { status: 304, headers });
+    }
+    return jsonResponse({ accounts }, 200, headers);
   } catch {
-    return jsonResponse({ accounts: [], hiddenPlatforms: [] });
+    return jsonResponse({ error: "Comptes indisponibles" }, 500);
   }
 }
