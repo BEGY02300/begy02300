@@ -43,6 +43,14 @@ pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:1
 .preview-card { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; overflow-wrap:anywhere; }
 .preview-invalid { border-color:var(--bad); }
 .undo-bar { border:1px solid var(--accent); border-radius:10px; padding:10px 12px; margin:10px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.inline-check { width:auto !important; margin:0 8px 0 0; vertical-align:-2px; }
+.check-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; margin:10px 0; }
+.check-row label { margin:0; display:flex; align-items:center; }
+.showcase-images { max-height:190px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-top:6px; }
+.showcase-images label { display:flex; align-items:center; gap:8px; margin:6px 0; }
+.showcase-images input[type="checkbox"] { width:auto; }
+.showcase-thumb { width:52px; height:38px; object-fit:cover; border-radius:6px; border:1px solid var(--line); background:#0d1117; }
+.overview-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
 </style>
 </head>
 <body>
@@ -81,6 +89,41 @@ pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:1
 </section>
 
 <section>
+<h2>Présence Discord</h2>
+<div class="card">
+<p class="small">Le site interroge Lanyard via le serveur (cache 20 s, mise à jour toutes les 30 s quand l’onglet est visible). Limites à connaître : ta présence est lisible publiquement par n’importe qui connaît ton ID Discord, et elle n’apparaît que si Discord est ouvert avec le statut public.</p>
+<div class="check-row">
+<label><input type="checkbox" class="inline-check" id="presence-enabled"> Afficher la présence en direct</label>
+<label><input type="checkbox" class="inline-check" id="presence-show-game"> Afficher le jeu en cours</label>
+<label><input type="checkbox" class="inline-check" id="presence-show-spotify"> Afficher la musique Spotify</label>
+</div>
+<label>Mon ID Discord</label>
+<input id="presence-discord-id" inputmode="numeric" maxlength="20" placeholder="1125783712316002424">
+<label>Jeux ou applications à ne jamais afficher (un par ligne)</label>
+<textarea id="presence-hidden-games" rows="3" placeholder="Ex. visual studio code"></textarea>
+<label>Statut manuel (prioritaire sur la présence)</label>
+<input id="presence-manual-text" maxlength="80" placeholder="Ex. concentré">
+<label>Statut manuel jusqu’au</label>
+<input id="presence-manual-until" type="datetime-local">
+<button type="button" id="presence-save" class="primary">Enregistrer la présence</button>
+<button type="button" id="presence-clear-manual">Effacer le statut manuel</button>
+</div>
+</section>
+
+<section>
+<h2>Classes</h2>
+<div class="card">
+<form id="class-add">
+<label>Nom de la nouvelle classe</label>
+<input name="name" required maxlength="60" placeholder="Ex. Vidéo, Communauté, Impression 3D">
+<button type="submit" class="primary">Créer la classe</button>
+</form>
+<div id="class-list"></div>
+<p class="small">Supprimer une classe ne supprime jamais ses comptes : il faut choisir la classe qui les remplacera.</p>
+</div>
+</section>
+
+<section>
 <h2>Comptes</h2>
 <p class="small">Les comptes marqués « public » alimentent la section Comptes du site. Ce dashboard ne stocke **jamais** de mot de passe ni de code de récupération : garde-les dans ton gestionnaire de mots de passe.</p>
 <form id="account-add" class="card">
@@ -112,6 +155,15 @@ pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:1
 <input type="file" id="import-accounts" accept="application/json,.json">
 <p class="small">L’import ajoute les comptes du fichier à la suite des comptes existants. Les mots de passe et codes restent refusés, comme à la saisie.</p>
 </div>
+<div class="card">
+<h3>Vue d’ensemble</h3>
+<div class="overview-grid">
+<div><label>Rechercher</label><input id="acc-search" type="search" placeholder="Plateforme, pseudo, URL…"></div>
+<div><label>Classe</label><select id="acc-class-filter"></select></div>
+<div><label>Visibilité</label><select id="acc-visibility-filter"><option value="">Tous</option><option value="public">Public</option><option value="private">Privé</option></select></div>
+</div>
+<p id="acc-counts" class="small"></p>
+</div>
 <div id="account-list" class="card"></div>
 </section>
 
@@ -119,6 +171,34 @@ pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:1
 <h2>Projets</h2>
 <div id="project-list" class="card"></div>
 <div id="project-hidden" class="card"></div>
+</section>
+
+<section>
+<h2>Vitrine de projets</h2>
+<p class="small">Les dépôts GitHub publics arrivent automatiquement ci-dessous : enrichis-les (résumé, description, liens, épinglé…) ou masque-les. Tu peux aussi créer des projets entièrement à la main (par exemple une impression 3D). Pour les images : téléverse-les d’abord dans la Galerie plus bas, puis choisis-les ici comme couverture ou galerie du projet.</p>
+<form id="showcase-add" class="card">
+<div class="row">
+<div><label>Titre</label><input name="title" required maxlength="120"></div>
+<div><label>Type</label><select name="type"><option value="code">Code</option><option value="impression3d">Impression 3D</option><option value="simulation">Simulation</option><option value="autre">Autre</option></select></div>
+<div><label>Statut</label><select name="status"><option value="en-cours">En cours</option><option value="termine">Terminé</option><option value="pause">En pause</option></select></div>
+</div>
+<label>Résumé court</label>
+<input name="summary" maxlength="240">
+<label>Tags (séparés par des virgules)</label>
+<input name="tags" maxlength="500" placeholder="python, three.js">
+<div class="row">
+<div><label>GitHub</label><input name="link_github" type="url" maxlength="300" placeholder="https://…"></div>
+<div><label>Site en ligne</label><input name="link_site" type="url" maxlength="300" placeholder="https://…"></div>
+<div><label>MakerWorld</label><input name="link_makerworld" type="url" maxlength="300" placeholder="https://…"></div>
+<div><label>Cults</label><input name="link_cults" type="url" maxlength="300" placeholder="https://…"></div>
+<div><label>Printables</label><input name="link_printables" type="url" maxlength="300" placeholder="https://…"></div>
+<div><label>Vidéo</label><input name="link_video" type="url" maxlength="300" placeholder="https://…"></div>
+</div>
+<label><input type="checkbox" class="inline-check" name="pinned"> Épinglé (en avant sur le site)</label>
+<button type="submit" class="primary">Créer le projet</button>
+</form>
+<p id="showcase-storage" class="small"></p>
+<div id="showcase-list" class="card"></div>
 </section>
 
 <section>
@@ -329,24 +409,79 @@ $("logout-btn").addEventListener("click", async () => {
 });
 
 async function loadAll() {
-  const [accounts, status, projects, overrides, gallery, security] = await Promise.all([
+  const [accounts, status, projects, overrides, gallery, security, classes, presence, showcase] = await Promise.all([
     api("/api/admin/accounts"),
     api("/api/admin/status"),
-    api("/api/public/projects"),
+    api("/api/public/projects").catch(() => ({ repositories: [] })),
     api("/api/admin/projects"),
     api("/api/admin/gallery"),
     api("/api/admin/security"),
+    api("/api/admin/classes"),
+    api("/api/admin/presence"),
+    api("/api/admin/showcase"),
   ]);
   $("status-text").value = status.text || "";
+  classesState = classes.classes || [];
+  galleryState = gallery.items || [];
+  populateClassSelects();
   renderAccounts(accounts.accounts || []);
   renderAccountPreview();
+  renderClasses(classesState);
+  fillPresence(presence);
+  renderShowcase(showcase.projects || [], gallery.items || [], gallery.storage);
   renderProjects(projects.repositories || [], overrides.overrides || []);
   renderGallery(gallery.items || [], gallery.storage);
   renderSecurity(security);
 }
 
 let accountState = [];
+let classesState = [];
+let galleryState = [];
+let showcaseState = [];
 const pendingDeletes = new Map();
+function classOptions() {
+  return classesState.length
+    ? classesState.map((c) => [c.slug, c.name])
+    : [["jeux", "Jeux"], ["dev", "Dev"], ["reseaux", "Réseaux"], ["autre", "Autre"]];
+}
+function classLabel(slug) {
+  const found = classesState.find((c) => c.slug === slug);
+  return found ? found.name : (ACCOUNT_CATEGORY_LABELS[slug] || "Autre");
+}
+function populateClassSelects() {
+  const addForm = $("account-add");
+  if (addForm && addForm.elements.category) {
+    const current = addForm.elements.category.value;
+    addForm.elements.category.textContent = "";
+    for (const [value, label] of classOptions()) {
+      const opt = document.createElement("option");
+      opt.value = value; opt.textContent = label;
+      addForm.elements.category.appendChild(opt);
+    }
+    if (classOptions().some(([v]) => v === current)) addForm.elements.category.value = current;
+  }
+  const filter = $("acc-class-filter");
+  if (filter) {
+    const current = filter.value;
+    filter.textContent = "";
+    const all = document.createElement("option");
+    all.value = ""; all.textContent = "Toutes les classes";
+    filter.appendChild(all);
+    for (const [value, label] of classOptions()) {
+      const opt = document.createElement("option");
+      opt.value = value; opt.textContent = label;
+      filter.appendChild(opt);
+    }
+    if (current && classOptions().some(([v]) => v === current)) filter.value = current;
+  }
+}
+async function refreshClasses() {
+  const data = await api("/api/admin/classes");
+  classesState = data.classes || [];
+  populateClassSelects();
+  renderClasses(classesState);
+  return classesState;
+}
 const ACCOUNT_CATEGORY_LABELS = { jeux: "Jeux", dev: "Dev", reseaux: "Réseaux", autre: "Autre" };
 function cleanSeg(value) {
   try { return decodeURIComponent(value || "").trim(); } catch (e) { return String(value || "").trim(); }
@@ -364,7 +499,7 @@ function detectAccountUrl(rawInput) {
   const reserved = ["login","signup","settings","explore","search","topics","marketplace","pricing","features","security","trending","orgs","accounts","directory","videos","clips","channel","channels","watch","reel","reels","p","user","users","profile","profiles","id","groups","discover","home","about","help","legal","store","games","jam","devlogs"];
   const firstFree = () => { for (const s of segs) { if (!reserved.includes(s.toLowerCase())) return s; } return ""; };
   const cleanUser = (v) => cleanSeg(v).replace(/^@+/, "").slice(0, 80);
-  const R = (platform, username, category) => ({ platform, username: cleanUser(username), category, url: valid ? u.href : "", valid });
+  const R = (platform, username, category, className) => ({ platform, username: cleanUser(username), category, className: className || ACCOUNT_CATEGORY_LABELS[category] || "Autre", url: valid ? u.href : "", valid });
   if (host === "itch.io") return R("itch.io", reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0], "jeux");
   if (host.endsWith(".itch.io")) return R("itch.io", host.split(".")[0], "jeux");
   if (host === "tracker.gg") {
@@ -387,21 +522,28 @@ function detectAccountUrl(rawInput) {
   if (host === "rockstargames.com" || host.endsWith(".rockstargames.com")) return R("Rockstar", segAfter("member"), "jeux");
   if (host === "battle.net" || host.endsWith(".battle.net") || host === "battlenet.com.cn") return R("Battle.net", segAfter("profile").split("-")[0], "jeux");
   if (host === "gog.com") return R("GOG", segAfter("u") || (reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0]), "jeux");
-  if (host === "twitch.tv") return R("Twitch", reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0], "reseaux");
+  if (host === "twitch.tv") return R("Twitch", reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0], "video", "Vidéo");
   if (host === "youtube.com") {
     const at = segs.find((s) => s.startsWith("@"));
-    return R("YouTube", at || segAfter("channel") || segAfter("c") || segAfter("user"), "reseaux");
+    return R("YouTube", at || segAfter("channel") || segAfter("c") || segAfter("user"), "video", "Vidéo");
   }
   if (host === "x.com" || host === "twitter.com") return R("X", reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0], "reseaux");
   if (host === "instagram.com") return R("Instagram", reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0], "reseaux");
   if (host === "threads.net" || host === "threads.com") return R("Threads", segs.find((s) => s.startsWith("@")) || "", "reseaux");
-  if (host === "tiktok.com") return R("TikTok", segs.find((s) => s.startsWith("@")) || "", "reseaux");
+  if (host === "tiktok.com") return R("TikTok", segs.find((s) => s.startsWith("@")) || "", "video", "Vidéo");
   if (host === "reddit.com") return R("Reddit", segAfter("user") || segAfter("u"), "reseaux");
   if (host === "facebook.com") return R("Facebook", reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0], "reseaux");
   if (host === "linkedin.com") return R("LinkedIn", segAfter("in") || segAfter("company"), "reseaux");
   if (host === "bsky.app") return R("Bluesky", segAfter("profile"), "reseaux");
   if (host === "spotify.com" || host.endsWith(".spotify.com")) return R("Spotify", segAfter("user"), "reseaux");
   if (host === "patreon.com") return R("Patreon", segAfter("c") || segs[0], "reseaux");
+  if (host === "discord.gg" || (host === "discord.com" && segs[0] === "invite")) return R("Discord", segAfter("invite") || segs[0], "communaute", "Communauté");
+  if (host === "cults3d.com") return R("Cults3D", segAfter("users"), "impression-3d", "Impression 3D");
+  if (host === "printables.com") return R("Printables", segs.find((s) => s.startsWith("@")) || segAfter("user"), "impression-3d", "Impression 3D");
+  if (host === "makerworld.com") return R("MakerWorld", segs.find((s) => s.startsWith("@")) || "", "impression-3d", "Impression 3D");
+  if (host === "thingiverse.com") return R("Thingiverse", reserved.includes((segs[0] || "").toLowerCase()) ? "" : segs[0], "impression-3d", "Impression 3D");
+  if (host === "thangs.com") return R("Thangs", segAfter("designer") || firstFree(), "3d", "3D");
+  if (host === "sketchfab.com") return R("Sketchfab", firstFree(), "3d", "3D");
   const atSeg = segs.find((s) => s.startsWith("@"));
   if (atSeg && u.pathname.startsWith("/@")) return R("Mastodon", atSeg, "reseaux");
   return R("Lien", "", "autre");
@@ -439,7 +581,24 @@ function renderAccountPreview() {
     card.appendChild(el("strong", d.platform || "Lien"));
     card.appendChild(document.createTextNode(" — " + (d.username ? "@" + d.username : "Pseudo à compléter")));
     card.appendChild(document.createElement("br"));
-    card.appendChild(el("span", (ACCOUNT_CATEGORY_LABELS[d.category] || "Autre") + (d.valid ? "" : " · HTTPS uniquement")));
+    card.appendChild(el("span", (d.className || classLabel(d.category)) + (d.valid ? "" : " · HTTPS uniquement")));
+    const classMissing = d.valid && !classesState.some((c) => c.slug === d.category);
+    if (classMissing) {
+      const createBtn = el("button", "Créer la classe « " + (d.className || d.category) + " »");
+      createBtn.type = "button";
+      createBtn.addEventListener("click", async () => {
+        try {
+          await api("/api/admin/classes", { method: "POST", body: JSON.stringify({ name: d.className || d.category }) });
+          await refreshClasses();
+          const form = $("account-add");
+          if (form && form.elements.category) form.elements.category.value = d.category;
+          renderAccountPreview();
+          showMsg("Classe créée.");
+        } catch (err) { showMsg("Création de classe refusée : " + err.message, true); }
+      });
+      card.appendChild(document.createElement("br"));
+      card.appendChild(createBtn);
+    }
     box.appendChild(card);
   });
 }
@@ -451,19 +610,25 @@ function applyPasteToForm() {
     if (d.platform) form.elements.platform.value = d.platform;
     if (d.username) form.elements.username.value = d.username;
     form.elements.url.value = entries[0].raw;
-    if (d.category) form.elements.category.value = d.category;
+    if (d.category && [...form.elements.category.options].some((o) => o.value === d.category)) {
+      form.elements.category.value = d.category;
+    }
   }
   renderAccountPreview();
 }
 
-function renderAccounts(accounts) {
-  accountState = accounts;
+function renderAccounts(accounts, options = {}) {
+  if (!options.filtered) accountState = accounts;
+  updateAccountCounts();
   const list = $("account-list");
   list.textContent = "";
-  if (!accounts.length) { list.appendChild(el("p", "Aucun compte pour le moment.")); return; }
+  if (!accounts.length) {
+    list.appendChild(el("p", options.filtered ? "Aucun compte ne correspond aux filtres." : "Aucun compte pour le moment."));
+    return;
+  }
   accounts.forEach((acc, index) => {
     const item = el("div", undefined); item.className = "item";
-    item.draggable = true;
+    item.draggable = !options.filtered;
     item.dataset.accountId = acc.id;
     item.title = "Glisser pour réordonner";
     item.addEventListener("dragstart", (e) => {
@@ -496,13 +661,18 @@ function renderAccounts(accounts) {
     const platform = textInput(acc.platform, 40);
     const username = textInput(acc.username, 80);
     const url = textInput(acc.url, 300);
-    const category = selectInput([["jeux", "Jeux"], ["dev", "Dev"], ["reseaux", "Réseaux"], ["autre", "Autre"]], acc.category);
+    const category = selectInput(classOptions(), acc.category);
     const visibility = selectInput([["public", "Public"], ["private", "Privé"]], acc.visibility);
     const hue = textInput(acc.hue ?? "", 3); hue.type = "number"; hue.min = "0"; hue.max = "359";
     row.append(field("Plateforme", platform), field("Pseudo", username), field("URL", url), field("Catégorie", category), field("Visibilité", visibility), field("Teinte", hue));
     const notes = document.createElement("textarea");
     notes.value = acc.notes || ""; notes.maxLength = 500;
-    item.append(row, field("Notes privées", notes));
+    const badgeLine = el("div");
+    const badge = el("strong", acc.visibility === "public" ? "● Public" : "● Privé");
+    badge.style.color = acc.visibility === "public" ? "var(--accent)" : "var(--muted)";
+    badgeLine.appendChild(badge);
+    badgeLine.appendChild(document.createTextNode(" · " + classLabel(acc.category)));
+    item.append(row, field("Notes privées", notes), badgeLine);
     const save = el("button", "Enregistrer"); save.type = "button"; save.className = "primary";
     save.addEventListener("click", async () => {
       try {
@@ -553,17 +723,19 @@ function renderAccounts(accounts) {
     });
     const up = el("button", "Monter"); up.type = "button";
     up.addEventListener("click", async () => {
-      if (index === 0) return;
-      const ids = accounts.map((a) => a.id);
-      [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
+      const fullIndex = accountState.findIndex((a) => a.id === acc.id);
+      if (fullIndex <= 0) return;
+      const ids = accountState.map((a) => a.id);
+      [ids[fullIndex - 1], ids[fullIndex]] = [ids[fullIndex], ids[fullIndex - 1]];
       await api("/api/admin/accounts/reorder", { method: "POST", body: JSON.stringify({ ids }) });
       await loadAll();
     });
     const down = el("button", "Descendre"); down.type = "button";
     down.addEventListener("click", async () => {
-      if (index === accounts.length - 1) return;
-      const ids = accounts.map((a) => a.id);
-      [ids[index + 1], ids[index]] = [ids[index], ids[index + 1]];
+      const fullIndex = accountState.findIndex((a) => a.id === acc.id);
+      if (fullIndex < 0 || fullIndex >= accountState.length - 1) return;
+      const ids = accountState.map((a) => a.id);
+      [ids[fullIndex + 1], ids[fullIndex]] = [ids[fullIndex], ids[fullIndex + 1]];
       await api("/api/admin/accounts/reorder", { method: "POST", body: JSON.stringify({ ids }) });
       await loadAll();
     });
@@ -572,6 +744,34 @@ function renderAccounts(accounts) {
   });
 }
 
+function updateAccountCounts() {
+  const elCounts = $("acc-counts");
+  if (!elCounts) return;
+  const total = accountState.length;
+  const publics = accountState.filter((a) => a.visibility === "public").length;
+  const parts = [total + " compte(s) · " + publics + " public(s) · " + (total - publics) + " privé(s)"];
+  for (const [slug, label] of classOptions()) {
+    const n = accountState.filter((a) => a.category === slug).length;
+    if (n) parts.push(label + " : " + n);
+  }
+  elCounts.textContent = parts.join(" · ");
+}
+function applyAccountFilters() {
+  const q = ($("acc-search")?.value || "").trim().toLowerCase();
+  const cls = $("acc-class-filter")?.value || "";
+  const vis = $("acc-visibility-filter")?.value || "";
+  const filtered = accountState.filter((acc) => {
+    if (cls && acc.category !== cls) return false;
+    if (vis && acc.visibility !== vis) return false;
+    if (!q) return true;
+    return (acc.platform + " " + acc.username + " " + acc.url + " " + classLabel(acc.category)).toLowerCase().includes(q);
+  });
+  const isFiltered = Boolean(q || cls || vis);
+  renderAccounts(isFiltered ? filtered : accountState, { filtered: isFiltered });
+}
+$("acc-search").addEventListener("input", applyAccountFilters);
+$("acc-class-filter").addEventListener("change", applyAccountFilters);
+$("acc-visibility-filter").addEventListener("change", applyAccountFilters);
 $("account-paste").addEventListener("input", applyPasteToForm);
 $("account-paste").addEventListener("change", applyPasteToForm);
 $("account-add").addEventListener("input", renderAccountPreview);
@@ -632,6 +832,300 @@ $("account-add").addEventListener("submit", async (event) => {
     showMsg("Compte ajouté.");
     await loadAll();
   } catch (err) { showMsg("Erreur : " + err.message, true); }
+});
+
+/* ---------- Présence Discord ---------- */
+function toLocalInput(iso) {
+  const d = new Date(iso || "");
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+function fillPresence(p) {
+  if (!p) return;
+  $("presence-enabled").checked = Boolean(p.enabled);
+  $("presence-show-game").checked = Boolean(p.showGame);
+  $("presence-show-spotify").checked = Boolean(p.showSpotify);
+  $("presence-discord-id").value = p.discordId || "";
+  $("presence-hidden-games").value = (p.hiddenGames || []).join("\\n");
+  $("presence-manual-text").value = p.manualText || "";
+  $("presence-manual-until").value = p.manualUntil ? toLocalInput(p.manualUntil) : "";
+}
+async function savePresence() {
+  const hiddenGames = $("presence-hidden-games").value.split("\\n")
+    .flatMap((line) => line.split(","))
+    .map((v) => v.trim()).filter(Boolean).slice(0, 50);
+  const untilValue = $("presence-manual-until").value;
+  const body = {
+    enabled: $("presence-enabled").checked,
+    showGame: $("presence-show-game").checked,
+    showSpotify: $("presence-show-spotify").checked,
+    discordId: $("presence-discord-id").value.trim(),
+    hiddenGames: hiddenGames,
+    manualText: $("presence-manual-text").value.trim(),
+    manualUntil: untilValue ? new Date(untilValue).toISOString() : "",
+  };
+  const saved = await api("/api/admin/presence", { method: "PUT", body: JSON.stringify(body) });
+  fillPresence(saved);
+  showMsg("Réglages de présence enregistrés.");
+}
+$("presence-save").addEventListener("click", async () => {
+  try { await savePresence(); } catch (err) { showMsg("Présence refusée : " + err.message, true); }
+});
+$("presence-clear-manual").addEventListener("click", async () => {
+  $("presence-manual-text").value = "";
+  $("presence-manual-until").value = "";
+  try { await savePresence(); } catch (err) { showMsg("Présence refusée : " + err.message, true); }
+});
+
+/* ---------- Classes ---------- */
+let pendingClassDelete = null;
+function renderClasses(classes) {
+  const list = $("class-list");
+  if (!list) return;
+  list.textContent = "";
+  if (!classes.length) { list.appendChild(el("p", "Aucune classe pour le moment.")); return; }
+  classes.forEach((cls, index) => {
+    const item = el("div");
+    item.className = "item";
+    item.dataset.classSlug = cls.slug;
+    const count = accountState.filter((a) => a.category === cls.slug).length;
+    const nameInput = textInput(cls.name, 60);
+    const row = el("div");
+    row.className = "row";
+    row.append(field("Nom de la classe", nameInput), el("p", count + " compte(s) · slug : " + cls.slug));
+    item.appendChild(row);
+    const rename = el("button", "Renommer"); rename.type = "button"; rename.className = "primary";
+    rename.addEventListener("click", async () => {
+      try {
+        await api("/api/admin/classes/" + encodeURIComponent(cls.slug), { method: "PUT", body: JSON.stringify({ name: nameInput.value }) });
+        showMsg("Classe renommée.");
+        await loadAll();
+      } catch (err) { showMsg("Renommage refusé : " + err.message, true); }
+    });
+    const up = el("button", "Monter"); up.type = "button";
+    up.addEventListener("click", async () => {
+      if (index === 0) return;
+      const slugs = classesState.map((c) => c.slug);
+      [slugs[index - 1], slugs[index]] = [slugs[index], slugs[index - 1]];
+      await api("/api/admin/classes/reorder", { method: "POST", body: JSON.stringify({ slugs: slugs }) });
+      await loadAll();
+    });
+    const down = el("button", "Descendre"); down.type = "button";
+    down.addEventListener("click", async () => {
+      if (index >= classesState.length - 1) return;
+      const slugs = classesState.map((c) => c.slug);
+      [slugs[index + 1], slugs[index]] = [slugs[index], slugs[index + 1]];
+      await api("/api/admin/classes/reorder", { method: "POST", body: JSON.stringify({ slugs: slugs }) });
+      await loadAll();
+    });
+    item.append(rename, up, down);
+    if (cls.slug === "autre") {
+      item.appendChild(el("p", "Classe de repli : elle ne peut pas être supprimée."));
+    } else if (pendingClassDelete === cls.slug) {
+      const dest = selectInput(classOptions().filter(([v]) => v !== cls.slug), "autre");
+      const confirmBtn = el("button", "Confirmer : réaffecter puis supprimer"); confirmBtn.type = "button"; confirmBtn.className = "danger";
+      confirmBtn.addEventListener("click", async () => {
+        try {
+          await api("/api/admin/classes/delete", { method: "POST", body: JSON.stringify({ slug: cls.slug, reassignTo: dest.value }) });
+          pendingClassDelete = null;
+          showMsg("Classe supprimée, comptes réaffectés.");
+          await loadAll();
+        } catch (err) { showMsg("Suppression refusée : " + err.message, true); }
+      });
+      const cancelBtn = el("button", "Annuler"); cancelBtn.type = "button";
+      cancelBtn.addEventListener("click", () => { pendingClassDelete = null; renderClasses(classesState); });
+      const destWrap = el("div");
+      destWrap.append(field("Réaffecter ses comptes à", dest), confirmBtn, cancelBtn);
+      item.appendChild(destWrap);
+    } else {
+      const del = el("button", "Supprimer");
+      del.type = "button"; del.className = "danger";
+      del.addEventListener("click", () => { pendingClassDelete = cls.slug; renderClasses(classesState); });
+      item.appendChild(del);
+    }
+    list.appendChild(item);
+  });
+}
+$("class-add").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  try {
+    await api("/api/admin/classes", { method: "POST", body: JSON.stringify(data) });
+    form.reset();
+    showMsg("Classe créée.");
+    await loadAll();
+  } catch (err) { showMsg("Création de classe refusée : " + err.message, true); }
+});
+
+/* ---------- Vitrine de projets ---------- */
+const SHOWCASE_TYPES = [["code", "Code"], ["impression3d", "Impression 3D"], ["simulation", "Simulation"], ["autre", "Autre"]];
+const SHOWCASE_STATUSES = [["en-cours", "En cours"], ["termine", "Terminé"], ["pause", "En pause"]];
+const SHOWCASE_LINKS = [["github", "GitHub"], ["site", "Site en ligne"], ["makerworld", "MakerWorld"], ["cults", "Cults"], ["printables", "Printables"], ["video", "Vidéo"]];
+function renderShowcase(projects, galleryItems, storage) {
+  showcaseState = projects || [];
+  const allImages = galleryItems || galleryState || [];
+  const list = $("showcase-list");
+  const storageEl = $("showcase-storage");
+  if (storageEl && storage) {
+    storageEl.textContent = "Images stockées (KV) : " + storage.count + " · " + (storage.totalBytes / 1048576).toFixed(2) + " Mio sur 1024 Mio gratuits · 2 Mio max par image après compression navigateur.";
+  }
+  if (!list) return;
+  list.textContent = "";
+  if (!showcaseState.length) { list.appendChild(el("p", "Aucun projet pour le moment. Crée un projet manuel ci-dessus ou enrichis un dépôt GitHub.")); return; }
+  showcaseState.forEach((proj, index) => {
+    const item = el("div");
+    item.className = "item";
+    item.dataset.projectId = proj.id;
+    const heading = el("h3", proj.title || proj.id);
+    if (proj.synthesized) heading.appendChild(document.createTextNode(" · GitHub auto"));
+    item.appendChild(heading);
+    const title = textInput(proj.title, 120);
+    const type = selectInput(SHOWCASE_TYPES, proj.type || "autre");
+    const status = selectInput(SHOWCASE_STATUSES, proj.status || "en-cours");
+    const row1 = el("div");
+    row1.className = "row";
+    row1.append(field("Titre", title), field("Type", type), field("Statut", status));
+    item.appendChild(row1);
+    const summary = textInput(proj.summary || "", 240);
+    item.appendChild(field("Résumé court", summary));
+    const description = document.createElement("textarea");
+    description.value = proj.description || "";
+    description.maxLength = 4000;
+    item.appendChild(field("Description longue", description));
+    const tags = textInput((proj.tags || []).join(", "), 500);
+    item.appendChild(field("Tags (séparés par des virgules)", tags));
+    const linkInputs = {};
+    const linksRow = el("div");
+    linksRow.className = "row";
+    for (const [key, label] of SHOWCASE_LINKS) {
+      const input = textInput((proj.links && proj.links[key]) || "", 300);
+      input.type = "url";
+      input.placeholder = "https://…";
+      linkInputs[key] = input;
+      linksRow.appendChild(field(label, input));
+    }
+    item.appendChild(linksRow);
+    const checks = el("div");
+    checks.className = "check-row";
+    const pinnedCheck = document.createElement("input");
+    pinnedCheck.type = "checkbox"; pinnedCheck.checked = Boolean(proj.pinned); pinnedCheck.className = "inline-check";
+    const pinnedLabel = el("label"); pinnedLabel.append(pinnedCheck, document.createTextNode(" Épinglé"));
+    const visibleCheck = document.createElement("input");
+    visibleCheck.type = "checkbox"; visibleCheck.checked = proj.visible !== false; visibleCheck.className = "inline-check";
+    const visibleLabel = el("label"); visibleLabel.append(visibleCheck, document.createTextNode(" Visible sur le site"));
+    checks.append(pinnedLabel, visibleLabel);
+    item.appendChild(checks);
+    const cover = document.createElement("select");
+    const coverNone = document.createElement("option");
+    coverNone.value = ""; coverNone.textContent = "Aucune";
+    cover.appendChild(coverNone);
+    for (const img of allImages) {
+      const opt = document.createElement("option");
+      opt.value = img.id;
+      opt.textContent = img.caption || img.id;
+      if (proj.coverImageId === img.id) opt.selected = true;
+      cover.appendChild(opt);
+    }
+    item.appendChild(field("Image de couverture (depuis la Galerie)", cover));
+    const imagesBox = el("div");
+    imagesBox.className = "showcase-images";
+    const imageChecks = [];
+    if (!allImages.length) {
+      imagesBox.appendChild(el("p", "Aucune image téléversée pour le moment (section Galerie ci-dessous)."));
+    }
+    for (const img of allImages) {
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.dataset.imageId = img.id;
+      check.checked = (proj.imageIds || []).includes(img.id);
+      imageChecks.push(check);
+      const label = el("label");
+      const thumb = document.createElement("img");
+      thumb.className = "showcase-thumb";
+      thumb.src = "/api/gallery/" + encodeURIComponent(img.id);
+      thumb.alt = "";
+      thumb.loading = "lazy";
+      label.append(check, thumb, document.createTextNode(" " + (img.caption || img.id) + (img.visibility === "private" ? " (privée)" : "")));
+      imagesBox.appendChild(label);
+    }
+    item.appendChild(field("Galerie du projet", imagesBox));
+    const gather = () => {
+      const links = {};
+      for (const [key] of SHOWCASE_LINKS) {
+        const value = linkInputs[key].value.trim();
+        if (value) links[key] = value;
+      }
+      return {
+        title: title.value, summary: summary.value, description: description.value || null,
+        type: type.value, status: status.value,
+        tags: tags.value.split(",").map((t) => t.trim()).filter(Boolean),
+        links: links, pinned: pinnedCheck.checked, visible: visibleCheck.checked,
+        coverImageId: cover.value || null,
+        imageIds: imageChecks.filter((c) => c.checked).map((c) => c.dataset.imageId),
+      };
+    };
+    const save = el("button", proj.synthesized ? "Enrichir / enregistrer" : "Enregistrer"); save.type = "button"; save.className = "primary";
+    save.addEventListener("click", async () => {
+      try {
+        await api("/api/admin/showcase/" + encodeURIComponent(proj.id), { method: "PUT", body: JSON.stringify(gather()) });
+        showMsg("Projet enregistré.");
+        await loadAll();
+      } catch (err) { showMsg("Enregistrement refusé : " + err.message, true); }
+    });
+    const del = el("button", proj.synthesized ? "Masquer" : "Supprimer"); del.type = "button"; del.className = "danger";
+    del.addEventListener("click", async () => {
+      if (!confirm(proj.synthesized ? "Masquer ce projet GitHub de la vitrine ?" : "Supprimer ce projet ?")) return;
+      try {
+        if (proj.synthesized) {
+          await api("/api/admin/showcase/" + encodeURIComponent(proj.id), { method: "PUT", body: JSON.stringify({ visible: false }) });
+        } else {
+          await api("/api/admin/showcase/" + encodeURIComponent(proj.id), { method: "DELETE" });
+        }
+        await loadAll();
+      } catch (err) { showMsg("Suppression refusée : " + err.message, true); }
+    });
+    const up = el("button", "Monter"); up.type = "button";
+    up.addEventListener("click", async () => {
+      if (index === 0) return;
+      const ids = showcaseState.map((p) => p.id);
+      [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
+      await api("/api/admin/showcase/reorder", { method: "POST", body: JSON.stringify({ ids: ids }) });
+      await loadAll();
+    });
+    const down = el("button", "Descendre"); down.type = "button";
+    down.addEventListener("click", async () => {
+      if (index >= showcaseState.length - 1) return;
+      const ids = showcaseState.map((p) => p.id);
+      [ids[index + 1], ids[index]] = [ids[index], ids[index + 1]];
+      await api("/api/admin/showcase/reorder", { method: "POST", body: JSON.stringify({ ids: ids }) });
+      await loadAll();
+    });
+    item.append(save, del, up, down);
+    list.appendChild(item);
+  });
+}
+$("showcase-add").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  const links = {};
+  for (const [key] of SHOWCASE_LINKS) {
+    const value = String(data["link_" + key] || "").trim();
+    if (value) links[key] = value;
+  }
+  const body = {
+    title: data.title, summary: data.summary || "", type: data.type, status: data.status,
+    tags: String(data.tags || "").split(",").map((t) => t.trim()).filter(Boolean),
+    links: links, pinned: Boolean(data.pinned), visible: true,
+  };
+  try {
+    await api("/api/admin/showcase", { method: "POST", body: JSON.stringify(body) });
+    form.reset();
+    showMsg("Projet créé.");
+    await loadAll();
+  } catch (err) { showMsg("Création refusée : " + err.message, true); }
 });
 
 $("status-save").addEventListener("click", async () => {

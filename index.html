@@ -407,6 +407,31 @@ section.block { padding-block: clamp(2.5rem, 6vw, 4.5rem); border-top: 1px solid
 .hero-account-platform { font-weight: 700; overflow-wrap: anywhere; }
 .hero-account-user { font-family: var(--font-mono); color: var(--muted); overflow-wrap: anywhere; text-align: right; min-width: 0; }
 
+/* Vitrine de projets (remplace la galerie publique) */
+.showcase-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1.25rem; }
+.showcase-card { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; background: var(--surface); border: 1px solid var(--line); padding: 1.25rem; }
+.showcase-card.featured { grid-column: span 2; border: 2px solid var(--fg); }
+@media (min-width: 900px) { .showcase-card:nth-child(4n) { grid-column: span 2; } }
+@media (max-width: 640px) { .showcase-card.featured { grid-column: auto; } }
+.showcase-cover { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--bg); border: 1px solid var(--line); }
+.showcase-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.showcase-badge { font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.07em; border: 1px solid var(--accent); color: var(--accent); padding: 0.15rem 0.5rem; }
+.showcase-badge.pinned { background: var(--accent); color: var(--accent-ink); }
+.showcase-card h3 { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: 1.7rem; line-height: 1; margin: 0; overflow-wrap: anywhere; }
+.showcase-summary { margin: 0; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.showcase-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; margin: 0; padding: 0; }
+.showcase-tags li { font-family: var(--font-mono); font-size: 0.75rem; border: 1px solid var(--line); padding: 0.1rem 0.5rem; overflow-wrap: anywhere; }
+.showcase-links { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: auto; }
+.showcase-links a { color: var(--accent); font-family: var(--font-mono); font-size: var(--fs-small); }
+.showcase-detail-btn { align-self: flex-start; }
+.showcase-detail { margin-top: 1.5rem; border: 2px solid var(--fg); background: var(--surface); padding: 1.5rem; display: grid; gap: 1rem; }
+.showcase-detail[hidden] { display: none; }
+.showcase-detail h3 { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1; margin: 0; overflow-wrap: anywhere; }
+.showcase-detail p { margin: 0; overflow-wrap: anywhere; max-width: 72ch; }
+.showcase-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1rem; }
+.showcase-gallery figure { margin: 0; }
+.showcase-gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--line); background: var(--bg); }
+
 footer { border-top: 1px solid var(--line); padding-top: 1.5rem; margin-top: 2.5rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; font-family: var(--font-mono); font-size: var(--fs-small); color: var(--muted); }
 
 /* Première vue : papier crème et contours dessinés à la main.
@@ -761,7 +786,7 @@ main.wrap { max-width: 1280px; }
           <a href="#projets">Projets</a>
           <a href="#jeux">Jeux</a>
           <a href="#comptes">Comptes</a>
-          <a href="#galerie">Galerie</a>
+          <a href="#vitrine">Vitrine</a>
           <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Basculer le thème">Mode sombre</button>
         </nav>
       </div>
@@ -779,7 +804,7 @@ main.wrap { max-width: 1280px; }
         <p class="lead" id="bio"></p>
         <p class="status-note" id="status-note" hidden></p>
         <div class="loop" aria-label="La boucle : créer, tester, recommencer">
-          
+
         </div>
         <span class="location-tag" id="loc"></span>
         <aside class="card hero-sheet" aria-label="Fiche du joueur">
@@ -834,16 +859,18 @@ main.wrap { max-width: 1280px; }
     <div id="accounts-groups"></div>
   </section>
 
-  <section class="block" id="galerie" aria-labelledby="galerie-titre" hidden>
+  <section class="block" id="vitrine" aria-labelledby="vitrine-titre" hidden>
     <div class="head">
       <div>
-        <p class="eyebrow">Atelier</p>
-        <h2 id="galerie-titre">Impressions 3D<span class="pt">.</span></h2>
-        <p>Ce qui sort de la machine, en photos.</p>
+        <p class="eyebrow">Vitrine</p>
+        <h2 id="vitrine-titre">Projets<span class="pt">.</span></h2>
+        <p>Code, impression 3D, simulations : les projets en cours et terminés.</p>
       </div>
     </div>
-    <div class="gallery-grid" id="gallery-grid"></div>
+    <div class="showcase-grid" id="showcase-grid"></div>
+    <div class="showcase-detail" id="showcase-detail" hidden></div>
   </section>
+
 
   <footer>
     <span id="foot-name"></span>
@@ -893,6 +920,28 @@ function sanitizePublicAccounts(input) {
   clean.forEach(function (a) { delete a._index; });
   return clean;
 }
+function sanitizePublicClasses(input) {
+  if (!Array.isArray(input)) return null;
+  const clean = [];
+  input.forEach(function (item, index) {
+    if (!item || typeof item !== "object") return;
+    const slug = String(item.slug || "").trim();
+    const name = String(item.name || "").trim().slice(0, 60);
+    if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug) || !name) return;
+    const order = Number(item.order);
+    clean.push({ slug: slug, name: name, order: Number.isFinite(order) ? order : index, _index: index });
+  });
+  clean.sort(function (a, b) { return a.order - b.order || a._index - b._index; });
+  clean.forEach(function (c) { delete c._index; });
+  return clean;
+}
+let loadedPublicClasses = null;
+function cachedPublicClasses() {
+  try {
+    const raw = localStorage.getItem("begy-public-classes-v1");
+    return raw ? sanitizePublicClasses(JSON.parse(raw)) : null;
+  } catch (e) { return null; }
+}
 function cachedPublicAccounts() {
   try {
     const raw = localStorage.getItem(PUBLIC_ACCOUNTS_KEY);
@@ -905,12 +954,18 @@ try {
   if (!dashRes.ok) throw new Error("HTTP " + dashRes.status);
   const dashData = await dashRes.json();
   loadedPublicAccounts = sanitizePublicAccounts(dashData && dashData.accounts);
+  loadedPublicClasses = sanitizePublicClasses(dashData && dashData.classes);
+  if (loadedPublicClasses !== null) {
+    try { localStorage.setItem("begy-public-classes-v1", JSON.stringify(loadedPublicClasses)); } catch (e) { /* stockage indisponible */ }
+  }
   if (loadedPublicAccounts === null) throw new Error("Réponse invalide");
   try { localStorage.setItem(PUBLIC_ACCOUNTS_KEY, JSON.stringify(loadedPublicAccounts)); } catch (e) { /* stockage indisponible */ }
 } catch (e) {
   loadedPublicAccounts = cachedPublicAccounts();
+  if (loadedPublicClasses === null) loadedPublicClasses = cachedPublicClasses();
 }
 window.PORTFOLIO_CONFIG.publicAccounts = loadedPublicAccounts || [];
+window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
 
 (function () {
   /* ---------- Réglages ---------- */
@@ -919,6 +974,7 @@ window.PORTFOLIO_CONFIG.publicAccounts = loadedPublicAccounts || [];
      fusionnés avec les profils sociaux récupérés en direct. */
   var profileConfig = window.PORTFOLIO_CONFIG || {};
   var publicAccounts = Array.isArray(profileConfig.publicAccounts) ? profileConfig.publicAccounts : [];
+  var publicClasses = Array.isArray(profileConfig.publicClasses) ? profileConfig.publicClasses : [];
   var CONFIG = {
     displayName: profileConfig.displayName || "Auguste",
     bio: profileConfig.bio || "Je crée, je teste, je recommence.",
@@ -1062,7 +1118,7 @@ window.PORTFOLIO_CONFIG.publicAccounts = loadedPublicAccounts || [];
   }
   renderProjects();
   loadDashboardStatus();
-  loadGallery();
+  loadShowcase();
 
   async function loadDashboardStatus() {
     const el = $("status-note");
@@ -1078,27 +1134,189 @@ window.PORTFOLIO_CONFIG.publicAccounts = loadedPublicAccounts || [];
     } catch (e) { /* pas de statut affiché : le héros reste complet */ }
   }
 
-  async function loadGallery() {
-    const section = $("galerie");
-    const grid = $("gallery-grid");
-    if (!section || !grid) return;
+  /* ---------- Vitrine de projets ---------- */
+  var SHOWCASE_TYPE_LABELS = { code: "Code", impression3d: "Impression 3D", simulation: "Simulation", autre: "Autre" };
+  var SHOWCASE_STATUS_LABELS = { "en-cours": "En cours", termine: "Terminé", pause: "En pause" };
+  var SHOWCASE_LINK_LABELS = { github: "GitHub", site: "Site en ligne", makerworld: "MakerWorld", cults: "Cults", printables: "Printables", video: "Vidéo" };
+  function showcaseHttpsUrl(value) {
     try {
-      const res = await fetch("/api/public/gallery");
-      if (!res.ok) return;
-      const data = await res.json();
-      const items = Array.isArray(data.items) ? data.items : [];
-      if (!items.length) return;
-      items.forEach(function (item) {
-        if (!item || typeof item.imageUrl !== "string") return;
-        const fig = h("figure", { class: "gallery-card" });
-        const img = h("img", { src: item.imageUrl, alt: item.caption || "Impression 3D", loading: "lazy" });
-        fig.appendChild(img);
-        if (item.caption) fig.appendChild(h("figcaption", { text: item.caption }));
-        grid.appendChild(fig);
-      });
-      if (grid.children.length) section.hidden = false;
-    } catch (e) { /* galerie masquée sans réseau : le reste du site est inchangé */ }
+      var url = new URL(String(value || ""));
+      if (url.protocol !== "https:" || url.username || url.password) return "";
+      url.hash = "";
+      return url.href;
+    } catch (e) { return ""; }
   }
+  function sanitizeShowcase(input) {
+    if (!Array.isArray(input)) return null;
+    var clean = [];
+    input.forEach(function (item) {
+      if (!item || typeof item !== "object") return;
+      var title = String(item.title || "").trim().slice(0, 120);
+      if (!title) return;
+      var links = {};
+      if (item.links && typeof item.links === "object") {
+        Object.keys(SHOWCASE_LINK_LABELS).forEach(function (key) {
+          var url = showcaseHttpsUrl(item.links[key] || "");
+          if (url) links[key] = url;
+        });
+      }
+      var images = [];
+      if (Array.isArray(item.images)) {
+        item.images.forEach(function (src) {
+          var value = String(src || "");
+          if (value.startsWith("/api/gallery/") && images.length < 30) images.push(value);
+        });
+      }
+      var coverUrl = String(item.coverUrl || "");
+      clean.push({
+        id: String(item.id || title),
+        title: title,
+        summary: String(item.summary || "").trim().slice(0, 240),
+        description: String(item.description || "").trim().slice(0, 4000),
+        type: SHOWCASE_TYPE_LABELS[item.type] ? item.type : "autre",
+        tags: Array.isArray(item.tags) ? item.tags.map(function (t) { return String(t || "").trim().slice(0, 40); }).filter(Boolean).slice(0, 20) : [],
+        status: SHOWCASE_STATUS_LABELS[item.status] ? item.status : "en-cours",
+        coverUrl: coverUrl.startsWith("/api/gallery/") ? coverUrl : null,
+        images: images,
+        links: links,
+        pinned: Boolean(item.pinned)
+      });
+    });
+    return clean;
+  }
+  function cachedShowcase() {
+    try {
+      var raw = localStorage.getItem("begy-public-showcase-v1");
+      return raw ? sanitizeShowcase(JSON.parse(raw)) : null;
+    } catch (e) { return null; }
+  }
+  var showcaseDetailButton = null;
+  function closeShowcaseDetail() {
+    var detail = $("showcase-detail");
+    if (!detail) return;
+    detail.hidden = true;
+    detail.textContent = "";
+    detail.removeAttribute("data-project-id");
+    if (showcaseDetailButton) {
+      showcaseDetailButton.setAttribute("aria-expanded", "false");
+      showcaseDetailButton.focus();
+      showcaseDetailButton = null;
+    }
+  }
+  function openShowcaseDetail(project, button) {
+    var detail = $("showcase-detail");
+    if (!detail) return;
+    if (!detail.hidden && detail.getAttribute("data-project-id") === project.id) {
+      showcaseDetailButton = button;
+      closeShowcaseDetail();
+      return;
+    }
+    if (showcaseDetailButton) {
+      showcaseDetailButton.setAttribute("aria-expanded", "false");
+      showcaseDetailButton = null;
+    }
+    showcaseDetailButton = button;
+    if (button) button.setAttribute("aria-expanded", "true");
+    detail.textContent = "";
+    detail.setAttribute("data-project-id", project.id);
+    var head = h("div", { class: "showcase-badges" },
+      h("span", { class: "showcase-badge", text: SHOWCASE_TYPE_LABELS[project.type] }),
+      h("span", { class: "showcase-badge", text: SHOWCASE_STATUS_LABELS[project.status] })
+    );
+    detail.appendChild(head);
+    detail.appendChild(h("h3", { text: project.title }));
+    var longText = project.description || project.summary;
+    if (longText) {
+      longText.split(/\n\s*\n/).forEach(function (paragraph) {
+        if (paragraph.trim()) detail.appendChild(h("p", { text: paragraph.trim() }));
+      });
+    }
+    if (project.images.length) {
+      var gallery = h("div", { class: "showcase-gallery" });
+      project.images.forEach(function (src) {
+        var figure = h("figure", {});
+        figure.appendChild(h("img", { src: src, alt: "Image du projet " + project.title, loading: "lazy" }));
+        gallery.appendChild(figure);
+      });
+      detail.appendChild(gallery);
+    }
+    var linkKeys = Object.keys(project.links);
+    if (linkKeys.length) {
+      var links = h("div", { class: "showcase-links" });
+      linkKeys.forEach(function (key) {
+        links.appendChild(h("a", { href: project.links[key], target: "_blank", rel: "noopener noreferrer", text: SHOWCASE_LINK_LABELS[key] + " ↗" }));
+      });
+      detail.appendChild(links);
+    }
+    var closeButton = h("button", { class: "btn showcase-detail-btn", type: "button", text: "Fermer" });
+    closeButton.addEventListener("click", closeShowcaseDetail);
+    detail.appendChild(closeButton);
+    detail.hidden = false;
+    detail.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "nearest" });
+    closeButton.focus();
+  }
+  function renderShowcase(projects) {
+    var grid = $("showcase-grid");
+    var detail = $("showcase-detail");
+    if (!grid) return;
+    grid.textContent = "";
+    if (detail) { detail.hidden = true; detail.textContent = ""; }
+    projects.forEach(function (project) {
+      var card = h("article", { class: "showcase-card" + (project.pinned ? " featured" : "") });
+      if (project.coverUrl) {
+        card.appendChild(h("img", { class: "showcase-cover", src: project.coverUrl, alt: "Couverture du projet " + project.title, loading: "lazy" }));
+      }
+      var badges = h("div", { class: "showcase-badges" },
+        h("span", { class: "showcase-badge", text: SHOWCASE_TYPE_LABELS[project.type] }),
+        h("span", { class: "showcase-badge", text: SHOWCASE_STATUS_LABELS[project.status] })
+      );
+      if (project.pinned) badges.appendChild(h("span", { class: "showcase-badge pinned", text: "Épinglé" }));
+      card.appendChild(badges);
+      card.appendChild(h("h3", { text: project.title }));
+      if (project.summary) card.appendChild(h("p", { class: "showcase-summary", text: project.summary }));
+      if (project.tags.length) {
+        var tags = h("ul", { class: "showcase-tags" });
+        project.tags.forEach(function (tag) { tags.appendChild(h("li", { text: tag })); });
+        card.appendChild(tags);
+      }
+      var linkKeys = Object.keys(project.links);
+      if (linkKeys.length) {
+        var links = h("div", { class: "showcase-links" });
+        linkKeys.forEach(function (key) {
+          links.appendChild(h("a", { href: project.links[key], target: "_blank", rel: "noopener noreferrer", text: SHOWCASE_LINK_LABELS[key] + " ↗" }));
+        });
+        card.appendChild(links);
+      }
+      var button = h("button", { class: "btn showcase-detail-btn", type: "button", "aria-expanded": "false", "aria-controls": "showcase-detail", text: "Détails" });
+      button.addEventListener("click", function () { openShowcaseDetail(project, button); });
+      card.appendChild(button);
+      grid.appendChild(card);
+    });
+    if (detail) {
+      detail.onkeydown = function (event) {
+        if (event.key === "Escape") { event.preventDefault(); closeShowcaseDetail(); }
+      };
+    }
+  }
+  async function loadShowcase() {
+    var section = $("vitrine");
+    if (!section) return;
+    var items = null;
+    try {
+      var res = await fetch("/api/public/showcase", { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      var data = await res.json();
+      items = sanitizeShowcase(data && data.projects);
+      if (items === null) throw new Error("Réponse invalide");
+      try { localStorage.setItem("begy-public-showcase-v1", JSON.stringify(items)); } catch (e) { /* stockage indisponible */ }
+    } catch (e) {
+      items = cachedShowcase();
+    }
+    if (!items || !items.length) return;
+    renderShowcase(items);
+    section.hidden = false;
+  }
+
 
   /* ---------- Hero ---------- */
   $("loc").textContent = CONFIG.location;
@@ -1117,100 +1335,80 @@ window.PORTFOLIO_CONFIG.publicAccounts = loadedPublicAccounts || [];
     sheet.appendChild(h("dd", { text: p[1] }));
   });
 
-  /* ---------- Statut Discord en direct (Lanyard) ---------- */
+  /* ---------- Présence Discord (via /api/public/presence) ---------- */
   var presenceEl = $("presence"), presenceText = $("presence-text");
-  var STATUS = {
+  var PRESENCE_STATUS = {
     online: ["ok", "En ligne"],
     idle: ["warn", "Absent"],
-    dnd: ["bad", "Ne pas déranger"],
-    offline: ["off", "Hors ligne"]
+    dnd: ["bad", "Ne pas déranger"]
   };
-
-  function describe(data) {
-    var st = STATUS[data.discord_status] || STATUS.offline;
-    var acts = data.activities || [];
-    var byType = function (t) { return acts.filter(function (a) { return a.type === t; })[0]; };
-    var main = st[1], sub = "", doing = false;
-    var playing = byType(0), live = byType(1), listening = byType(2), custom = byType(4);
-    if (playing) {
-      doing = true;
-      main = playing.name;
-      if (CONFIG.showActivityDetails) sub = [playing.details, playing.state].filter(Boolean).join(" · ");
-    } else if (live) {
-      doing = true;
-      main = "En direct : " + live.name;
-      sub = live.details || "";
-    } else if (listening) {
-      doing = true;
-      main = "Écoute " + (listening.details || listening.name);
-      sub = listening.state ? listening.state.replace(/;\s*/g, ", ") : "";
-    } else if (custom && (custom.state || custom.emoji)) {
-      sub = ((custom.emoji && custom.emoji.name) ? custom.emoji.name + " " : "") + (custom.state || "");
+  function presenceMainSub(payload) {
+    if (payload && payload.manual && payload.manual.text) {
+      var sub = "";
+      if (payload.manual.until) {
+        var until = new Date(payload.manual.until);
+        if (!Number.isNaN(until.getTime())) {
+          sub = "jusqu'à " + until.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        }
+      }
+      return { state: "off", label: "Statut manuel", main: payload.manual.text, sub: sub };
     }
-    return { state: st[0], label: st[1], main: main, sub: sub.trim(), doing: doing };
+    var current = payload && payload.presence;
+    if (!current) return null;
+    var st = PRESENCE_STATUS[current.status];
+    if (!st) return null;
+    var main = st[1], sub = "";
+    var spotify = current.spotify;
+    if (spotify && (spotify.title || spotify.artist)) {
+      sub = [spotify.title, spotify.artist].filter(Boolean).join(" · ");
+    } else {
+      sub = st[1];
+    }
+    if (current.game && current.game.name) main = current.game.name;
+    return { state: st[0], label: st[1], main: main, sub: sub };
   }
-
-  function renderPresence(data) {
-    lastPresence = data;
-    var d = describe(data);
+  function renderPresencePayload(payload) {
+    var d = presenceMainSub(payload);
+    if (!d) {
+      presenceEl.setAttribute("data-state", "off");
+      presenceEl.title = "";
+      presenceText.textContent = "";
+      return;
+    }
     presenceEl.setAttribute("data-state", d.state);
     presenceEl.title = d.label;
     presenceText.textContent = "";
     presenceText.appendChild(h("span", { class: "main", text: d.main }));
     if (d.sub) presenceText.appendChild(h("span", { class: "sub", text: " · " + d.sub }));
   }
-  function presenceUnavailable() {
-    presenceEl.setAttribute("data-state", "off");
-    presenceEl.title = "";
-    presenceText.textContent = "Statut indisponible";
+  async function loadPresence() {
+    if (document.hidden) return;
+    try {
+      var res = await fetch("/api/public/presence", { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      renderPresencePayload(await res.json());
+    } catch (e) {
+      renderPresencePayload(null);
+    }
   }
+  loadPresence();
+  setInterval(function () { if (!document.hidden) loadPresence(); }, 30000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) loadPresence(); });
 
-  var API = "https://api.lanyard.rocks/v1/users/" + CONFIG.discordId;
-  var SOCKET = "wss://api.lanyard.rocks/socket";
-  var socketOpen = false, everOpened = false, socketTries = 0, pollFails = 0, gotData = false;
-
-  function poll() {
-    fetch(API).then(function (r) { return r.json(); }).then(function (j) {
-      if (j && j.success && j.data) { gotData = true; pollFails = 0; renderPresence(j.data); }
-      else { pollFails++; if (!gotData) presenceUnavailable(); }
-    }).catch(function () { pollFails++; if (!gotData) presenceUnavailable(); });
-  }
-
-  function connect() {
-    var ws, beat;
-    try { ws = new WebSocket(SOCKET); } catch (e) { return; }
-    ws.onopen = function () { socketOpen = true; everOpened = true; socketTries = 0; };
-    ws.onmessage = function (ev) {
-      var m;
-      try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.op === 1) {
-        ws.send(JSON.stringify({ op: 2, d: { subscribe_to_id: CONFIG.discordId } }));
-        clearInterval(beat);
-        beat = setInterval(function () { try { ws.send(JSON.stringify({ op: 3 })); } catch (e) {} }, m.d.heartbeat_interval);
-      } else if (m.op === 0 && (m.t === "INIT_STATE" || m.t === "PRESENCE_UPDATE")) {
-        var d = (m.d && m.d[CONFIG.discordId]) ? m.d[CONFIG.discordId] : m.d;
-        if (d && d.discord_status) { gotData = true; renderPresence(d); }
-      }
-    };
-    ws.onclose = function () {
-      socketOpen = false;
-      clearInterval(beat);
-      socketTries++;
-      if (!everOpened && socketTries >= 3) return;
-      setTimeout(connect, Math.min(30000, 2000 * Math.pow(2, Math.min(socketTries, 4))));
-    };
-  }
 
   /* ---------- Comptes publics (table D1 via /api/public/accounts) ---------- */
-  var ACCOUNT_GROUPS = [
+  var FALLBACK_ACCOUNT_GROUPS = [
     ["reseaux", "Réseaux"],
     ["jeux", "Jeux"],
     ["dev", "Dev"],
     ["autre", "Autre"]
   ];
   function accountCategoryLabel(value) {
-    for (var i = 0; i < ACCOUNT_GROUPS.length; i++) {
-      if (ACCOUNT_GROUPS[i][0] === value) return ACCOUNT_GROUPS[i][1];
+    for (var i = 0; i < publicClasses.length; i++) {
+      if (publicClasses[i].slug === value) return publicClasses[i].name;
+    }
+    for (var j = 0; j < FALLBACK_ACCOUNT_GROUPS.length; j++) {
+      if (FALLBACK_ACCOUNT_GROUPS[j][0] === value) return FALLBACK_ACCOUNT_GROUPS[j][1];
     }
     return "Autre";
   }
@@ -1253,7 +1451,15 @@ window.PORTFOLIO_CONFIG.publicAccounts = loadedPublicAccounts || [];
       }
       return;
     }
-    ACCOUNT_GROUPS.forEach(function (group) {
+    var orderedGroups = [];
+    publicClasses.forEach(function (cls) {
+      if (visible.some(function (a) { return a.category === cls.slug; })) orderedGroups.push([cls.slug, cls.name]);
+    });
+    FALLBACK_ACCOUNT_GROUPS.forEach(function (group) {
+      var already = orderedGroups.some(function (o) { return o[0] === group[0]; });
+      if (!already && visible.some(function (a) { return a.category === group[0]; })) orderedGroups.push(group);
+    });
+    orderedGroups.forEach(function (group) {
       var inGroup = visible.filter(function (account) { return account.category === group[0]; });
       if (!inGroup.length) return;
       var section = h("section", { class: "account-group", "aria-label": group[1] });
@@ -1291,9 +1497,6 @@ window.PORTFOLIO_CONFIG.publicAccounts = loadedPublicAccounts || [];
     renderAccountGroups("");
   }
   renderPublicAccounts();
-  /* Le statut démarre en dernier, une fois le paquet prêt */
-  poll();
-  connect();
-  setInterval(function () { if (!socketOpen && pollFails < 3) poll(); }, 30000);
+  /* La présence a démarré via loadPresence() plus haut (polling 30 s, pause si onglet caché). */
 })();
 </script>
