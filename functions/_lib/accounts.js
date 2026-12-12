@@ -257,6 +257,16 @@ export function parsePastedUrls(text) {
   return entries;
 }
 
+export const IMAGE_SOURCES = ["mono", "github", "gallery"];
+
+function clampFocus(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 50;
+  return Math.min(100, Math.max(0, Math.round(n)));
+}
+
+const GITHUB_USERNAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+
 export function publicAccountView(row, fallbackOrder = 0) {
   if (!row || typeof row !== "object") return null;
   const platform = String(row.platform || "").trim();
@@ -264,11 +274,25 @@ export function publicAccountView(row, fallbackOrder = 0) {
   const url = normalizeHttpsUrl(String(row.url || ""));
   if (!platform || !username || !url) return null;
   const order = Number(row.sort_order ?? row.order);
+  const focusX = clampFocus(row.image_focus_x ?? row.focusX);
+  const focusY = clampFocus(row.image_focus_y ?? row.focusY);
+  let image = { source: "mono", url: null, focusX, focusY };
+  const source = IMAGE_SOURCES.includes(row.image_source) ? row.image_source : "mono";
+  if (source === "gallery" && row.image_id && row.image_public === true) {
+    image = { source: "gallery", url: `/api/gallery/${row.image_id}`, focusX, focusY };
+  } else if (
+    source === "github" &&
+    platform.toLowerCase() === "github" &&
+    GITHUB_USERNAME_RE.test(username)
+  ) {
+    image = { source: "github", url: `https://github.com/${encodeURIComponent(username)}.png`, focusX, focusY };
+  }
   return {
     platform: platform.slice(0, 40),
     username: username.slice(0, 80),
     url,
     category: isClassSlug(row.category) ? row.category : "autre",
     order: Number.isFinite(order) ? order : fallbackOrder,
+    image,
   };
 }

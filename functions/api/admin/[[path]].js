@@ -18,6 +18,7 @@ import {
 } from "../../_lib/auth.js";
 import {
   CATEGORY_VALUES,
+  IMAGE_SOURCES,
   detectPlatformFromUrl,
   isClassSlug,
   normalizeHttpsUrl,
@@ -101,6 +102,27 @@ function validateAccount(body, { partial = false } = {}) {
     const hue = Number(body.hue);
     if (!Number.isInteger(hue) || hue < 0 || hue > 359) errors.push("hue doit être un entier entre 0 et 359");
     else clean.hue = hue;
+  }
+  // Image du lien : monogramme (défaut), avatar GitHub auto, ou image uploadée (galerie KV).
+  // Le recadrage manuel est un point focal en pourcentages (0-100), appliqué en object-position.
+  if (body?.imageSource !== undefined) {
+    if (!IMAGE_SOURCES.includes(body.imageSource)) errors.push("imageSource doit être : " + IMAGE_SOURCES.join(", "));
+    else clean.imageSource = body.imageSource;
+  } else if (!partial) clean.imageSource = "mono";
+  if (body?.imageId !== undefined) {
+    if (body.imageId === null || body.imageId === "") clean.imageId = null;
+    else if (typeof body.imageId !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(body.imageId)) errors.push("imageId invalide");
+    else clean.imageId = body.imageId;
+  } else if (!partial) clean.imageId = null;
+  for (const [key, cleanKey] of [["imageFocusX", "imageFocusX"], ["imageFocusY", "imageFocusY"]]) {
+    if (body?.[key] !== undefined) {
+      const value = Number(body[key]);
+      if (!Number.isInteger(value) || value < 0 || value > 100) errors.push(`${key} doit être un entier entre 0 et 100`);
+      else clean[cleanKey] = value;
+    } else if (!partial) clean[cleanKey] = 50;
+  }
+  if (clean.imageSource === "gallery" && (clean.imageId === null || clean.imageId === undefined)) {
+    errors.push("Choisis une image uploadée pour la source « gallery » (ou repasse en monogramme)");
   }
   return { clean, errors };
 }
@@ -204,9 +226,9 @@ async function insertAccount(db, clean, sortOrder) {
   const id = randomToken(16);
   const now = nowISO();
   await db.prepare(
-    "INSERT INTO accounts (id, platform, username, url, category, visibility, notes, hue, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    "INSERT INTO accounts (id, platform, username, url, category, visibility, notes, hue, sort_order, created_at, updated_at, image_source, image_id, image_focus_x, image_focus_y) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   )
-    .bind(id, clean.platform, clean.username, clean.url, clean.category, clean.visibility, clean.notes ?? null, clean.hue ?? null, sortOrder, now, now)
+    .bind(id, clean.platform, clean.username, clean.url, clean.category, clean.visibility, clean.notes ?? null, clean.hue ?? null, sortOrder, now, now, clean.imageSource || "mono", clean.imageId ?? null, clean.imageFocusX ?? 50, clean.imageFocusY ?? 50)
     .run();
   return id;
 }
@@ -433,6 +455,9 @@ export async function onRequest(context) {
     if (!(await classExists(env.DB, clean.category))) {
       return jsonResponse({ error: "Classe inconnue : crée-la d'abord dans le dashboard" }, 400);
     }
+    if (clean.imageSource === "gallery" && !(await imagesExist(env.DB, [clean.imageId]))) {
+      return jsonResponse({ error: "Image uploadée introuvable" }, 400);
+    }
     const id = await insertAccount(env.DB, clean, await nextSortOrder(env.DB));
     await audit(env.DB, request, "account_created", clean.platform);
     await invalidatePublicAccounts(request);
@@ -532,6 +557,11 @@ export async function onRequest(context) {
         errors.push({ index, error: errs.join(" · ") });
         continue;
       }
+      if (clean.imageSource === "gallery" && !(await imagesExist(env.DB, [clean.imageId]))) {
+        // Sauvegarde importée sans l'image correspondante : repli monogramme plutôt qu'un échec.
+        clean.imageSource = "mono";
+        clean.imageId = null;
+      }
       await ensureClass(env.DB, clean.category, candidate.category);
       const id = await insertAccount(env.DB, clean, order++);
       created.push(id);
@@ -557,9 +587,18 @@ export async function onRequest(context) {
     if (clean.category !== undefined && !(await classExists(env.DB, clean.category))) {
       return jsonResponse({ error: "Classe inconnue : crée-la d'abord dans le dashboard" }, 400);
     }
-    const fields = Object.keys(clean);
+    if (clean.imageSource === "gallery" && clean.imageId && !(await imagesExist(env.DB, [clean.imageId]))) {
+      return jsonResponse({ error: "Image uploadée introuvable" }, 400);
+    }
+    const columnMap = {
+      platform: "platform", username: "username", url: "url", category: "category",
+      visibility: "visibility", notes: "notes", hue: "hue",
+      imageSource: "image_source", imageId: "image_id",
+      imageFocusX: "image_focus_x", imageFocusY: "image_focus_y",
+    };
+    const fields = Object.keys(clean).filter((f) => columnMap[f]);
     if (!fields.length) return jsonResponse({ error: "Rien à modifier" }, 400);
-    const sets = fields.map((f) => `${f} = ?`).join(", ");
+    const sets = fields.map((f) => `${columnMap[f]} = ?`).join(", ");
     await env.DB.prepare(`UPDATE accounts SET ${sets}, updated_at = ? WHERE id = ?`)
       .bind(...fields.map((f) => clean[f]), nowISO(), segments[1])
       .run();
@@ -1035,6 +1074,7 @@ export async function onRequest(context) {
     if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
     const row = await env.DB.prepare("SELECT storage_key FROM gallery_items WHERE id = ?").bind(segments[1]).first();
     await env.DB.prepare("UPDATE projects SET cover_image_id = NULL WHERE cover_image_id = ?").bind(segments[1]).run().catch(() => null);
+    await env.DB.prepare("UPDATE accounts SET image_source = 'mono', image_id = NULL WHERE image_id = ?").bind(segments[1]).run().catch(() => null);
     await env.DB.prepare("DELETE FROM project_images WHERE image_id = ?").bind(segments[1]).run().catch(() => null);
     await invalidatePublicCache(request, "/api/public/showcase");
     await env.DB.prepare("DELETE FROM gallery_items WHERE id = ?").bind(segments[1]).run();

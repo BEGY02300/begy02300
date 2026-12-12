@@ -14,11 +14,17 @@ export async function onRequest(context) {
   if (!env.DB) return jsonResponse({ error: "Comptes indisponibles" }, 500);
   try {
     const { results } = await env.DB.prepare(
-      "SELECT platform, username, url, category, sort_order, visibility FROM accounts WHERE visibility = 'public' ORDER BY sort_order ASC, created_at ASC"
+      "SELECT platform, username, url, category, sort_order, visibility, image_source, image_id, image_focus_x, image_focus_y FROM accounts WHERE visibility = 'public' ORDER BY sort_order ASC, created_at ASC"
     ).all();
+    // Une image de galerie privée n'est jamais exposée en public (repli monogramme dans la vue).
+    const imageVisibility = new Map();
+    try {
+      const { results: galleryRows } = await env.DB.prepare("SELECT id, visibility FROM gallery_items").all();
+      for (const row of galleryRows || []) if (row && row.id) imageVisibility.set(row.id, row.visibility);
+    } catch { /* images en repli monogramme */ }
     const accounts = (results || [])
       .filter((row) => row && row.visibility === "public")
-      .map((row, i) => publicAccountView(row, i))
+      .map((row, i) => publicAccountView({ ...row, image_public: imageVisibility.get(row.image_id) === "public" }, i))
       .filter(Boolean)
       .sort((a, b) => a.order - b.order);
     // Classes réellement représentées parmi les comptes publics, dans l'ordre

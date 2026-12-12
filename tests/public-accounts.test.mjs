@@ -98,7 +98,7 @@ test("endpoint public : seuls les comptes publics, seuls les champs sûrs, jamai
   assert.ok(!text.includes("http-only"), "une ancienne URL http ne doit pas être exposée");
   const data = JSON.parse(text);
   assert.equal(data.accounts.length, 1);
-  assert.deepEqual(Object.keys(data.accounts[0]).sort(), ["category", "order", "platform", "url", "username"]);
+  assert.deepEqual(Object.keys(data.accounts[0]).sort(), ["category", "image", "order", "platform", "url", "username"]);
   assert.equal(data.accounts[0].order, 1);
 
   const etag = res.headers.get("ETag");
