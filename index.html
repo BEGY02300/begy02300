@@ -17,14 +17,14 @@ try {
   var savedTheme = localStorage.getItem("begy-theme");
   if (savedTheme === "dark" || savedTheme === "light") {
     document.documentElement.setAttribute("data-theme", savedTheme);
-  } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+  } else {
     document.documentElement.setAttribute("data-theme", "dark");
   }
 } catch (e) { /* stockage indisponible : le thème clair par défaut s'applique */ }
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Caveat:wght@400;500;600;700&family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Patrick+Hand&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 /* Thèmes : les jetons du thème clair « papier crème dessiné à la main » sont la base (:root).
    Le thème sombre moderne est défini une seule fois plus bas sous :root[data-theme="dark"]
@@ -57,9 +57,9 @@ try {
   --pat-l: 45%;
   --pat-a: 0.35;
 
-  --font-display: "Caveat", cursive;
-  --font-body: "Patrick Hand", "Segoe Print", cursive;
-  --font-mono: "Patrick Hand", "Segoe Print", cursive;
+  --font-display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --font-body: "Hanken Grotesk", system-ui, sans-serif;
+  --font-mono: "Hanken Grotesk", system-ui, sans-serif;
 
   --fs-small: 0.8125rem;
   --fs-body: 1rem;
@@ -490,6 +490,23 @@ section.block { padding-block: clamp(2.5rem, 6vw, 4.5rem); border-top: 1px solid
   .showcase-card { animation: none; }
   .showcase-card:hover { transform: none; }
 }
+/* Hero compact + canvas iso + sections Phase 6 */
+#hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.55; z-index: 0; }
+.intro-frame > * { position: relative; z-index: 1; }
+.hero-ctas { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+.btn-ghost { background: transparent; color: var(--fg); border: 2px solid var(--fg); }
+.btn-ghost:hover { background: var(--fg); color: var(--bg); }
+.hero-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 1.1rem 0 0; padding: 0; }
+.hero-chips li { font-family: var(--font-mono); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: 0.07em; border: 1px solid var(--line); border-radius: 999px; padding: 0.25rem 0.8rem; color: var(--muted); }
+.competences-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 1.25rem; }
+.competence-col { border: 1px solid var(--line); background: var(--surface); padding: 1.25rem; }
+.competence-col h3 { font-family: var(--font-mono); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); margin: 0 0 1rem; }
+.competence-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+.competence-list li { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; min-width: 0; }
+.competence-list li span:first-child { overflow-wrap: anywhere; }
+.competence-count { font-family: var(--font-mono); color: var(--accent); flex: none; }
+.about-text { max-width: 62ch; font-size: 1.15rem; line-height: 1.6; margin: 0 0 1.5rem; }
+
 footer { border-top: 1px solid var(--line); padding-top: 1.5rem; margin-top: 2.5rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; font-family: var(--font-mono); font-size: var(--fs-small); color: var(--muted); }
 
 /* Première vue : papier crème et contours dessinés à la main.
@@ -504,7 +521,7 @@ body::before { background: var(--bg); }
 main.wrap { max-width: 1280px; }
 .intro-frame {
   position: relative;
-  min-height: min(690px, calc(100svh - 2rem));
+  min-height: 0;
   margin: 1.5rem auto 0;
   padding: 0 1.5rem 1.25rem;
   border: 3px solid var(--fg);
@@ -522,7 +539,7 @@ main.wrap { max-width: 1280px; }
 .top .wrap { max-width: none; padding-block: 0.55rem; }
 .mark {
   color: var(--accent);
-  font-family: "Caveat", cursive;
+  font-family: "Big Shoulders Display", "Arial Narrow", sans-serif;
   font-size: 2rem;
   font-weight: 600;
   letter-spacing: 0;
@@ -545,7 +562,7 @@ main.wrap { max-width: 1280px; }
   text-transform: none;
 }
 .hero {
-  min-height: 540px;
+  min-height: 0;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 0.9fr);
   align-items: center;
   gap: clamp(2rem, 7vw, 6rem);
@@ -565,7 +582,7 @@ main.wrap { max-width: 1280px; }
 .hero .presence .dot { width: 0.75rem; height: 0.75rem; }
 .hero h1 {
   margin-bottom: 0.25rem;
-  font-family: "Caveat", cursive;
+  font-family: "Big Shoulders Display", "Arial Narrow", sans-serif;
   font-size: clamp(3.2rem, 7vw, 5.4rem);
   font-weight: 600;
   letter-spacing: 0;
@@ -581,7 +598,7 @@ main.wrap { max-width: 1280px; }
 .hero .lead {
   max-width: 19ch;
   margin: 0 0 1.5rem;
-  font-family: "Caveat", cursive;
+  font-family: "Big Shoulders Display", "Arial Narrow", sans-serif;
   font-size: clamp(2rem, 4vw, 2.8rem);
   line-height: 1.05;
   font-weight: 500;
@@ -679,13 +696,13 @@ main.wrap { max-width: 1280px; }
 }
 .acct-top .mono-letter { display: none; }
 .acct-top h3 {
-  font-family: "Caveat", cursive;
+  font-family: "Big Shoulders Display", "Arial Narrow", sans-serif;
   font-size: 1.8rem;
   font-weight: 600;
   text-transform: none;
 }
 .acct-user {
-  font-family: "Caveat", cursive;
+  font-family: "Big Shoulders Display", "Arial Narrow", sans-serif;
   font-size: 1.75rem;
 }
 .acct-desc { color: var(--muted); font-size: 1rem; }
@@ -727,7 +744,7 @@ main.wrap { max-width: 1280px; }
 .dots.auto .dot-btn[aria-current="true"] { background: var(--fg); }
 .dots.auto .dot-btn[aria-current="true"]::before { display: none; }
 .block { padding-block: clamp(2rem, 5vw, 3.5rem); }
-.head h2 { font-family: "Caveat", cursive; text-transform: none; }
+.head h2 { font-family: "Big Shoulders Display", "Arial Narrow", sans-serif; text-transform: none; }
 .card, .acct-card, .panel { background-color: var(--surface); }
 
 /* Section Projets : cartes de dépôts GitHub, mêmes jetons que le reste. */
@@ -837,14 +854,17 @@ main.wrap { max-width: 1280px; }
 
 <main class="wrap" id="haut">
   <div class="intro-frame">
+    <canvas id="hero-canvas" aria-hidden="true"></canvas>
     <header class="top">
       <div class="wrap">
         <a class="mark" href="#haut">Begy02300.</a>
         <nav aria-label="Sections">
-          <a href="#projets">Projets</a>
-          <a href="#jeux">Jeux</a>
-          <a href="#comptes">Comptes</a>
-          <a href="#vitrine">Vitrine</a>
+          <a href="#haut">Accueil</a>
+          <a href="#vitrine">Projets</a>
+          <a href="#competences">Compétences</a>
+          <a href="#experiences">Expérimentations</a>
+          <a href="#apropos">À propos</a>
+          <a href="#comptes">Contact</a>
           <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Basculer le thème">Mode sombre</button>
         </nav>
       </div>
@@ -865,10 +885,13 @@ main.wrap { max-width: 1280px; }
 
         </div>
         <span class="location-tag" id="loc"></span>
-        <aside class="card hero-sheet" aria-label="Fiche du joueur">
-          <h2>En bref</h2>
-          <dl id="sheet"></dl>
-        </aside>
+        <div class="hero-ctas">
+          <a class="btn" href="#vitrine">Voir les projets</a>
+          <a class="btn btn-ghost" href="#comptes">Me contacter</a>
+        </div>
+        <ul class="hero-chips" aria-label="Domaines">
+          <li>Code</li><li>IA locale</li><li>Impression 3D</li><li>Jeux</li>
+        </ul>
       </div>
       <aside class="hero-profile" id="hero-profiles" aria-label="Mes profils en ligne" hidden>
         <div class="profile-heading">
@@ -880,30 +903,56 @@ main.wrap { max-width: 1280px; }
     </div>
   </div>
 
-  <section class="block" id="projets" aria-labelledby="projets-titre">
+  <section class="block" id="vitrine" aria-labelledby="vitrine-titre" hidden>
     <div class="head">
       <div>
-        <p class="eyebrow">Code public</p>
-        <h2 id="projets-titre">Mes projets<span class="pt">.</span></h2>
-        <p>Mes dépôts GitHub, en direct via l'API. Le repli statique s'affiche si le réseau ne suit pas.</p>
+        <p class="eyebrow">Vitrine</p>
+        <h2 id="vitrine-titre">Projets<span class="pt">.</span></h2>
+        <p>Code, impression 3D, simulations : les projets en cours et terminés.</p>
       </div>
     </div>
-    <div class="projects-grid" id="projects-grid" aria-live="polite">
-      <p class="projects-message">Chargement de mes dépôts GitHub…</p>
-    </div>
+    <div class="showcase-filters" id="showcase-filters" role="group" aria-label="Filtrer les projets par type" hidden></div>
+    <div class="showcase-grid" id="showcase-grid"></div>
+    <div class="showcase-detail" id="showcase-detail" hidden></div>
   </section>
 
-  <section class="block" id="jeux" aria-labelledby="jeux-titre" hidden>
+  <section class="block" id="competences" aria-labelledby="competences-titre" hidden>
     <div class="head">
       <div>
-        <h2 id="jeux-titre">Mes plateformes</h2>
-        <p>Les comptes sur lesquels je joue. Un clic ouvre le profil.</p>
+        <p class="eyebrow">Savoir-faire</p>
+        <h2 id="competences-titre">Compétences<span class="pt">.</span></h2>
+        <p>Déduites de mes projets et comptes publics affichés ici — rien d’inventé.</p>
       </div>
     </div>
-    <div class="accounts-grid" id="platforms-grid"></div>
+    <div class="competences-grid" id="competences-grid"></div>
   </section>
 
-  <section class="block" id="comptes" aria-labelledby="comptes-titre" hidden>
+  <section class="block" id="experiences" aria-labelledby="experiences-titre" hidden>
+    <div class="head">
+      <div>
+        <p class="eyebrow">Atelier</p>
+        <h2 id="experiences-titre">Expérimentations<span class="pt">.</span></h2>
+        <p>Impressions, essais et images de l’atelier, quand il y en a.</p>
+      </div>
+    </div>
+    <div class="gallery-grid" id="experiences-grid"></div>
+  </section>
+
+  <section class="block" id="apropos" aria-labelledby="apropos-titre">
+    <div class="head">
+      <div>
+        <p class="eyebrow">À propos</p>
+        <h2 id="apropos-titre">En bref<span class="pt">.</span></h2>
+      </div>
+    </div>
+    <p class="about-text" id="about-text"></p>
+    <aside class="card hero-sheet" aria-label="Fiche du joueur">
+      <h2>En bref</h2>
+      <dl id="sheet"></dl>
+    </aside>
+  </section>
+
+<section class="block" id="comptes" aria-labelledby="comptes-titre" hidden>
     <div class="head">
       <div>
         <p class="eyebrow">On se retrouve ?</p>
@@ -922,20 +971,6 @@ main.wrap { max-width: 1280px; }
       </div>
     </div>
   </section>
-
-  <section class="block" id="vitrine" aria-labelledby="vitrine-titre" hidden>
-    <div class="head">
-      <div>
-        <p class="eyebrow">Vitrine</p>
-        <h2 id="vitrine-titre">Projets<span class="pt">.</span></h2>
-        <p>Code, impression 3D, simulations : les projets en cours et terminés.</p>
-      </div>
-    </div>
-    <div class="showcase-filters" id="showcase-filters" role="group" aria-label="Filtrer les projets par type" hidden></div>
-    <div class="showcase-grid" id="showcase-grid"></div>
-    <div class="showcase-detail" id="showcase-detail" hidden></div>
-  </section>
-
 
   <footer>
     <span id="foot-name"></span>
@@ -1044,6 +1079,17 @@ try {
 }
 window.PORTFOLIO_CONFIG.publicAccounts = loadedPublicAccounts || [];
 window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
+/* Profil édité dans le dashboard (settings) : prime sur les défauts de profile.js. */
+try {
+  const profileRes = await fetch("/api/public/status", { cache: "no-store" });
+  if (profileRes.ok) {
+    const profileData = await profileRes.json();
+    const prof = (profileData && profileData.profile) || {};
+    if (prof.name) window.PORTFOLIO_CONFIG.displayName = prof.name;
+    if (prof.slogan) window.PORTFOLIO_CONFIG.bio = prof.slogan;
+    if (prof.location) window.PORTFOLIO_CONFIG.location = prof.location;
+  }
+} catch (e) { /* défauts de profile.js conservés */ }
 
 (function () {
   /* ---------- Réglages ---------- */
@@ -1197,6 +1243,7 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
   renderProjects();
   loadDashboardStatus();
   loadShowcase();
+  loadExperiences();
 
   async function loadDashboardStatus() {
     const el = $("status-note");
@@ -1429,6 +1476,64 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
       };
     }
   }
+  var competencesState = { showcase: null, accounts: null };
+  function tryRenderCompetences() {
+    var section = $("competences"), grid = $("competences-grid");
+    if (!section || !grid) return;
+    if (!competencesState.showcase || !competencesState.accounts) return;
+    var tagCounts = {}, typeCounts = {}, classCounts = {};
+    competencesState.showcase.forEach(function (project) {
+      (project.tags || []).forEach(function (tag) { tagCounts[tag] = (tagCounts[tag] || 0) + 1; });
+      typeCounts[project.type] = (typeCounts[project.type] || 0) + 1;
+    });
+    competencesState.accounts.forEach(function (account) {
+      classCounts[account.category] = (classCounts[account.category] || 0) + 1;
+    });
+    function column(title, entries) {
+      if (!entries.length) return;
+      var col = h("div", { class: "competence-col" });
+      col.appendChild(h("h3", { text: title }));
+      var list = h("ul", { class: "competence-list" });
+      entries.forEach(function (entry) {
+        list.appendChild(h("li", {}, h("span", { text: entry[0] }), h("span", { class: "competence-count", text: String(entry[1]) })));
+      });
+      col.appendChild(list);
+      grid.appendChild(col);
+    }
+    grid.textContent = "";
+    column("Technologies", Object.entries(tagCounts).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 10));
+    column("Types de projets", Object.entries(typeCounts).map(function (e) { return [SHOWCASE_TYPE_LABELS[e[0]] || e[0], e[1]]; }));
+    column("Classes de comptes", Object.entries(classCounts).map(function (e) { return [accountCategoryLabel(e[0]), e[1]]; }));
+    if (grid.children.length) section.hidden = false;
+  }
+  async function loadExperiences() {
+    var section = $("experiences");
+    var grid = $("experiences-grid");
+    if (!section || !grid) return;
+    var items = null;
+    try {
+      var res = await fetch("/api/public/gallery", { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      var data = await res.json();
+      items = Array.isArray(data.items) ? data.items : [];
+      try { localStorage.setItem("begy-public-gallery-v1", JSON.stringify(items)); } catch (e) { /* stockage indisponible */ }
+    } catch (e) {
+      try {
+        var raw = localStorage.getItem("begy-public-gallery-v1");
+        items = raw ? JSON.parse(raw) : null;
+      } catch (err) { items = null; }
+    }
+    if (!items || !items.length) return;
+    grid.textContent = "";
+    items.forEach(function (item) {
+      if (!item || typeof item.imageUrl !== "string") return;
+      var fig = h("figure", { class: "gallery-card" });
+      fig.appendChild(h("img", { src: item.imageUrl, alt: item.caption || "Expérimentation", loading: "lazy" }));
+      if (item.caption) fig.appendChild(h("figcaption", { text: item.caption }));
+      grid.appendChild(fig);
+    });
+    if (grid.children.length) section.hidden = false;
+  }
   async function loadShowcase() {
     var section = $("vitrine");
     if (!section) return;
@@ -1446,13 +1551,16 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
     if (!items || !items.length) return;
     renderShowcase(items);
     section.hidden = false;
+    competencesState.showcase = items;
+    tryRenderCompetences();
   }
-
 
   /* ---------- Hero ---------- */
   $("loc").textContent = CONFIG.location;
   $("name").textContent = CONFIG.displayName;
   $("bio").textContent = CONFIG.bio;
+  var aboutText = $("about-text");
+  if (aboutText) aboutText.textContent = CONFIG.bio;
   $("foot-name").textContent = "© 2026 " + CONFIG.displayName;
   var sheet = $("sheet");
   [
@@ -1526,6 +1634,74 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
   setInterval(function () { if (!document.hidden) loadPresence(); }, 30000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) loadPresence(); });
 
+
+  /* ---------- Hero : grille isométrique animée (canvas 2D léger) ---------- */
+  (function initHeroCanvas() {
+    var canvas = $("hero-canvas");
+    if (!canvas || !canvas.getContext || !canvas.parentElement) return;
+    var ctx = canvas.getContext("2d");
+    var width = 0, height = 0, raf = null, tick = 0;
+    var mouse = { x: 0.7, y: 0.3 };
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function cssVar(name, fallback) {
+      var value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return value || fallback;
+    }
+    function draw() {
+      if (!width || !height) return;
+      ctx.clearRect(0, 0, width, height);
+      var accent = cssVar("--accent", "#22d3ee");
+      var line = cssVar("--line", "#29313b");
+      var step = 56;
+      var offsetX = (mouse.x - 0.5) * 10;
+      var offsetY = (mouse.y - 0.5) * 6;
+      ctx.strokeStyle = line;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var x = -step; x < width + step; x += step) {
+        ctx.moveTo(x + offsetX, 0);
+        ctx.lineTo(x + offsetX, height);
+      }
+      for (var y = 0; y < height + step; y += step) {
+        ctx.moveTo(0, y + offsetY);
+        ctx.lineTo(width, y + offsetY);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      for (var gx = step / 2; gx < width; gx += step) {
+        for (var gy = step / 2; gy < height; gy += step) {
+          var pulse = 0.35 + 0.3 * Math.sin(tick * 0.02 + gx * 0.01 + gy * 0.013);
+          ctx.globalAlpha = Math.max(0.08, Math.min(0.75, pulse));
+          ctx.fillStyle = accent;
+          ctx.beginPath();
+          ctx.arc(gx + offsetX, gy + offsetY, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+    function loop() {
+      if (!document.hidden) { tick += 1; draw(); }
+      raf = requestAnimationFrame(loop);
+    }
+    function resize() {
+      var rect = canvas.parentElement.getBoundingClientRect();
+      width = canvas.width = Math.max(1, Math.floor(rect.width));
+      height = canvas.height = Math.max(1, Math.floor(rect.height));
+      draw();
+    }
+    canvas.parentElement.addEventListener("pointermove", function (event) {
+      var rect = canvas.getBoundingClientRect();
+      if (rect.width && rect.height) {
+        mouse.x = (event.clientX - rect.left) / rect.width;
+        mouse.y = (event.clientY - rect.top) / rect.height;
+      }
+    });
+    resize();
+    window.addEventListener("resize", resize);
+    if (reduce) { draw(); } else { raf = requestAnimationFrame(loop); }
+  })();
 
   /* ---------- Comptes publics (table D1 via /api/public/accounts) ---------- */
   var FALLBACK_ACCOUNT_GROUPS = [
@@ -1753,6 +1929,8 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
     if (comptes) comptes.hidden = false;
     if (filter) filter.addEventListener("input", function () { renderAccountGroups(filter.value); });
     renderAccountGroups("");
+    competencesState.accounts = publicAccounts;
+    tryRenderCompetences();
   }
   renderPublicAccounts();
   /* Navigation : surbrillance de la section visible dans les pilules du haut. */

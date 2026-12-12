@@ -11,7 +11,7 @@ export function renderAdminPage(nonce) {
 <meta name="robots" content="noindex, nofollow">
 <title>Dashboard privé — BEGY02300</title>
 <style nonce="${nonce}">
-:root { color-scheme: dark; --bg:#0d1117; --panel:#131a24; --ink:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --bad:#f26b6b; --line:#30363d; }
+:root { color-scheme: dark; --bg:#070b10; --panel:#0d1319; --surface:#0d1319; --ink:#e8eef4; --fg:#e8eef4; --muted:#8fa3b5; --accent:#22d3ee; --ok:#34d399; --warn:#fbbf24; --bad:#f26b6b; --line:#1e293b; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; line-height:1.55; }
 main { max-width:880px; margin:0 auto; padding:28px 18px 80px; }
@@ -38,6 +38,36 @@ code, pre { font-family:ui-monospace,Consolas,monospace; }
 pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:10px; padding:14px; overflow-x:auto; }
 .small { font-size:.88rem; color:var(--muted); }
 .hidden { display:none !important; }
+.admin-shell { display:grid; grid-template-columns:240px minmax(0,1fr); gap:22px; align-items:start; }
+.admin-side { position:sticky; top:12px; display:flex; flex-direction:column; gap:16px; }
+.admin-brand { font-weight:800; font-size:1.05rem; }
+.admin-brand span { display:block; color:var(--muted); font-weight:400; font-size:.8rem; }
+.admin-side nav { display:flex; flex-direction:column; gap:6px; }
+.admin-side nav a { border:1px solid var(--line); border-radius:10px; padding:9px 12px; color:var(--ink); text-decoration:none; font-weight:700; }
+.admin-side nav a:hover, .admin-side nav a.is-active { border-color:var(--accent); color:var(--accent); }
+.admin-topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
+.crumb { color:var(--muted); margin:0; }
+.crumb strong { color:var(--ink); }
+.overview-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+.stat-card { border:1px solid var(--line); border-radius:12px; padding:14px; background:#0a0f16; }
+.stat-num { font-size:1.5rem; font-weight:800; color:var(--accent); line-height:1.1; }
+.stat-label { color:var(--muted); font-size:.85rem; margin-top:4px; }
+.admin-shortcuts { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.admin-shortcuts a { border:1px solid var(--line); border-radius:999px; padding:6px 12px; color:var(--ink); text-decoration:none; font-weight:700; }
+.admin-shortcuts a:hover { border-color:var(--accent); color:var(--accent); }
+.req { color:var(--bad); }
+.competences-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+.competence-col { border:1px solid var(--line); border-radius:12px; padding:14px; background:#0a0f16; }
+.competence-col h3 { margin:0 0 10px; font-size:.85rem; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); }
+.competence-list { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.competence-list li { display:flex; justify-content:space-between; gap:12px; }
+.competence-count { color:var(--accent); font-weight:700; }
+@media (max-width:900px) {
+  .admin-shell { grid-template-columns:1fr; }
+  .admin-side { position:static; }
+  .admin-side nav { flex-direction:row; overflow-x:auto; padding-bottom:4px; }
+  .admin-side nav a { flex:none; }
+}
 .item.drag-over { outline:2px solid var(--accent); outline-offset:4px; }
 .item.dragging { opacity:.45; }
 .preview-card { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; overflow-wrap:anywhere; }
@@ -93,15 +123,62 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 </section>
 
 <div id="dashboard-view" class="hidden">
-<nav class="admin-nav" aria-label="Sections du dashboard">
+<div class="admin-shell">
+<aside class="admin-side">
+<div class="admin-brand">BEGY Admin<span>begy02300-8dv.pages.dev</span></div>
+<nav aria-label="Modules du dashboard">
+<a href="#admin-overview">Vue d'ensemble</a>
+<a href="#admin-profil">Profil</a>
 <a href="#admin-presence">Présence</a>
 <a href="#admin-classes">Classes</a>
 <a href="#admin-comptes">Comptes</a>
+<a href="#admin-competences">Compétences</a>
+<a href="#admin-projets">Projets</a>
 <a href="#admin-vitrine">Vitrine</a>
 <a href="#admin-galerie">Galerie</a>
 <a href="#admin-securite">Sécurité</a>
 </nav>
-<section>
+<button type="button" id="logout-btn">Se déconnecter</button>
+</aside>
+<div class="admin-content">
+<div class="admin-topbar">
+<p class="crumb">Dashboard / <strong id="crumb-current">Vue d'ensemble</strong></p>
+<span id="admin-loading" class="small" role="status"></span>
+</div>
+
+<section id="admin-overview">
+<h2>Vue d'ensemble</h2>
+<div class="overview-stats" id="overview-stats"></div>
+<div class="card">
+<h3>Dernières actions</h3>
+<div id="overview-audit" class="small">Chargement…</div>
+<div class="admin-shortcuts">
+<a href="#admin-comptes">Ajouter un compte</a>
+<a href="#admin-vitrine">Créer un projet</a>
+<a href="#admin-classes">Gérer les classes</a>
+<a href="#admin-presence">Régler la présence</a>
+</div>
+</div>
+</section>
+
+<section id="admin-profil">
+<h2>Profil</h2>
+<div class="card">
+<form id="profile-form">
+<label>Nom affiché *</label>
+<input name="name" required maxlength="60" placeholder="Auguste">
+<label>Slogan</label>
+<input name="slogan" maxlength="160" placeholder="Je crée, je teste, je recommence.">
+<p class="small">Le slogan est la phrase courte affichée sous ton nom sur le site public.</p>
+<label>Localisation</label>
+<input name="location" maxlength="80" placeholder="France">
+<button type="submit" class="primary" id="profile-save">Enregistrer le profil</button>
+<p class="small">Ces informations sont sauvegardées dans la base et lues par le site public (repli sur les valeurs par défaut du code si un champ est vide).</p>
+</form>
+</div>
+</section>
+
+<section id="admin-statut">
 <h2>Statut du moment</h2>
 <div class="card">
 <label for="status-text">Texte court affiché sur le site public (140 caractères max)</label>
@@ -198,7 +275,15 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 <div id="account-list" class="card"></div>
 </section>
 
-<section>
+<section id="admin-competences">
+<h2>Compétences</h2>
+<div class="card">
+<p class="small">Calculé automatiquement depuis tes projets et comptes déjà saisis (tags, types de projets, classes) — aucune compétence inventée ici.</p>
+<div id="skills-lists"></div>
+</div>
+</section>
+
+<section id="admin-projets">
 <h2>Projets</h2>
 <div id="project-list" class="card"></div>
 <div id="project-hidden" class="card"></div>
@@ -270,8 +355,8 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 <button type="button" id="revoke-btn" class="danger">Déconnecter toutes les sessions</button>
 </div>
 </section>
-
-<button type="button" id="logout-btn">Se déconnecter</button>
+</div>
+</div>
 </div>
 </main>
 
@@ -342,6 +427,11 @@ function el(tag, text) {
 function field(labelText, input) {
   const wrap = el("div");
   const label = el("label", labelText);
+  if (input && input.required) {
+    const req = el("span", " *");
+    req.className = "req";
+    label.appendChild(req);
+  }
   label.appendChild(input);
   wrap.appendChild(label);
   return wrap;
@@ -439,8 +529,124 @@ $("logout-btn").addEventListener("click", async () => {
   location.reload();
 });
 
+let dashboardDirty = false;
+function fillProfile(p) {
+  const form = $("profile-form");
+  if (!form || !p) return;
+  form.elements.name.value = p.name || "";
+  form.elements.slogan.value = p.slogan || "";
+  form.elements.location.value = p.location || "";
+}
+function renderOverview(accounts, classes, presence, projects, gallery, security) {
+  const stats = $("overview-stats");
+  if (!stats) return;
+  const publics = accounts.filter((a) => a.visibility === "public").length;
+  const visibleProjects = projects.filter((p) => p.visible !== false).length;
+  const cards = [
+    [String(accounts.length), "Comptes (" + publics + " publics)"],
+    [String(classes.length), "Classes"],
+    [String(visibleProjects) + "/" + String(projects.length), "Projets visibles"],
+    [String(gallery?.storage?.count ?? 0), "Images (" + (((gallery?.storage?.totalBytes || 0) / 1048576).toFixed(2)) + " Mio)"],
+    [presence?.enabled === false ? "Coupée" : "Active", "Présence Discord"],
+  ];
+  stats.textContent = "";
+  for (const [num, label] of cards) {
+    const card = el("div");
+    card.className = "stat-card";
+    card.appendChild(el("div", num));
+    card.firstChild.className = "stat-num";
+    const lab = el("div", label);
+    lab.className = "stat-label";
+    card.appendChild(lab);
+    stats.appendChild(card);
+  }
+  const auditEl = $("overview-audit");
+  if (auditEl) {
+    auditEl.textContent = "";
+    const entries = (security?.auditLog || []).slice(0, 5);
+    if (!entries.length) auditEl.appendChild(el("p", "Aucune action récente."));
+    for (const entry of entries) {
+      const when = entry.created_at ? new Date(entry.created_at).toLocaleString("fr-FR") : "";
+      auditEl.appendChild(el("p", when + " — " + entry.event + (entry.detail ? " (" + entry.detail + ")" : "")));
+    }
+  }
+}
+function renderSkillsAdmin() {
+  const box = $("skills-lists");
+  if (!box) return;
+  box.textContent = "";
+  const tagCounts = {}, typeCounts = {}, classCounts = {};
+  for (const proj of showcaseState || []) {
+    for (const tag of proj.tags || []) tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+    typeCounts[proj.type] = (typeCounts[proj.type] || 0) + 1;
+  }
+  for (const acc of accountState || []) classCounts[acc.category] = (classCounts[acc.category] || 0) + 1;
+  function column(title, entries) {
+    if (!entries.length) return;
+    const col = el("div");
+    col.className = "competence-col";
+    col.appendChild(el("h3", title));
+    const list = el("ul");
+    list.className = "competence-list";
+    for (const [label, n] of entries) {
+      const li = el("li");
+      li.appendChild(el("span", label));
+      const count = el("span", String(n));
+      count.className = "competence-count";
+      li.appendChild(count);
+      list.appendChild(li);
+    }
+    col.appendChild(list);
+    grid.appendChild(col);
+  }
+  const grid = el("div");
+  grid.className = "competences-grid";
+  box.appendChild(grid);
+  column("Technologies", Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 10));
+  column("Types de projets", Object.entries(typeCounts));
+  column("Classes de comptes", Object.entries(classCounts).map(([k, v]) => [classLabel(k), v]));
+  if (!grid.querySelector(".competence-col")) {
+    box.appendChild(el("p", "Ajoute des projets et des comptes pour voir les compétences calculées ici."));
+  }
+}
+document.addEventListener("input", (event) => {
+  if (event.target && event.target.closest && event.target.closest("#dashboard-view")) dashboardDirty = true;
+});
+window.addEventListener("beforeunload", (event) => {
+  if (dashboardDirty) { event.preventDefault(); event.returnValue = ""; }
+});
+document.querySelectorAll(".admin-side nav a").forEach((link) => {
+  link.addEventListener("click", () => {
+    const current = document.getElementById("crumb-current");
+    if (current) current.textContent = link.textContent.trim();
+    document.querySelectorAll(".admin-side nav a").forEach((a) => a.classList.remove("is-active"));
+    link.classList.add("is-active");
+  });
+});
+$("profile-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  const button = $("profile-save");
+  button.disabled = true;
+  const oldLabel = button.textContent;
+  button.textContent = "Enregistrement…";
+  try {
+    await api("/api/admin/profile", { method: "PUT", body: JSON.stringify(data) });
+    showMsg("Profil enregistré.");
+    dashboardDirty = false;
+  } catch (err) {
+    showMsg("Profil refusé : " + err.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = oldLabel;
+  }
+});
+
 async function loadAll() {
-  const [accounts, status, projects, overrides, gallery, security, classes, presence, showcase] = await Promise.all([
+  const loadingEl = $("admin-loading");
+  if (loadingEl) loadingEl.textContent = "Chargement…";
+  const [accounts, status, projects, overrides, gallery, security, classes, presence, showcase, profile] = await Promise.all([
     api("/api/admin/accounts"),
     api("/api/admin/status"),
     api("/api/public/projects").catch(() => ({ repositories: [] })),
@@ -450,6 +656,7 @@ async function loadAll() {
     api("/api/admin/classes"),
     api("/api/admin/presence"),
     api("/api/admin/showcase"),
+    api("/api/admin/profile").catch(() => ({})),
   ]);
   $("status-text").value = status.text || "";
   classesState = classes.classes || [];
@@ -462,6 +669,11 @@ async function loadAll() {
   renderClasses(classesState);
   fillPresence(presence);
   renderShowcase(showcase.projects || [], gallery.items || [], gallery.storage);
+  fillProfile(profile);
+  renderOverview(accounts.accounts || [], classes.classes || [], presence, showcase.projects || [], gallery, security);
+  renderSkillsAdmin();
+  if (loadingEl) loadingEl.textContent = "";
+  dashboardDirty = false;
   renderProjects(projects.repositories || [], overrides.overrides || []);
   renderGallery(gallery.items || [], gallery.storage);
   renderSecurity(security);
