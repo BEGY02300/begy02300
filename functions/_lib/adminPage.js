@@ -56,6 +56,14 @@ pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:1
 .item:hover { border-color:#3d4756; }
 input:focus, select:focus, textarea:focus { border-color:var(--accent); }
 .account-image-preview { width:100%; height:120px; object-fit:cover; border:1px solid var(--line); border-radius:10px; margin-top:8px; background:#0d1117; }
+.crop-box { position:relative; height:120px; border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-top:8px; background:#0d1117; touch-action:none; cursor:crosshair; }
+.crop-box[hidden] { display:none; }
+.crop-box img { width:100%; height:100%; object-fit:cover; display:block; }
+.crop-marker { position:absolute; width:22px; height:22px; border:2px solid #fff; border-radius:50%; background:rgb(88 166 255 / .9); transform:translate(-50%,-50%); pointer-events:none; box-shadow:0 0 0 2px rgb(0 0 0 / .35); }
+.admin-nav { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:8px; padding:10px 0; background:var(--bg); }
+.admin-nav a { border:1px solid var(--line); border-radius:999px; padding:6px 12px; color:var(--ink); text-decoration:none; font-weight:700; }
+.admin-nav a:hover { border-color:var(--accent); color:var(--accent); }
+section[id] { scroll-margin-top:64px; }
 input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 </style>
 </head>
@@ -85,6 +93,14 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 </section>
 
 <div id="dashboard-view" class="hidden">
+<nav class="admin-nav" aria-label="Sections du dashboard">
+<a href="#admin-presence">Présence</a>
+<a href="#admin-classes">Classes</a>
+<a href="#admin-comptes">Comptes</a>
+<a href="#admin-vitrine">Vitrine</a>
+<a href="#admin-galerie">Galerie</a>
+<a href="#admin-securite">Sécurité</a>
+</nav>
 <section>
 <h2>Statut du moment</h2>
 <div class="card">
@@ -94,7 +110,7 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 </div>
 </section>
 
-<section>
+<section id="admin-presence">
 <h2>Présence Discord</h2>
 <div class="card">
 <p class="small">Le site interroge Lanyard via le serveur (cache 20 s, mise à jour toutes les 30 s quand l’onglet est visible). Limites à connaître : ta présence est lisible publiquement par n’importe qui connaît ton ID Discord, et elle n’apparaît que si Discord est ouvert avec le statut public.</p>
@@ -116,7 +132,7 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 </div>
 </section>
 
-<section>
+<section id="admin-classes">
 <h2>Classes</h2>
 <div class="card">
 <form id="class-add">
@@ -129,7 +145,7 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 </div>
 </section>
 
-<section>
+<section id="admin-comptes">
 <h2>Comptes</h2>
 <p class="small">Les comptes marqués « public » alimentent la section Comptes du site. Ce dashboard ne stocke **jamais** de mot de passe ni de code de récupération : garde-les dans ton gestionnaire de mots de passe.</p>
 <form id="account-add" class="card">
@@ -153,8 +169,8 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 <div><label>Recadrage horizontal (auto = 50)</label><input type="range" name="imageFocusX" id="add-focus-x" min="0" max="100" value="50"></div>
 <div><label>Recadrage vertical (auto = 50)</label><input type="range" name="imageFocusY" id="add-focus-y" min="0" max="100" value="50"></div>
 </div>
-<img id="add-image-preview" class="account-image-preview" alt="Aperçu du recadrage de l'image du lien" hidden>
-<p class="small">Auto = centre (50/50) ; manuel = curseurs. Une image privée de la galerie n’est pas affichée sur le site public (monogramme à la place).</p>
+<div class="crop-box" id="add-crop-box" hidden><img id="add-image-preview" alt="Aperçu visuel du recadrage de l'image du lien"><div class="crop-marker" id="add-crop-marker" aria-hidden="true"></div></div>
+<p class="small">Auto = centre (50/50) ; manuel = glisse le repère bleu sur l’image (les curseurs suivent). Une image privée de la galerie n’est pas affichée sur le site public (monogramme à la place).</p>
 <label>Notes privées (jamais affichées)</label>
 <textarea name="notes" maxlength="500"></textarea>
 <button type="submit" class="primary">Ajouter le compte</button>
@@ -188,7 +204,7 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 <div id="project-hidden" class="card"></div>
 </section>
 
-<section>
+<section id="admin-vitrine">
 <h2>Vitrine de projets</h2>
 <p class="small">Les dépôts GitHub publics arrivent automatiquement ci-dessous : enrichis-les (résumé, description, liens, épinglé…) ou masque-les. Tu peux aussi créer des projets entièrement à la main (par exemple une impression 3D). Pour les images : téléverse-les d’abord dans la Galerie plus bas, puis choisis-les ici comme couverture ou galerie du projet.</p>
 <form id="showcase-add" class="card">
@@ -216,7 +232,7 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 <div id="showcase-list" class="card"></div>
 </section>
 
-<section>
+<section id="admin-galerie">
 <h2>Galerie — impressions 3D</h2>
 <form id="gallery-add" class="card">
 <label>Image (redimensionnée en WebP max 1600 px dans le navigateur, EXIF retirés, 2 Mo max)</label>
@@ -239,7 +255,7 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 </div>
 </section>
 
-<section>
+<section id="admin-securite">
 <h2>Sécurité</h2>
 <div class="card">
 <h3>Appareils enregistrés</h3>
@@ -533,9 +549,40 @@ function buildImageControls(acc, usernameInput) {
   const focusY = document.createElement("input");
   focusY.type = "range"; focusY.min = "0"; focusY.max = "100"; focusY.value = String(acc.imageFocusY ?? acc.image_focus_y ?? 50);
   const preview = document.createElement("img");
-  preview.className = "account-image-preview";
-  preview.alt = "Aperçu du recadrage de l'image du lien";
-  const refresh = () => updateImagePreview(preview, source, gallerySel, focusX, focusY, usernameInput ? usernameInput.value : (acc.username || ""));
+  preview.alt = "Aperçu visuel du recadrage de l'image du lien";
+  const previewWrap = el("div");
+  previewWrap.className = "crop-box";
+  const marker = el("div");
+  marker.className = "crop-marker";
+  marker.setAttribute("aria-hidden", "true");
+  previewWrap.append(preview, marker);
+  const syncMarker = () => {
+    preview.style.objectPosition = focusX.value + "% " + focusY.value + "%";
+    marker.style.left = focusX.value + "%";
+    marker.style.top = focusY.value + "%";
+  };
+  const refresh = () => {
+    updateImagePreview(preview, source, gallerySel, focusX, focusY, usernameInput ? usernameInput.value : (acc.username || ""));
+    previewWrap.hidden = preview.hidden;
+    syncMarker();
+  };
+  let cropDragging = false;
+  const moveCrop = (event) => {
+    const rect = previewWrap.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    focusX.value = String(Math.min(100, Math.max(0, Math.round((event.clientX - rect.left) / rect.width * 100))));
+    focusY.value = String(Math.min(100, Math.max(0, Math.round((event.clientY - rect.top) / rect.height * 100))));
+    syncMarker();
+  };
+  previewWrap.addEventListener("pointerdown", (event) => {
+    if (preview.hidden) return;
+    cropDragging = true;
+    try { previewWrap.setPointerCapture(event.pointerId); } catch (e) { /* pointeur souris standard */ }
+    moveCrop(event);
+  });
+  previewWrap.addEventListener("pointermove", (event) => { if (cropDragging) moveCrop(event); });
+  previewWrap.addEventListener("pointerup", () => { cropDragging = false; });
+  previewWrap.addEventListener("pointercancel", () => { cropDragging = false; });
   for (const control of [source, gallerySel, focusX, focusY]) {
     control.addEventListener("input", refresh);
     control.addEventListener("change", refresh);
@@ -545,7 +592,7 @@ function buildImageControls(acc, usernameInput) {
   row.className = "row";
   row.append(field("Image du lien", source), field("Image uploadée", gallerySel), field("Recadrage horizontal (auto = 50)", focusX), field("Recadrage vertical (auto = 50)", focusY));
   wrap.appendChild(row);
-  wrap.appendChild(preview);
+  wrap.appendChild(previewWrap);
   refresh();
   return {
     node: wrap,
@@ -571,7 +618,15 @@ function populateAddGallerySelect() {
 function updateAddImagePreview() {
   const form = $("account-add");
   if (!form || !form.elements.imageSource) return;
-  updateImagePreview($("add-image-preview"), form.elements.imageSource, form.elements.imageId, $("add-focus-x"), $("add-focus-y"), form.elements.username ? form.elements.username.value : "");
+  const img = $("add-image-preview");
+  updateImagePreview(img, form.elements.imageSource, form.elements.imageId, $("add-focus-x"), $("add-focus-y"), form.elements.username ? form.elements.username.value : "");
+  const box = $("add-crop-box");
+  const marker = $("add-crop-marker");
+  if (box) box.hidden = img.hidden;
+  if (marker) {
+    marker.style.left = $("add-focus-x").value + "%";
+    marker.style.top = $("add-focus-y").value + "%";
+  }
 }
 const ACCOUNT_CATEGORY_LABELS = { jeux: "Jeux", dev: "Dev", reseaux: "Réseaux", autre: "Autre" };
 function cleanSeg(value) {
@@ -869,6 +924,26 @@ $("account-paste").addEventListener("change", applyPasteToForm);
 $("account-add").addEventListener("input", renderAccountPreview);
 $("account-add").addEventListener("input", updateAddImagePreview);
 $("account-add").addEventListener("change", updateAddImagePreview);
+(function attachAddCropDrag() {
+  const box = $("add-crop-box");
+  if (!box) return;
+  let dragging = false;
+  const move = (event) => {
+    const rect = box.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    $("add-focus-x").value = String(Math.min(100, Math.max(0, Math.round((event.clientX - rect.left) / rect.width * 100))));
+    $("add-focus-y").value = String(Math.min(100, Math.max(0, Math.round((event.clientY - rect.top) / rect.height * 100))));
+    updateAddImagePreview();
+  };
+  box.addEventListener("pointerdown", (event) => {
+    dragging = true;
+    try { box.setPointerCapture(event.pointerId); } catch (e) { /* souris standard */ }
+    move(event);
+  });
+  box.addEventListener("pointermove", (event) => { if (dragging) move(event); });
+  box.addEventListener("pointerup", () => { dragging = false; });
+  box.addEventListener("pointercancel", () => { dragging = false; });
+})();
 $("bulk-add").addEventListener("click", async () => {
   const text = $("account-paste").value;
   if (!text.trim()) { showMsg("Colle d’abord des URL dans la zone ci-dessus, une par ligne.", true); return; }
@@ -1116,6 +1191,13 @@ function renderShowcase(projects, galleryItems, storage) {
     const coverNone = document.createElement("option");
     coverNone.value = ""; coverNone.textContent = "Aucune";
     cover.appendChild(coverNone);
+    if (proj.sourceRepo) {
+      const autoOpt = document.createElement("option");
+      autoOpt.value = "auto:github";
+      autoOpt.textContent = "Automatique (aperçu GitHub)";
+      if (proj.coverImageId === "auto:github") autoOpt.selected = true;
+      cover.appendChild(autoOpt);
+    }
     for (const img of allImages) {
       const opt = document.createElement("option");
       opt.value = img.id;

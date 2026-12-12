@@ -467,6 +467,29 @@ section.block { padding-block: clamp(2.5rem, 6vw, 4.5rem); border-top: 1px solid
   .class-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.9rem; }
   .class-tab { flex: none; }
 }
+/* Grille isometrique discrete + animations sobres (inspire de la capture iso, sans 3D lourde) */
+#vitrine, #comptes { position: relative; }
+#vitrine::before, #comptes::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px),
+    radial-gradient(circle, var(--accent) 1.5px, transparent 2px);
+  background-size: 56px 56px, 56px 56px, 56px 56px;
+  background-position: 0 0, 0 0, 28px 28px;
+  mask-image: radial-gradient(ellipse at 72% 12%, black, transparent 72%);
+  -webkit-mask-image: radial-gradient(ellipse at 72% 12%, black, transparent 72%);
+}
+#vitrine > *, #comptes > * { position: relative; z-index: 1; }
+@keyframes cardIn { from { opacity: 0; transform: translateY(14px); } }
+.showcase-card { animation: cardIn 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--k, 0) * 60ms); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s; }
+.showcase-card:hover { transform: translateY(-4px); box-shadow: 0 18px 36px -18px rgb(0 0 0 / 0.45); }
+.class-preview { transition: opacity 0.25s ease; }
+.class-link { transition: background 0.2s ease, transform 0.2s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .showcase-card { animation: none; }
+  .showcase-card:hover { transform: none; }
+}
 footer { border-top: 1px solid var(--line); padding-top: 1.5rem; margin-top: 2.5rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; font-family: var(--font-mono); font-size: var(--fs-small); color: var(--muted); }
 
 /* Première vue : papier crème et contours dessinés à la main.
@@ -1231,7 +1254,7 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
         type: SHOWCASE_TYPE_LABELS[item.type] ? item.type : "autre",
         tags: Array.isArray(item.tags) ? item.tags.map(function (t) { return String(t || "").trim().slice(0, 40); }).filter(Boolean).slice(0, 20) : [],
         status: SHOWCASE_STATUS_LABELS[item.status] ? item.status : "en-cours",
-        coverUrl: coverUrl.startsWith("/api/gallery/") ? coverUrl : null,
+        coverUrl: coverUrl.startsWith("/api/gallery/") || /^https:\/\/opengraph\.githubassets\.com\//.test(coverUrl) ? coverUrl : null,
         images: images,
         links: links,
         pinned: Boolean(item.pinned)
@@ -1366,10 +1389,11 @@ window.PORTFOLIO_CONFIG.publicClasses = loadedPublicClasses || [];
     var projects = showcaseAll.filter(function (project) {
       return showcaseFilter === "tous" || project.type === showcaseFilter;
     });
-    projects.forEach(function (project) {
+    projects.forEach(function (project, projectIndex) {
       var card = h("article", { class: "showcase-card" + (project.pinned ? " featured" : "") });
+      card.style.setProperty("--k", String(projectIndex));
       if (project.coverUrl) {
-        card.appendChild(h("img", { class: "showcase-cover", src: project.coverUrl, alt: "Couverture du projet " + project.title, loading: "lazy" }));
+        card.appendChild(h("img", { class: "showcase-cover", src: project.coverUrl, alt: "Couverture du projet " + project.title, loading: projectIndex < 3 ? "eager" : "lazy" }));
       }
       var badges = h("div", { class: "showcase-badges" },
         h("span", { class: "showcase-badge", text: SHOWCASE_TYPE_LABELS[project.type] }),
