@@ -1,19 +1,33 @@
-// Statut du moment écrit depuis le dashboard (texte court public).
+// Statut du moment + profil public, écrits depuis le dashboard (table settings).
+// Le profil stocké prime sur les valeurs par défaut de profile.js côté site ;
+// les champs vides retombent sur ces défauts (jamais de texte inventé ici).
 import { jsonResponse } from "../../_lib/util.js";
 
 export async function onRequest(context) {
   const { request, env } = context;
   if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405);
-  if (!env.DB) return jsonResponse({ text: null });
+  const empty = { text: null, profile: { name: null, slogan: null, location: null } };
+  if (!env.DB) return jsonResponse(empty);
   try {
-    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'status_text'").first();
-    const text = row?.value?.trim() ? row.value : null;
+    const { results } = await env.DB.prepare(
+      "SELECT key, value FROM settings WHERE key IN ('status_text', 'profile_name', 'profile_slogan', 'profile_location')"
+    ).all();
+    const map = {};
+    for (const row of results || []) map[row.key] = row.value;
+    const clean = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
     return jsonResponse(
-      { text },
+      {
+        text: clean(map.status_text),
+        profile: {
+          name: clean(map.profile_name),
+          slogan: clean(map.profile_slogan),
+          location: clean(map.profile_location),
+        },
+      },
       200,
       { "Cache-Control": "public, max-age=60" }
     );
   } catch {
-    return jsonResponse({ text: null });
+    return jsonResponse(empty);
   }
 }

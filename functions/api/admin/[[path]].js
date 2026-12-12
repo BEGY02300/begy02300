@@ -726,6 +726,29 @@ export async function onRequest(context) {
     return jsonResponse(next);
   }
 
+  // --- Profil public (nom, slogan, lieu : lus par le site via /api/public/status) ---
+  if (route === "profile" && request.method === "GET") {
+    const map = await getSettingsMap(env.DB);
+    return jsonResponse({
+      name: map.profile_name || "",
+      slogan: map.profile_slogan || "",
+      location: map.profile_location || "",
+    });
+  }
+  if (route === "profile" && request.method === "PUT") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    const name = String(body?.name || "").trim().slice(0, 60);
+    const slogan = String(body?.slogan || "").trim().slice(0, 160);
+    const location = String(body?.location || "").trim().slice(0, 80);
+    if (!name) return jsonResponse({ error: "Le nom affiché est requis" }, 400);
+    await setSetting(env.DB, "profile_name", name);
+    await setSetting(env.DB, "profile_slogan", slogan);
+    await setSetting(env.DB, "profile_location", location);
+    await audit(env.DB, request, "profile_updated", name);
+    return jsonResponse({ name, slogan, location });
+  }
+
   // --- Statut du moment ---
   if (route === "status" && request.method === "GET") {
     const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'status_text'").first();
