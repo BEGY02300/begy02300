@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rendu 3D — Hors écran</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<script type="module">
+import * as THREE from "../node_modules/three/build/three.module.js";
+import { buildPlane, buildCar } from "./models.js";
+
+const params = new URLSearchParams(location.search);
+const kind = params.get("kind") || "plane";
+const angle = params.get("angle") || "threequarter";
+
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(1200, 800);
+renderer.setClearColor(0x000000, 0);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+
+// Lumière unique venant du haut-gauche.
+const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+sun.position.set(-6, 10, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -6;
+sun.shadow.camera.right = 6;
+sun.shadow.camera.top = 6;
+sun.shadow.camera.bottom = -6;
+scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x1a2430, 0.85));
+
+const model = kind === "car" ? buildCar(THREE) : buildPlane(THREE);
+const box = new THREE.Box3().setFromObject(model);
+const center = box.getCenter(new THREE.Vector3());
+model.position.sub(center);
+if (kind === "car") model.position.y += (box.max.y - box.min.y) / 2 - center.y + box.min.y * 0;
+scene.add(model);
+
+if (kind === "car") {
+  model.position.y = -box.min.y;
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(30, 30),
+    new THREE.ShadowMaterial({ opacity: 0.22 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = 0.01;
+  ground.receiveShadow = true;
+  scene.add(ground);
+}
+
+const frustumWidth = kind === "car" ? 6.4 : 8.8;
+const aspect = 1200 / 800;
+const camera = new THREE.OrthographicCamera(
+  (-frustumWidth * aspect) / 2,
+  (frustumWidth * aspect) / 2,
+  frustumWidth / 2,
+  -frustumWidth / 2,
+  0.1,
+  100
+);
+// Correction : la hauteur utile est frustumWidth / aspect.
+camera.top = frustumWidth / aspect / 2;
+camera.bottom = -frustumWidth / aspect / 2;
+camera.left = -frustumWidth / 2;
+camera.right = frustumWidth / 2;
+camera.updateProjectionMatrix();
+
+const dirs = {
+  profile: [0, 0.14, 1],
+  front: [1, 0.14, 0.02],
+  threequarter: [0.62, 0.4, 0.85],
+};
+const dir = dirs[angle] || dirs.threequarter;
+const v = new THREE.Vector3(...dir).normalize().multiplyScalar(16);
+camera.position.copy(v);
+camera.lookAt(0, 0, 0);
+
+renderer.render(scene, camera);
+window.__ready = true;
+</script>
+</body>
+</html>
