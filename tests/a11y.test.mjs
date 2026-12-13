@@ -28,7 +28,7 @@ const dark = themeBlock(":root {");
 const light = themeBlock(':root[data-theme="light"]');
 
 const SURFACES = ["bg", "bg-soft", "surface", "surface-2", "surface-3"];
-const FOREGROUNDS = ["ink", "muted", "faint", "accent", "ok", "warn", "bad"];
+const FOREGROUNDS = ["ink", "muted", "faint", "ok", "warn", "bad"];
 
 function channel(value) {
   const c = value / 255;
@@ -45,23 +45,56 @@ function contrast(a, b) {
   return (high + 0.05) / (low + 0.05);
 }
 
+function mixHex(a, b, weightA) {
+  const toRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [ra, rb] = [toRgb(a), toRgb(b)];
+  return "#" + ra
+    .map((value, index) => Math.round(value * weightA + rb[index] * (1 - weightA)))
+    .map((value) => value.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+// Le thème clair fond l'accent choisi dans l'encre (35 %) : la couleur effective
+// est recalculée ici, comme le fait `color-mix()` dans le navigateur.
+function accentFor(name, theme) {
+  return name === "clair" ? mixHex(theme["accent-raw"], theme.ink, 0.35) : theme["accent-raw"];
+}
+
 for (const [name, theme] of [["sombre", dark], ["clair", light]]) {
   test(`contrastes AA (${name}) : texte lisible sur toutes les surfaces`, () => {
+    const accent = accentFor(name, theme);
+    const foregrounds = { ...Object.fromEntries(FOREGROUNDS.map((key) => [key, theme[key]])), accent };
     for (const surface of SURFACES) {
       assert.ok(theme[surface], `--${surface} manquant`);
-      for (const foreground of FOREGROUNDS) {
-        assert.ok(theme[foreground], `--${foreground} manquant`);
-        const ratio = contrast(theme[foreground], theme[surface]);
+      for (const [foreground, value] of Object.entries(foregrounds)) {
+        assert.ok(value, `--${foreground} manquant`);
+        const ratio = contrast(value, theme[surface]);
         assert.ok(
           ratio >= 4.5,
-          `--${foreground} (${theme[foreground]}) sur --${surface} (${theme[surface]}) : ${ratio.toFixed(2)}:1 < 4,5:1`,
+          `--${foreground} (${value}) sur --${surface} (${theme[surface]}) : ${ratio.toFixed(2)}:1 < 4,5:1`,
         );
       }
     }
-    const button = contrast(theme["accent-ink"], theme.accent);
+    const button = contrast(theme["accent-ink"], accent);
     assert.ok(button >= 4.5, `texte du bouton accent : ${button.toFixed(2)}:1`);
   });
 }
+
+test("thème clair : tout accent choisi reste lisible (texte et bouton)", () => {
+  for (const raw of ["#22d3ee", "#0e7490", "#ffffff", "#ffdd00", "#001122", "#777777", "#ff0055"]) {
+    const accent = mixHex(raw, light.ink, 0.35);
+    for (const background of [light.surface, light["surface-3"], light.bg]) {
+      assert.ok(
+        contrast(accent, background) >= 4.5,
+        `accent ${raw} sur ${background} : ${contrast(accent, background).toFixed(2)}:1`,
+      );
+    }
+    assert.ok(
+      contrast(light["accent-ink"], accent) >= 4.5,
+      `bouton ${raw} : ${contrast(light["accent-ink"], accent).toFixed(2)}:1`,
+    );
+  }
+});
 
 function remToPx(value) {
   return value.endsWith("rem") ? parseFloat(value) * 16 : parseFloat(value);

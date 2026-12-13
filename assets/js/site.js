@@ -288,7 +288,7 @@ function applyProfile() {
   }
 
   if (look.accent && /^#[0-9a-f]{6}$/i.test(look.accent)) {
-    document.documentElement.style.setProperty("--accent", look.accent);
+    document.documentElement.style.setProperty("--accent-raw", look.accent);
   }
   let storedTheme = null;
   try { storedTheme = localStorage.getItem("begy-theme"); } catch { /* stockage indisponible */ }
@@ -1079,7 +1079,7 @@ function initHeroShader() {
     const mouse = { x: 0.7, y: 0.3, tx: 0.7, ty: 0.3 };
 
     function accentRgb() {
-      const raw = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+      const raw = getComputedStyle(document.documentElement).getPropertyValue("--accent-raw").trim();
       const match = /^#([0-9a-f]{6})$/i.exec(raw);
       if (!match) return [0.13, 0.83, 0.93];
       const n = parseInt(match[1], 16);

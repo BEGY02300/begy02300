@@ -41,7 +41,8 @@
   --line-strong: rgb(151 170 190 / 0.26);
 
   /* Accent (surchargé par les réglages du dashboard) */
-  --accent: #22d3ee;
+  --accent-raw: #22d3ee;
+  --accent: var(--accent-raw);
   --accent-ink: #031016;
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 42%, transparent);
@@ -120,7 +121,10 @@
   --faint: #5b6b78;
   --line: rgb(10 18 24 / 0.13);
   --line-strong: rgb(10 18 24 / 0.24);
-  --accent: #0e7490;
+  --accent-raw: #0e7490;
+  /* En clair, l'accent est fondu dans l'encre : quel que soit le choix du
+     dashboard, le texte accentué et le texte des boutons restent ≥ 4,5:1. */
+  --accent: color-mix(in srgb, var(--accent-raw) 35%, var(--ink));
   --accent-ink: #ffffff;
   --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 38%, transparent);
