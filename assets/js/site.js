@@ -164,8 +164,15 @@ function sanitizeProjects(input) {
       }
     }
     const images = Array.isArray(item.images) ? item.images.map(galleryUrl).filter(Boolean).slice(0, 30) : [];
+    const id = String(item.id || title);
+    // Couverture : l'image fournie (dashboard) d'abord, sinon l'aperçu GitHub
+    // du dépôt quand le projet vient de GitHub.
+    const repoName = id.startsWith("repo:") ? id.slice(5) : "";
+    const owner = CONFIG.githubUsername || "BEGY02300";
+    const cover = coverUrl(item.coverUrl)
+      || (repoName ? "https://opengraph.githubassets.com/1/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repoName) : "");
     return {
-      id: String(item.id || title),
+      id,
       title,
       summary: String(item.summary || "").trim().slice(0, 240),
       description: String(item.description || "").trim().slice(0, 4000),
@@ -174,7 +181,7 @@ function sanitizeProjects(input) {
         ? item.tags.map((tag) => String(tag || "").trim().slice(0, 40)).filter(Boolean).slice(0, 20)
         : [],
       status: STATUS_LABELS[item.status] ? item.status : "en-cours",
-      coverUrl: coverUrl(item.coverUrl),
+      coverUrl: cover,
       images,
       links,
       pinned: Boolean(item.pinned),
@@ -686,35 +693,46 @@ function renderSkills() {
   const section = $("competences");
   const grid = $("competences-grid");
   if (!section || !grid) return;
-  const tagCounts = new Map();
-  const tagLabels = new Map();
-  const typeCounts = new Map();
+  // Chaque technologie est reliée aux projets réels qui l'utilisent : le nom
+  // du projet ouvre son détail, aucune compétence n'est affichée sans preuve.
+  const techs = new Map();
   for (const project of state.projects) {
     for (const tag of project.tags) {
       // GitHub renvoie « JavaScript » en langage et « javascript » en topic :
       // on fusionne sans tenir compte de la casse pour ne pas compter deux fois.
       const key = tag.toLocaleLowerCase("fr");
-      tagCounts.set(key, (tagCounts.get(key) || 0) + 1);
-      if (!tagLabels.has(key)) tagLabels.set(key, tag);
+      if (!techs.has(key)) techs.set(key, { label: tag, projects: [] });
+      const entry = techs.get(key);
+      if (!entry.projects.includes(project)) entry.projects.push(project);
     }
-    typeCounts.set(project.type, (typeCounts.get(project.type) || 0) + 1);
   }
-  const sortDesc = (map) => [...map.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "fr"));
-  const columns = [
-    ["Technologies", sortDesc(tagCounts).slice(0, 10).map(([key, n]) => [tagLabels.get(key) || key, n])],
-    ["Types de projets", sortDesc(typeCounts).map(([type, n]) => [TYPE_LABELS[type] || type, n])],
-  ].filter(([, entries]) => entries.length);
+  const entries = [...techs.values()]
+    .sort((a, b) => b.projects.length - a.projects.length || a.label.localeCompare(b.label, "fr"))
+    .slice(0, 10);
 
   grid.textContent = "";
-  for (const [title, entries] of columns) {
+  if (entries.length) {
     grid.append(h("div", { class: "competence-col" },
-      h("h3", { text: title }),
+      h("h3", { text: "Technologies" }),
       h("ul", { class: "competence-list" },
-        entries.map(([label, n]) => h("li", {}, h("span", { text: label }), h("span", { class: "competence-count", text: String(n) })))
+        entries.map(({ label, projects }) => h("li", {},
+          h("span", { text: label }),
+          h("span", { class: "competence-count", text: String(projects.length) }),
+          h("ul", { class: "competence-projects" },
+            projects.map((project) => {
+              const button = h("button", {
+                type: "button", class: "competence-project", text: project.title,
+                "aria-label": "Voir le projet " + project.title,
+              });
+              button.addEventListener("click", () => openProject(project, button));
+              return h("li", {}, button);
+            })
+          )
+        ))
       )
     ));
   }
-  section.hidden = columns.length === 0;
+  section.hidden = entries.length === 0;
 }
 
 /* -------------------------------------------------------------------------

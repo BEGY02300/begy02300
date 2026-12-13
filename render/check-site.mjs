@@ -39,6 +39,15 @@ try {
   check("une seule section projets, anciens ids absents", sections.projects === 1 && sections.old === 0);
   check("cartes projets rendues", sections.cards > 0, `cartes=${sections.cards}`);
   check("compétences rendues", sections.skills > 0 && sections.skillsHidden === false, `colonnes=${sections.skills}`);
+  const skillButtons = await page.locator(".competence-project").count();
+  check("compétences reliées aux projets", skillButtons > 0, `liens=${skillButtons}`);
+  if (skillButtons) {
+    await page.locator(".competence-project").first().click();
+    await page.waitForTimeout(400);
+    check("compétence : clic sur un projet ouvre son détail", (await page.locator("#showcase-detail[open]").count()) === 1);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+  }
   check("expérimentations rendues", sections.gallery > 0 && sections.galleryHidden === false, `images=${sections.gallery}`);
 
   const fonts = await page.evaluate(() => ({
