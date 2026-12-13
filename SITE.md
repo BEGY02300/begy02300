@@ -185,3 +185,8 @@ GitHub `BEGY02300/begy02300` : lors de la vérification, celui-ci était vide et
 dépôt Git local parent était `BEGY02300/web-radio-college` sur la branche `teste`.
 Vérifie le bon dossier, le dépôt et la branche `main` avant d’y copier ou pousser ce
 portfolio. Aucun commit ni déploiement distant n’a été réalisé depuis ce répertoire.
+
+## Mission corrections (13/12/2026, branche `mission-corrections`)
+- Phases 1-3 traitées : polices latines, mobile, Wrapped, liens, repli projets, contrastes AA, tailles 12/14 px, cibles 40 px, onglets clavier, contenus dédoublonnés, statut réel, mouvement réduit, détail partageable, compétences reliées aux projets.
+- Phase 4 : `robots.txt`, `sitemap.xml`, `404.html`, `og:image` 1200×630, `_routes.json` (assets hors Functions), `_headers` (CSP, nosniff, referrer, frame-ancestors, cache polices).
+- Reste : `userVerification: required` du dashboard (à valider avec la passkey de l'utilisateur), limitation de `/api/admin/auth/status`, réglages inutilisés de `profile.js`, suppression du code legacy après accord.
