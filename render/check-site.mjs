@@ -89,10 +89,48 @@ try {
   const accountTabs = await page.locator(".class-tab").count();
   check("comptes publics et onglets", accountTabs > 0, `onglets=${accountTabs}`);
   if (accountTabs > 1) {
+    const selected = () => page.locator(".class-tab[aria-selected='true']").getAttribute("data-class-slug");
+    const before = await selected();
+    await page.locator(".class-tab").nth(1).hover();
+    await page.waitForTimeout(300);
+    check("onglets comptes : le survol ne change pas la catégorie", (await selected()) === before, `resté sur ${before}`);
     await page.locator(".class-tab").nth(1).click();
     await page.waitForTimeout(200);
     check("changement de catégorie de comptes", (await page.locator(".class-tab[aria-selected='true']").count()) === 1);
   }
+
+  // Lisibilité : plancher de 12 px, descriptions à 14 px.
+  const typography = await page.evaluate(() => {
+    const selectors = [".project-summary", ".about-pillars p", ".domain-desc", ".gallery-card figcaption", ".class-link-user", ".footer-meta", ".console-empty"];
+    const rows = [];
+    for (const selector of selectors) {
+      for (const el of document.querySelectorAll(selector)) {
+        if (el.offsetParent === null && getComputedStyle(el).position !== "fixed") continue;
+        rows.push([selector, parseFloat(getComputedStyle(el).fontSize)]);
+      }
+    }
+    return rows;
+  });
+  const tooSmall = typography.filter(([, px]) => px < 12);
+  const summaries = typography.filter(([selector]) => selector === ".project-summary");
+  check("aucun texte sous 12 px", tooSmall.length === 0, tooSmall.slice(0, 4).map(([s, px]) => `${s} ${px}px`).join(" | "));
+  check("descriptions à 14 px minimum", summaries.length > 0 && summaries.every(([, px]) => px >= 14),
+    summaries.map(([, px]) => `${px}px`).join(" "));
+
+  // Zones tactiles : contrôles interactifs du site ≥ 40 px.
+  const targets = await page.evaluate(() => {
+    const selectors = [".main-nav a", ".icon-btn", ".btn", ".class-tab", ".class-link", ".project-links a", ".detail-btn", ".showcase-filter", ".footer-row a", ".about-extra", ".console-links a"];
+    const bad = [];
+    for (const selector of selectors) {
+      for (const el of document.querySelectorAll(selector)) {
+        if (el.offsetParent === null) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 39.5 || rect.height < 39.5) bad.push(`${selector} ${Math.round(rect.width)}×${Math.round(rect.height)}`);
+      }
+    }
+    return [...new Set(bad)];
+  });
+  check("zones tactiles ≥ 40 px", targets.length === 0, targets.slice(0, 5).join(" | "));
 
   // Lightbox
   await page.locator(".gallery-card").first().click();
