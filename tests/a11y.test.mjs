@@ -104,3 +104,42 @@ test("descriptions : 14 px minimum", () => {
     );
   }
 });
+
+test("page Wrapped : aucun texte sous 12 px (générateur et page publiée)", async () => {
+  const { buildWrappedStoryHtml } = await import("../.github/scripts/update-readme.mjs");
+  const stats = {
+    year: 2026,
+    scope: "public",
+    totalContributions: 138,
+    commitsYear: 72,
+    activeDays: 34,
+    streakLongest: 3,
+    streakCurrent: 2,
+    busiestWeekday: "dimanche",
+    busiestWeekdayCount: 37,
+    weekdayCounts: [37, 26, 24, 5, 17, 14, 15],
+    busiestHour: 8,
+    busiestHourCount: 16,
+    hourCounts: Array.from({ length: 24 }, (_, h) => (h === 8 ? 16 : 0)),
+    nightShare: 0.39,
+    weekendShare: 0.38,
+    bestDayDate: "2026-10-29",
+    bestDayCount: 16,
+    busiestMonth: "avril",
+    busiestMonthCount: 63,
+    topRepos: [{ name: "demo", count: 29 }],
+    topLanguages: [{ name: "HTML", pct: 40, size: 400 }],
+    title: "Fidèle du dimanche",
+  };
+  const pages = new Map([
+    ["générateur", buildWrappedStoryHtml(stats)],
+    ["wrapped/index.html", fs.readFileSync(path.join(root, "wrapped", "index.html"), "utf8")],
+  ]);
+  for (const [name, html] of pages) {
+    const start = html.indexOf("<style>");
+    const end = html.indexOf("</style>", start);
+    assert.ok(start >= 0 && end > start, `${name} : bloc <style> introuvable`);
+    const failures = fontSizeFloor(html.slice(start, end));
+    assert.equal(failures.length, 0, `${name} : ${failures.join(", ")}`);
+  }
+});
