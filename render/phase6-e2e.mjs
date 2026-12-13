@@ -114,6 +114,8 @@ try {
   check("accent invalide refusé (400)", badAppearance.status() === 400, `HTTP ${badAppearance.status()}`);
 
   // Modale de confirmation (action sensible) : ouverture puis annulation.
+  await page.locator(".admin-side nav a[href='#admin-securite']").click();
+  await page.waitForTimeout(300);
   await page.locator("#device-list button", { hasText: "Supprimer cet appareil" }).first().click();
   const dialogOpen = await page.locator("#confirm-dialog[open]").count();
   await page.click("#confirm-cancel");
@@ -125,6 +127,8 @@ try {
   await page.reload({ waitUntil: "load" });
   await page.waitForSelector(".admin-side nav a[href='#admin-classes']", { timeout: 60000 });
   await page.waitForTimeout(1200);
+  await page.locator(".admin-side nav a[href='#admin-overview']").click();
+  await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(OUT_DIR, "dashboard-1280.png") });
 
   // Site public : sections uniques, compétences + expériences + à propos.
@@ -140,18 +144,22 @@ try {
     getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toLowerCase());
   check("site : accent lu depuis les réglages du dashboard", accentApplied === "#22d3ee", `--accent=${accentApplied}`);
   await homePage.waitForSelector("#competences:not([hidden])", { timeout: 30000 }).catch(() => null);
-  await homePage.waitForSelector("#experiences:not([hidden])", { timeout: 30000 }).catch(() => null);
+  await homePage.waitForSelector("#experimentations:not([hidden])", { timeout: 30000 }).catch(() => null);
   const sectionState = await homePage.evaluate(() => ({
     projets: document.querySelectorAll("#projets").length,
+    vitrine: document.querySelectorAll("#vitrine").length,
     jeux: document.querySelectorAll("#jeux").length,
     competencesHidden: document.querySelector("#competences")?.hidden,
     competencesText: document.querySelector("#competences-grid")?.textContent || "",
-    experiencesHidden: document.querySelector("#experiences")?.hidden,
+    firstCardTags: [...document.querySelectorAll(".project-card .project-tags li")].map((li) => li.textContent).slice(0, 8),
+    experiencesHidden: document.querySelector("#experimentations")?.hidden,
     aboutText: document.querySelector("#about-text")?.textContent || "",
   }));
-  check("site : pas de doublon projets/jeux, compétences visibles",
-    sectionState.projets === 0 && sectionState.jeux === 0 &&
-    sectionState.competencesHidden === false && sectionState.competencesText.includes("TypeScript"));
+  check("site : une seule section projets, aucun doublon vitrine/jeux",
+    sectionState.projets === 1 && sectionState.vitrine === 0 && sectionState.jeux === 0 &&
+    sectionState.competencesHidden === false && sectionState.competencesText.includes("cloudflare-pages"));
+  check("site : tags du projet semé visibles dans la vitrine",
+    sectionState.firstCardTags.includes("TypeScript"));
   check("site : expérimentations + à propos alimentés",
     sectionState.experiencesHidden === false && sectionState.aboutText.includes("Je crée"));
 
