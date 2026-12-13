@@ -295,6 +295,29 @@ $("theme-toggle")?.addEventListener("click", () => {
    Navigation, progression, révélations
    ------------------------------------------------------------------------- */
 
+/* Les sections vides sont masquées (Compétences, Expérimentations) : leurs
+   liens de navigation et la numérotation doivent suivre ce qui est visible. */
+function syncSectionLinks() {
+  const sections = [...document.querySelectorAll("main > section[id]")];
+  for (const link of document.querySelectorAll(".main-nav a[href^='#'], .mobile-menu a[href^='#']")) {
+    const target = document.getElementById(link.getAttribute("href").slice(1));
+    link.hidden = Boolean(target && target.tagName === "SECTION" && target.hidden);
+  }
+  const mobileLinks = [...document.querySelectorAll(".mobile-menu nav a")].filter((link) => !link.hidden);
+  mobileLinks.forEach((link, index) => {
+    const number = link.querySelector("span");
+    if (number) number.textContent = String(index + 1).padStart(2, "0");
+  });
+  let number = 0;
+  sections.filter((section) => !section.hidden).forEach((section) => {
+    const label = section.querySelector(".index");
+    const text = label?.textContent || "";
+    if (!label || !/^\s*\d+\s*\/\s*/.test(text)) return;
+    number += 1;
+    label.textContent = text.replace(/^\s*\d+\s*\/\s*/, String(number).padStart(2, "0") + " / ");
+  });
+}
+
 function initNavigation() {
   const button = $("menu-toggle");
   const menu = $("mobile-menu");
@@ -1122,6 +1145,7 @@ renderSkills();
 renderGallery();
 renderAccountsUi();
 renderAbout();
+syncSectionLinks();
 
 loadPresence();
 setInterval(() => { if (!document.hidden) loadPresence(); }, 30000);
