@@ -943,6 +943,35 @@ body.dialog-open {
   color: var(--accent);
 }
 
+/* Erreur de chargement visible et actionnable (jamais un faux zéro). */
+.data-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.data-retry {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.data-retry:hover { border-color: var(--accent); color: var(--accent); }
+.data-retry:disabled { opacity: 0.6; cursor: progress; }
+
 /* Dialog projet */
 
 dialog {

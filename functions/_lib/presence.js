@@ -55,7 +55,10 @@ export function buildPresence(lanyardJson, settings) {
   const data = lanyardJson?.data;
   if (!data || typeof data !== "object") return null;
   const status = data.discord_status;
-  if (!["online", "idle", "dnd"].includes(status)) return null;
+  if (!["online", "idle", "dnd", "offline"].includes(status)) return null;
+  // Hors ligne : c'est une information réelle, pas une panne. Le site peut
+  // l'afficher honnêtement au lieu de « statut indisponible ».
+  if (status === "offline") return { status, game: null, spotify: null };
 
   const activities = Array.isArray(data.activities) ? data.activities : [];
   let game = null;

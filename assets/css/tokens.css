@@ -423,12 +423,6 @@ button {
 .status-dot.ok { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 18%, transparent); }
 .status-dot.warn { background: var(--warn); }
 .status-dot.bad { background: var(--bad); }
-.status-dot.live { background: var(--ok); animation: pulse 2.2s var(--ease) infinite; }
-
-@keyframes pulse {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 34%, transparent); }
-  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--ok) 0%, transparent); }
-}
 
 .card {
   background: linear-gradient(180deg, var(--surface-2), var(--surface));

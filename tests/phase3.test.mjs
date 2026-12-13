@@ -40,7 +40,11 @@ test("présence : seuls statut, jeu et Spotify (si activé) sont exposés", () =
   assert.equal(withSpotify.spotify.title, "Titre");
   assert.equal(withSpotify.spotify.artist, "Artiste");
 
-  assert.equal(buildPresence({ data: { discord_status: "offline", activities: [] } }, settings), null);
+  const offline = buildPresence(
+    { data: { discord_status: "offline", activities: [{ type: 0, name: "Ne doit pas passer" }] } },
+    settings
+  );
+  assert.deepEqual(offline, { status: "offline", game: null, spotify: null });
   assert.equal(buildPresence(null, settings), null);
   assert.equal(buildPresence({ success: false }, settings), null);
 });

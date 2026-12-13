@@ -23,7 +23,6 @@ function h(tag, attrs = {}, ...children) {
     if (value == null || value === false) continue;
     if (key === "class") node.className = value;
     else if (key === "text") node.textContent = value;
-    else if (key === "html") node.innerHTML = value;
     else if (key === "dataset") Object.assign(node.dataset, value);
     else node.setAttribute(key, value === true ? "" : String(value));
   }
@@ -73,10 +72,53 @@ function writeCache(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* stockage indisponible */ }
 }
 
+// Délai maximal d'une requête publique : sans limite, un endpoint lent laisse
+// les placeholders (« Chargement… », « Connexion au statut… ») affichés pour toujours.
+const FETCH_TIMEOUT_MS = 8000;
+
+function timeoutSignal(ms) {
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
 async function getJson(path) {
-  const res = await fetch(path, { cache: "no-store", headers: { Accept: "application/json" } });
+  const res = await fetch(path, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+    signal: timeoutSignal(FETCH_TIMEOUT_MS),
+  });
   if (!res.ok) throw new Error("HTTP " + res.status);
   return res.json();
+}
+
+// Bandeau d'erreur honnête : on n'affiche jamais une absence de données comme
+// un zéro ou une section vide. Le bouton relance réellement le chargement.
+function showNotice(container, message, onRetry, before = null) {
+  if (!container) return;
+  let notice = container.querySelector(":scope > .data-notice");
+  if (!notice) {
+    notice = h("p", { class: "data-notice", role: "status" });
+    if (before && before.parentElement === container) container.insertBefore(notice, before);
+    else container.prepend(notice);
+  }
+  notice.textContent = "";
+  notice.append(h("span", { text: message }));
+  if (onRetry) {
+    const button = h("button", { type: "button", class: "data-retry", text: "Réessayer" });
+    button.addEventListener("click", () => {
+      if (button.disabled) return;
+      button.disabled = true;
+      button.textContent = "Nouvelle tentative…";
+      onRetry();
+    });
+    notice.append(button);
+  }
+}
+
+function clearNotice(container) {
+  container?.querySelector(":scope > .data-notice")?.remove();
 }
 
 /* -------------------------------------------------------------------------
@@ -211,6 +253,9 @@ const state = {
   gallery: [],
   status: null,
   filter: "tous",
+  // Une source en échec est signalée à l'écran, jamais transformée en « 0 ».
+  errors: { status: false, accounts: false, showcase: false, gallery: false },
+  reloading: false,
 };
 
 async function loadAll() {
@@ -221,9 +266,16 @@ async function loadAll() {
     getJson("/api/public/gallery"),
   ]);
 
-  if (status.status === "fulfilled" && status.value) state.status = status.value;
+  state.errors = {
+    status: status.status !== "fulfilled" || !status.value,
+    accounts: accounts.status !== "fulfilled" || !accounts.value,
+    showcase: showcase.status !== "fulfilled" || !showcase.value,
+    gallery: gallery.status !== "fulfilled" || !gallery.value,
+  };
 
-  if (accounts.status === "fulfilled" && accounts.value) {
+  if (!state.errors.status) state.status = status.value;
+
+  if (!state.errors.accounts) {
     const nextAccounts = sanitizeAccounts(accounts.value.accounts);
     const nextClasses = sanitizeClasses(accounts.value.classes);
     if (nextAccounts) {
@@ -237,7 +289,7 @@ async function loadAll() {
     state.classes = readCache("begy-public-classes-v1", sanitizeClasses) || [];
   }
 
-  if (showcase.status === "fulfilled" && showcase.value) {
+  if (!state.errors.showcase) {
     const next = sanitizeProjects(showcase.value.projects);
     if (next) {
       state.projects = next;
@@ -247,7 +299,7 @@ async function loadAll() {
     state.projects = readCache("begy-public-showcase-v1", sanitizeProjects) || fallbackProjects();
   }
 
-  if (gallery.status === "fulfilled" && gallery.value) {
+  if (!state.errors.gallery) {
     const next = sanitizeGallery(gallery.value.items);
     if (next) {
       state.gallery = next;
@@ -255,6 +307,24 @@ async function loadAll() {
     }
   } else {
     state.gallery = readCache("begy-public-gallery-v1", sanitizeGallery) || [];
+  }
+}
+
+// Relance complète (boutons « Réessayer ») : une seule à la fois.
+async function reload() {
+  if (state.reloading) return;
+  state.reloading = true;
+  try {
+    await loadAll();
+    applyProfile();
+    renderProjects();
+    renderSkills();
+    renderGallery();
+    renderAccountsUi();
+    renderAbout();
+    syncSectionLinks();
+  } finally {
+    state.reloading = false;
   }
 }
 
@@ -429,14 +499,21 @@ function initClock() {
   const el = $("local-time");
   if (!el) return;
   const format = () => {
+    const now = new Date();
+    let text = "";
     try {
-      el.textContent = new Intl.DateTimeFormat("fr-FR", {
+      text = new Intl.DateTimeFormat("fr-FR", {
         timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit",
-      }).format(new Date());
-    } catch { el.textContent = "--:--"; }
+      }).format(now);
+    } catch {
+      // Navigateur sans données de fuseau : heure locale plutôt qu'un « --:-- ».
+      text = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    }
+    el.textContent = text;
+    el.title = "Heure locale (Europe/Paris) : " + now.toLocaleString("fr-FR");
   };
   format();
-  setInterval(format, 30000);
+  setInterval(format, 15000);
 }
 
 /* -------------------------------------------------------------------------
@@ -455,7 +532,7 @@ function projectCard(project, index) {
     const img = h("img", {
       class: "project-cover", src: project.coverUrl,
       alt: "Aperçu du projet " + project.title,
-      loading: index < 3 ? "eager" : "lazy", decoding: "async",
+      loading: "lazy", decoding: "async", fetchpriority: "low",
     });
     img.addEventListener("error", () => {
       img.remove();
@@ -493,7 +570,7 @@ function projectCard(project, index) {
     }));
   }
   foot.append(links);
-  const detail = h("button", { type: "button", class: "detail-btn", text: "Détails" });
+  const detail = h("button", { type: "button", class: "detail-btn", text: "Détails", "aria-haspopup": "dialog", "aria-controls": "showcase-detail" });
   detail.addEventListener("click", () => openProject(project, detail));
   foot.append(detail);
   body.append(foot);
@@ -507,12 +584,33 @@ function renderProjects() {
   const count = $("projects-count");
   const empty = $("projects-empty");
   if (!grid) return;
-  if (count) count.textContent = String(state.projects.length);
+  const shell = grid.parentElement;
+  clearNotice(shell);
+  if (state.errors.showcase) {
+    showNotice(shell,
+      state.projects.length
+        ? "Vitrine en direct indisponible : affichage du dernier aperçu connu."
+        : "Impossible de charger la vitrine pour le moment.",
+      reload, grid);
+  }
+  if (count) {
+    count.textContent = state.projects.length ? String(state.projects.length) : (state.errors.showcase ? "n/d" : "0");
+    count.title = state.errors.showcase ? "Donnée en direct indisponible" : "";
+  }
 
   if (!state.projects.length) {
     grid.hidden = true;
     if (filters) filters.hidden = true;
-    if (empty) empty.hidden = false;
+    if (empty) {
+      empty.hidden = false;
+      empty.textContent = "";
+      empty.append(
+        h("span", { class: "empty-index", text: "—" }),
+        state.errors.showcase
+          ? " La vitrine est momentanément indisponible."
+          : " La vitrine se remplit. Les projets arrivent bientôt."
+      );
+    }
     renderHeroProjects();
     return;
   }
@@ -559,7 +657,10 @@ function renderHeroProjects() {
   if (!list) return;
   list.textContent = "";
   if (!state.projects.length) {
-    list.append(h("li", { class: "console-empty", text: "La vitrine arrive bientôt." }));
+    list.append(h("li", {
+      class: "console-empty",
+      text: state.errors.showcase ? "Vitrine indisponible pour le moment." : "La vitrine arrive bientôt.",
+    }));
     return;
   }
   state.projects.slice(0, 4).forEach((project, index) => {
@@ -576,6 +677,7 @@ function renderHeroProjects() {
 }
 
 let lastDetailTrigger = null;
+let lastLightboxTrigger = null;
 
 function projectSlug(project) {
   const base = String(project.title || project.id || "")
@@ -654,6 +756,9 @@ function closeDialog(dialog) {
       lastDetailTrigger.focus();
       lastDetailTrigger = null;
     }
+  } else if (dialog.id === "lightbox" && lastLightboxTrigger) {
+    lastLightboxTrigger.focus();
+    lastLightboxTrigger = null;
   }
 }
 
@@ -744,11 +849,24 @@ function renderGallery() {
   const grid = $("experiences-grid");
   const count = $("experiences-count");
   if (!section || !grid) return;
-  if (count) count.textContent = String(state.gallery.length);
-  section.hidden = state.gallery.length === 0;
+  const shell = grid.parentElement;
+  clearNotice(shell);
+  if (state.errors.gallery) {
+    showNotice(shell, "Impossible de charger les expérimentations pour le moment.", reload, grid);
+  }
+  if (count) {
+    count.textContent = state.gallery.length ? String(state.gallery.length) : (state.errors.gallery ? "n/d" : "0");
+    count.title = state.errors.gallery ? "Donnée en direct indisponible" : "";
+  }
+  // Une erreur reste visible : on ne la cache pas en masquant la section.
+  section.hidden = state.gallery.length === 0 && !state.errors.gallery;
   grid.textContent = "";
   state.gallery.forEach((item) => {
-    const fig = h("figure", { class: "gallery-card", tabindex: "0", role: "button", "aria-label": "Agrandir : " + (item.caption || "expérimentation") });
+    const fig = h("figure", {
+      class: "gallery-card", tabindex: "0", role: "button",
+      "aria-haspopup": "dialog", "aria-controls": "lightbox",
+      "aria-label": "Agrandir : " + (item.caption || "expérimentation"),
+    });
     fig.append(h("img", { src: item.imageUrl, alt: item.caption || "Expérimentation de l’atelier", loading: "lazy", decoding: "async" }));
     fig.append(h("figcaption", { text: item.caption || "Sans légende" }));
     const open = () => {
@@ -756,6 +874,7 @@ function renderGallery() {
       const img = $("lightbox-img");
       const caption = $("lightbox-caption");
       if (!lightbox || !img) return;
+      lastLightboxTrigger = fig;
       img.src = item.imageUrl;
       img.alt = item.caption || "Expérimentation";
       if (caption) caption.textContent = item.caption || "";
@@ -874,6 +993,16 @@ function renderAccounts(filter = "") {
   const list = $("class-links");
   const preview = $("class-preview");
   if (!tabs || !list || !preview) return;
+  const panel = tabs.closest(".accounts-panel");
+  const body = tabs.parentElement.querySelector(".class-body");
+  clearNotice(panel);
+  if (state.errors.accounts) {
+    showNotice(panel,
+      state.accounts.length
+        ? "Comptes en direct indisponibles : affichage du dernier aperçu connu."
+        : "Impossible de charger les comptes pour le moment.",
+      reload, body);
+  }
   const needle = String(filter || "").trim().toLowerCase();
   accountState.visible = state.accounts.filter((account) => {
     if (!needle) return true;
@@ -884,7 +1013,14 @@ function renderAccounts(filter = "") {
   preview.textContent = "";
   if (!accountState.visible.length) {
     accountState.slug = null;
-    preview.append(h("p", { class: "accounts-empty", text: state.accounts.length ? "Aucun compte ne correspond à la recherche." : "Les comptes publics apparaîtront ici." }));
+    preview.append(h("p", {
+      class: "accounts-empty",
+      text: state.errors.accounts
+        ? "Comptes indisponibles pour le moment."
+        : state.accounts.length
+          ? "Aucun compte ne correspond à la recherche."
+          : "Les comptes publics apparaîtront ici.",
+    }));
     return;
   }
   const groups = orderedGroups(accountState.visible);
@@ -956,7 +1092,12 @@ function renderAbout() {
    Présence Discord (Lanyard via API publique, 30 s, pause onglet caché)
    ------------------------------------------------------------------------- */
 
-const PRESENCE_STATUS = { online: ["ok", "En ligne"], idle: ["warn", "Absent"], dnd: ["bad", "Ne pas déranger"] };
+const PRESENCE_STATUS = {
+  online: ["ok", "En ligne"],
+  idle: ["warn", "Absent"],
+  dnd: ["bad", "Ne pas déranger"],
+  offline: ["off", "Hors ligne"],
+};
 
 function presenceData(payload) {
   if (payload?.manual?.text) {
@@ -1006,7 +1147,8 @@ function paintPresence(payload) {
   // quand l'API ne répond pas.
   const dotClass = "status-dot" + (data.state === "off" ? "" : " " + data.state);
   if (live) {
-    live.hidden = false;
+    // « en direct » n'a de sens que pour un statut vivant (pas hors ligne/manuel).
+    live.hidden = data.state === "off";
     const dot = $("console-live-dot");
     if (dot) dot.className = dotClass;
   }
@@ -1110,7 +1252,8 @@ function initHeroShader() {
     let time = 0;
     let last = 0;
     let raf = null;
-    let visible = true;
+    let inView = true;
+    let tabVisible = !document.hidden;
     const mouse = { x: 0.7, y: 0.3, tx: 0.7, ty: 0.3 };
 
     function accentRgb() {
@@ -1120,10 +1263,14 @@ function initHeroShader() {
       const n = parseInt(match[1], 16);
       return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
     }
+    // La couleur d'accent ne change qu'aux réglages : inutile de recalculer le
+    // style à chaque image.
+    const accent = accentRgb();
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.4);
+      const cap = window.matchMedia("(max-width: 768px)").matches ? 1 : 1.4;
+      const dpr = Math.min(window.devicePixelRatio || 1, cap);
       width = Math.max(1, Math.round(rect.width * dpr));
       height = Math.max(1, Math.round(rect.height * dpr));
       canvas.width = width;
@@ -1139,14 +1286,14 @@ function initHeroShader() {
       mouse.y += (mouse.ty - mouse.y) * 0.05;
       gl.uniform1f(uTime, time);
       gl.uniform2f(uMouse, mouse.x, mouse.y);
-      gl.uniform3fv(uAccent, accentRgb());
+      gl.uniform3fv(uAccent, accent);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
     function loop(ts) {
-      if (!visible) return;
+      if (!inView || !tabVisible) return;
       if (!last) last = ts;
       const dt = Math.min(0.05, (ts - last) / 1000);
       last = ts;
@@ -1155,7 +1302,7 @@ function initHeroShader() {
     }
 
     function start() {
-      if (raf) return;
+      if (raf || !inView || !tabVisible) return;
       last = 0;
       raf = requestAnimationFrame(loop);
     }
@@ -1168,10 +1315,19 @@ function initHeroShader() {
     start();
     window.addEventListener("resize", resize, { passive: true });
     document.addEventListener("visibilitychange", () => {
-      visible = !document.hidden;
-      if (visible) start();
+      tabVisible = !document.hidden;
+      if (tabVisible) start();
       else stop();
     });
+    // Le shader s'arrête dès que le hero sort de l'écran : aucune image calculée
+    // pendant la lecture des sections suivantes.
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(([entry]) => {
+        inView = entry.isIntersecting;
+        if (inView) start();
+        else stop();
+      }, { threshold: 0 }).observe(canvas);
+    }
     const hero = canvas.parentElement;
     hero?.addEventListener("pointermove", (event) => {
       const rect = canvas.getBoundingClientRect();
