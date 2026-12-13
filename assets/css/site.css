@@ -1854,6 +1854,20 @@ dialog::backdrop {
   }
 }
 
+/* Page 404 : même langage visuel, centrée et lisible sur une seule colonne. */
+.error-page {
+  min-height: 100svh;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 18px;
+  padding-block: 48px;
+}
+
+.error-page .hero-actions {
+  margin-top: 8px;
+}
+
 /* Mouvement réduit : les animations et transitions décoratives sont coupées,
    le contenu reste identique et immédiatement lisible. */
 @media (prefers-reduced-motion: reduce) {
