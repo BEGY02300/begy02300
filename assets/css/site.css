@@ -285,12 +285,14 @@ body.dialog-open {
 
 .hero-title {
   margin-top: 12px;
+  max-width: 100%;
   font-family: var(--font-display);
   font-weight: 800;
   font-size: var(--text-hero);
   line-height: 0.76;
   letter-spacing: -0.015em;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
 .hero-name,
