@@ -49,7 +49,7 @@
       <a href="#contact">Contact</a>
     </nav>
     <div class="header-actions">
-      <span class="header-status" title="Disponible pour échanger"><span class="status-dot live"></span><span>Disponible</span></span>
+      <span class="header-status" id="header-status" hidden><span class="status-dot" id="header-status-dot"></span><span id="header-status-text">Statut</span></span>
       <button type="button" class="icon-btn" id="theme-toggle" aria-label="Basculer le thème" aria-pressed="true">
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8Z"/></svg>
       </button>
@@ -98,16 +98,13 @@
         </div>
         <dl class="hero-facts" data-enter style="--i:5">
           <div><dt>Basé à</dt><dd id="loc">France</dd></div>
-          <div><dt>Projets</dt><dd id="fact-projects">—</dd></div>
-          <div><dt>Comptes</dt><dd id="fact-accounts">—</dd></div>
-          <div><dt>Expériences</dt><dd id="fact-experiments">—</dd></div>
         </dl>
       </div>
 
       <aside class="hero-console" data-enter style="--i:3" aria-label="État et raccourcis">
         <div class="console-head">
           <span class="kicker">Console</span>
-          <span class="console-live"><span class="status-dot live" aria-hidden="true"></span> en direct</span>
+          <span class="console-live" id="console-live" hidden><span class="status-dot" id="console-live-dot" aria-hidden="true"></span> en direct</span>
         </div>
         <div class="presence" id="presence" data-state="off" aria-live="polite">
           <span class="presence-label">Présence</span>
@@ -120,10 +117,6 @@
         <div class="console-projects">
           <div class="console-sub"><span>Derniers projets</span><a href="#projets">Tout voir <span aria-hidden="true">→</span></a></div>
           <ol id="hero-projects"><li class="console-empty">Chargement de la vitrine…</li></ol>
-        </div>
-        <div class="console-links" id="hero-profiles" hidden>
-          <span class="console-sub-label">Retrouve-moi</span>
-          <ul id="hero-accounts"></ul>
         </div>
       </aside>
     </div>
@@ -196,7 +189,6 @@
         <div class="about-story" data-reveal>
           <p class="about-quote" id="about-text">Je crée, je teste, je recommence.</p>
           <p class="about-copy" id="about-copy">Je construis des projets qui vont du web au Python, et du modèle 3D à l’objet imprimé. Le fil conducteur : comprendre en fabriquant, mesurer, puis recommencer.</p>
-          <p class="about-copy" id="about-derived"></p>
           <ul class="about-pillars">
             <li><span>01</span><b>Faire simple</b><p>Une interface lisible, un code direct, des choix assumés.</p></li>
             <li><span>02</span><b>Tester pour de vrai</b><p>Chaque fonctionnalité est vérifiée avant d’être annoncée.</p></li>

@@ -501,8 +501,6 @@ function renderProjects() {
   const empty = $("projects-empty");
   if (!grid) return;
   if (count) count.textContent = String(state.projects.length);
-  const fact = $("fact-projects");
-  if (fact) fact.textContent = String(state.projects.length);
 
   if (!state.projects.length) {
     grid.hidden = true;
@@ -571,6 +569,16 @@ function renderHeroProjects() {
 }
 
 let lastDetailTrigger = null;
+
+function projectSlug(project) {
+  const base = String(project.title || project.id || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return base || "projet";
+}
+
 function openProject(project, trigger) {
   const dialog = $("showcase-detail");
   const body = $("detail-body");
@@ -605,6 +613,17 @@ function openProject(project, trigger) {
     ));
   }
   openDialog(dialog);
+  const hash = "#projet-" + projectSlug(project);
+  if (location.hash !== hash) history.replaceState(null, "", hash);
+}
+
+function openProjectFromHash() {
+  const match = /^#projet-(.+)$/.exec(location.hash);
+  if (!match) return false;
+  const project = state.projects.find((entry) => projectSlug(entry) === match[1]);
+  if (!project) return false;
+  openProject(project, null);
+  return true;
 }
 
 function openDialog(dialog) {
@@ -622,9 +641,12 @@ function closeDialog(dialog) {
   if (typeof dialog.close === "function") dialog.close();
   else dialog.removeAttribute("open");
   document.body.classList.remove("dialog-open");
-  if (dialog.id === "showcase-detail" && lastDetailTrigger) {
-    lastDetailTrigger.focus();
-    lastDetailTrigger = null;
+  if (dialog.id === "showcase-detail") {
+    if (location.hash.startsWith("#projet-")) history.replaceState(null, "", location.pathname + location.search);
+    if (lastDetailTrigger) {
+      lastDetailTrigger.focus();
+      lastDetailTrigger = null;
+    }
   }
 }
 
@@ -657,7 +679,6 @@ function renderSkills() {
   const tagCounts = new Map();
   const tagLabels = new Map();
   const typeCounts = new Map();
-  const classCounts = new Map();
   for (const project of state.projects) {
     for (const tag of project.tags) {
       // GitHub renvoie « JavaScript » en langage et « javascript » en topic :
@@ -668,12 +689,10 @@ function renderSkills() {
     }
     typeCounts.set(project.type, (typeCounts.get(project.type) || 0) + 1);
   }
-  for (const account of state.accounts) classCounts.set(account.category, (classCounts.get(account.category) || 0) + 1);
   const sortDesc = (map) => [...map.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "fr"));
   const columns = [
     ["Technologies", sortDesc(tagCounts).slice(0, 10).map(([key, n]) => [tagLabels.get(key) || key, n])],
     ["Types de projets", sortDesc(typeCounts).map(([type, n]) => [TYPE_LABELS[type] || type, n])],
-    ["Familles de comptes", sortDesc(classCounts).map(([slug, n]) => [accountLabel(slug), n])],
   ].filter(([, entries]) => entries.length);
 
   grid.textContent = "";
@@ -696,10 +715,8 @@ function renderGallery() {
   const section = $("experimentations");
   const grid = $("experiences-grid");
   const count = $("experiences-count");
-  const fact = $("fact-experiments");
   if (!section || !grid) return;
   if (count) count.textContent = String(state.gallery.length);
-  if (fact) fact.textContent = String(state.gallery.length);
   section.hidden = state.gallery.length === 0;
   grid.textContent = "";
   state.gallery.forEach((item) => {
@@ -876,25 +893,9 @@ function renderAccounts(filter = "") {
 }
 
 function renderAccountsUi() {
-  const hero = $("hero-profiles");
-  const heroList = $("hero-accounts");
   const search = $("accounts-search");
   const filter = $("account-filter");
-  const fact = $("fact-accounts");
-  if (fact) fact.textContent = String(state.accounts.length);
 
-  if (heroList) {
-    heroList.textContent = "";
-    state.accounts.slice(0, 5).forEach((account) => {
-      heroList.append(h("li", {},
-        h("a", { href: account.url, target: "_blank", rel: "noopener noreferrer" },
-          h("span", { class: "hero-account-platform", text: account.platform }),
-          h("span", { class: "hero-account-user", text: account.username })
-        )
-      ));
-    });
-  }
-  if (hero) hero.hidden = state.accounts.length === 0;
   if (search) search.hidden = state.accounts.length <= 8;
   if (filter && !filter.dataset.bound) {
     filter.dataset.bound = "1";
@@ -909,31 +910,17 @@ function renderAccountsUi() {
 
 function renderAbout() {
   const sheet = $("sheet");
-  const derived = $("about-derived");
   const platforms = new Set(state.accounts.map((account) => account.platform.toLowerCase())).size;
   if (sheet) {
     sheet.textContent = "";
     const rows = [
       ["Pseudo", CONFIG.githubUsername || "BEGY02300"],
       ["Lieu", $("loc")?.textContent || CONFIG.location || "France"],
-      ["Projets", String(state.projects.length)],
-      ["Comptes", String(state.accounts.length)],
       ["Plateformes", String(platforms)],
-      ["Expérimentations", String(state.gallery.length)],
     ];
     for (const [label, value] of rows) {
       sheet.append(h("dt", { text: label }), h("dd", { text: value }));
     }
-  }
-  if (derived) {
-    const bits = [];
-    if (state.projects.length) bits.push(state.projects.length + " projet" + (state.projects.length > 1 ? "s" : "") + " publié" + (state.projects.length > 1 ? "s" : ""));
-    if (state.accounts.length) bits.push(state.accounts.length + " compte" + (state.accounts.length > 1 ? "s" : "") + " public" + (state.accounts.length > 1 ? "s" : ""));
-    if (state.gallery.length) bits.push(state.gallery.length + " expérimentation" + (state.gallery.length > 1 ? "s" : ""));
-    derived.textContent = bits.length
-      ? "Sur ce site, tout est relié à des données réelles : " + bits.join(", ") + ". Le reste se passe sur GitHub."
-      : "";
-    derived.hidden = bits.length === 0;
   }
 }
 
@@ -970,12 +957,16 @@ function presenceData(payload) {
 function paintPresence(payload) {
   const wrap = $("presence");
   const text = $("presence-text");
+  const live = $("console-live");
+  const header = $("header-status");
   if (!wrap || !text) return;
   const data = presenceData(payload);
   if (!data) {
     wrap.dataset.state = "off";
     wrap.removeAttribute("title");
     text.textContent = "Statut indisponible pour le moment.";
+    if (live) live.hidden = true;
+    if (header) header.hidden = true;
     return;
   }
   wrap.dataset.state = data.state;
@@ -983,6 +974,22 @@ function paintPresence(payload) {
   text.textContent = "";
   text.append(h("span", { class: "main", text: data.main }));
   if (data.sub) text.append(h("span", { class: "sub", text: data.sub }));
+  // Le point et le libellé suivent le statut réel : rien n'est affiché en vert
+  // quand l'API ne répond pas.
+  const dotClass = "status-dot" + (data.state === "off" ? "" : " " + data.state);
+  if (live) {
+    live.hidden = false;
+    const dot = $("console-live-dot");
+    if (dot) dot.className = dotClass;
+  }
+  if (header) {
+    header.hidden = false;
+    header.title = "Statut Discord : " + data.label;
+    const dot = $("header-status-dot");
+    if (dot) dot.className = dotClass;
+    const label = $("header-status-text");
+    if (label) label.textContent = data.label;
+  }
 }
 
 async function loadPresence() {
@@ -1176,6 +1183,13 @@ renderGallery();
 renderAccountsUi();
 renderAbout();
 syncSectionLinks();
+openProjectFromHash();
+window.addEventListener("hashchange", () => {
+  if (!openProjectFromHash()) {
+    const dialog = $("showcase-detail");
+    if (dialog?.open) closeDialog(dialog);
+  }
+});
 
 loadPresence();
 setInterval(() => { if (!document.hidden) loadPresence(); }, 30000);
