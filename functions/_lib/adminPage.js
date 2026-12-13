@@ -9,166 +9,606 @@ export function renderAdminPage(nonce) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
 <title>Dashboard privé — BEGY02300</title>
 <style nonce="${nonce}">
-:root { color-scheme: dark; --bg:#070b10; --panel:#0d1319; --surface:#0d1319; --ink:#e8eef4; --fg:#e8eef4; --muted:#8fa3b5; --accent:#22d3ee; --ok:#34d399; --warn:#fbbf24; --bad:#f26b6b; --line:#1e293b; }
-* { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; line-height:1.55; }
-main { max-width:880px; margin:0 auto; padding:28px 18px 80px; }
-h1 { font-size:1.7rem; margin:0 0 6px; }
-h2 { font-size:1.15rem; margin:2.2rem 0 .8rem; border-top:1px solid var(--line); padding-top:1.4rem; }
-p.muted { color:var(--muted); margin-top:0; }
-.card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:14px; }
-label { display:block; font-size:.85rem; color:var(--muted); margin:10px 0 4px; }
-input, select, textarea { width:100%; background:#0d1117; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; }
-textarea { min-height:64px; }
-button { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:9px; padding:9px 14px; font:inherit; font-weight:700; cursor:pointer; margin:12px 8px 0 0; }
-button:hover { border-color:var(--accent); color:var(--accent); }
-button.primary { background:var(--accent); border-color:var(--accent); color:#04111f; }
-button.primary:hover { color:#04111f; filter:brightness(1.12); }
-button.danger:hover { border-color:var(--bad); color:var(--bad); }
-:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-.msg { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:14px 0; white-space:pre-wrap; word-break:break-word; }
-.msg.err { border-color:var(--bad); color:var(--bad); }
-.row { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
-.item { border-top:1px solid var(--line); padding:14px 0; }
-.item:first-of-type { border-top:0; }
-.thumb { width:130px; height:96px; object-fit:cover; border-radius:10px; border:1px solid var(--line); background:#0d1117; }
-code, pre { font-family:ui-monospace,Consolas,monospace; }
-pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:10px; padding:14px; overflow-x:auto; }
-.small { font-size:.88rem; color:var(--muted); }
-.hidden { display:none !important; }
-.admin-shell { display:grid; grid-template-columns:240px minmax(0,1fr); gap:22px; align-items:start; }
-.admin-side { position:sticky; top:12px; display:flex; flex-direction:column; gap:16px; }
-.admin-brand { font-weight:800; font-size:1.05rem; }
-.admin-brand span { display:block; color:var(--muted); font-weight:400; font-size:.8rem; }
-.admin-side nav { display:flex; flex-direction:column; gap:6px; }
-.admin-side nav a { border:1px solid var(--line); border-radius:10px; padding:9px 12px; color:var(--ink); text-decoration:none; font-weight:700; }
-.admin-side nav a:hover, .admin-side nav a.is-active { border-color:var(--accent); color:var(--accent); }
-.admin-topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
-.crumb { color:var(--muted); margin:0; }
-.crumb strong { color:var(--ink); }
-.overview-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
-.stat-card { border:1px solid var(--line); border-radius:12px; padding:14px; background:#0a0f16; }
-.stat-num { font-size:1.5rem; font-weight:800; color:var(--accent); line-height:1.1; }
-.stat-label { color:var(--muted); font-size:.85rem; margin-top:4px; }
-.admin-shortcuts { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
-.admin-shortcuts a { border:1px solid var(--line); border-radius:999px; padding:6px 12px; color:var(--ink); text-decoration:none; font-weight:700; }
-.admin-shortcuts a:hover { border-color:var(--accent); color:var(--accent); }
-.req { color:var(--bad); }
-.competences-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
-.competence-col { border:1px solid var(--line); border-radius:12px; padding:14px; background:#0a0f16; }
-.competence-col h3 { margin:0 0 10px; font-size:.85rem; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); }
-.competence-list { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
-.competence-list li { display:flex; justify-content:space-between; gap:12px; }
-.competence-count { color:var(--accent); font-weight:700; }
-.msg { position:fixed; right:18px; bottom:18px; z-index:60; max-width:min(420px, calc(100vw - 36px)); box-shadow:0 14px 34px rgb(0 0 0 / .45); background:var(--panel); animation:toast-in .25s ease; }
-@keyframes toast-in { from { opacity:0; transform:translateY(10px); } }
-.confirm-dialog { border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--ink); padding:20px; max-width:min(460px, calc(100vw - 32px)); }
-.confirm-dialog::backdrop { background:rgb(0 0 0 / .6); }
-.confirm-dialog h3 { margin:0 0 8px; }
-.confirm-dialog p { margin:0 0 16px; color:var(--muted); }
-.confirm-actions { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; }
-.confirm-actions button { margin:0; }
-.appearance-preview { display:flex; align-items:center; gap:14px; flex-wrap:wrap; border:1px solid var(--line); border-radius:12px; padding:14px; margin-top:10px; background:#0a0f16; }
-.appearance-swatch { width:44px; height:44px; border-radius:12px; border:2px solid var(--line); }
-.integration-list { display:grid; gap:10px; margin:0; }
-.integration-list div { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); padding-bottom:8px; flex-wrap:wrap; }
-.integration-list dt { color:var(--muted); }
-.integration-list dd { margin:0; text-align:right; overflow-wrap:anywhere; }
-.ok-pill { color:var(--ok); font-weight:700; }
-.off-pill { color:var(--muted); font-weight:700; }
-@media (max-width:900px) {
-  .admin-shell { grid-template-columns:1fr; }
-  .admin-side { position:static; }
-  .admin-side nav { flex-direction:row; overflow-x:auto; padding-bottom:4px; }
-  .admin-side nav a { flex:none; }
+@font-face { font-family:"Big Shoulders Display"; src:url("/assets/fonts/big-shoulders-display.woff2") format("woff2"); font-weight:100 900; font-style:normal; font-display:swap; }
+@font-face { font-family:"Hanken Grotesk"; src:url("/assets/fonts/hanken-grotesk.woff2") format("woff2"); font-weight:100 900; font-style:normal; font-display:swap; }
+@font-face { font-family:"JetBrains Mono"; src:url("/assets/fonts/jetbrains-mono.woff2") format("woff2"); font-weight:100 800; font-style:normal; font-display:swap; }
+
+:root {
+  color-scheme: dark;
+  --bg:#05070a; --bg-soft:#080c11; --surface:#0b1117; --surface-2:#0e161e; --surface-3:#121c26;
+  --ink:#e9f1f7; --muted:#93a6b8; --faint:#677a8d;
+  --accent:#22d3ee; --accent-ink:#04141a;
+  --accent-soft:rgb(34 211 238 / .09); --accent-line:rgb(34 211 238 / .32);
+  --ok:#34d399; --warn:#fbbf24; --bad:#f26b6b;
+  --line:rgb(148 178 200 / .13); --line-strong:rgb(148 178 200 / .26);
+  --font-display:"Big Shoulders Display","Arial Narrow",system-ui,sans-serif;
+  --font-body:"Hanken Grotesk","Segoe UI",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono","Cascadia Code",Consolas,monospace;
+  --radius-sm:8px; --radius:12px; --radius-lg:16px;
+  --shadow:0 22px 54px rgb(0 0 0 / .42);
+  --side-w:268px; --topbar-h:62px;
 }
-.item.drag-over { outline:2px solid var(--accent); outline-offset:4px; }
-.item.dragging { opacity:.45; }
-.preview-card { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; overflow-wrap:anywhere; }
-.preview-invalid { border-color:var(--bad); }
-.undo-bar { border:1px solid var(--accent); border-radius:10px; padding:10px 12px; margin:10px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+
+*, *::before, *::after { box-sizing:border-box; }
+[hidden], .hidden { display:none !important; }
+html { scroll-behavior:smooth; }
+body {
+  margin:0; min-height:100svh;
+  background:var(--bg); color:var(--ink);
+  font-family:var(--font-body); font-size:15px; line-height:1.55;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  overflow-x:hidden;
+}
+body::before {
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:
+    radial-gradient(46% 32% at 8% -6%, var(--accent-soft), transparent 72%),
+    radial-gradient(40% 30% at 100% 0%, rgb(124 92 255 / .07), transparent 74%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-soft) 100%);
+}
+::selection { background:var(--accent); color:var(--accent-ink); }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; text-underline-offset:3px; }
+:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+
+.visually-hidden {
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+.skip-link {
+  position:fixed; left:12px; top:-60px; z-index:200;
+  padding:10px 14px; border-radius:8px; background:var(--accent); color:var(--accent-ink);
+  font-weight:700; transition:top .2s ease;
+}
+.skip-link:focus { top:12px; }
+
+.kicker {
+  margin:0 0 6px;
+  font-family:var(--font-mono); font-size:10px; font-weight:500;
+  letter-spacing:.18em; text-transform:uppercase; color:var(--accent);
+}
+.accent-dot { color:var(--accent); }
+.small { font-size:12px; color:var(--muted); }
+.small b { color:var(--ink); font-weight:600; }
+code, pre { font-family:var(--font-mono); }
+
+/* --------------------------------------------------------------------------
+   Connexion
+   -------------------------------------------------------------------------- */
+
+.auth-view {
+  position:relative; z-index:1;
+  min-height:100svh; display:grid; place-items:center;
+  padding:clamp(18px,4vw,56px);
+}
+.auth-shell {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,420px);
+  width:min(1080px,100%);
+  border:1px solid var(--line-strong); border-radius:24px; overflow:hidden;
+  background:linear-gradient(180deg,var(--surface-2),var(--surface));
+  box-shadow:var(--shadow);
+}
+.auth-brand {
+  position:relative; overflow:hidden;
+  display:flex; flex-direction:column; gap:clamp(26px,4vw,44px);
+  padding:clamp(24px,4vw,52px);
+  border-right:1px solid var(--line);
+  background:
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(0deg, var(--line) 1px, transparent 1px) 0 0 / 44px 44px,
+    radial-gradient(90% 80% at 0% 0%, var(--accent-soft), transparent 60%);
+}
+.auth-brand::after {
+  content:""; position:absolute; right:-80px; bottom:-90px; width:280px; height:280px;
+  border-radius:50%; border:1px solid var(--accent-line); opacity:.5;
+  box-shadow:0 0 0 42px rgb(34 211 238 / .04), 0 0 0 84px rgb(34 211 238 / .03);
+  pointer-events:none;
+}
+.auth-top { display:flex; align-items:center; gap:10px; }
+.brand-mark {
+  display:grid; place-items:center; width:36px; height:36px; flex:none;
+  border:1px solid var(--accent-line); border-radius:10px;
+  background:var(--accent-soft); color:var(--accent);
+  font-family:var(--font-display); font-size:1.35rem; font-weight:800;
+}
+.brand-text {
+  font-family:var(--font-mono); font-size:11px; letter-spacing:.2em; text-transform:uppercase;
+}
+.brand-text span { color:var(--faint); }
+.auth-copy { max-width:22ch; }
+.auth-copy h1 {
+  margin:0; font-family:var(--font-display); font-weight:800;
+  font-size:clamp(3.1rem,6.4vw,5.6rem); line-height:.84; text-transform:uppercase;
+  letter-spacing:-.01em;
+}
+.auth-lede { margin:18px 0 0; max-width:40ch; color:var(--muted); font-size:14px; }
+.auth-facts { list-style:none; margin:auto 0 0; padding:0; display:grid; gap:12px; max-width:34ch; }
+.auth-facts li { display:grid; grid-template-columns:22px minmax(0,1fr); gap:0 10px; padding-top:10px; border-top:1px solid var(--line-strong); }
+.auth-facts span { font-family:var(--font-mono); font-size:9px; color:var(--accent); padding-top:3px; }
+.auth-facts b { font-size:13.5px; font-weight:600; }
+.auth-facts p { grid-column:2; margin:2px 0 0; font-size:12px; color:var(--faint); }
+
+.auth-card {
+  display:flex; flex-direction:column; gap:14px;
+  padding:clamp(24px,3.4vw,40px);
+  background:rgb(7 10 14 / .6);
+}
+.auth-card-head h2 {
+  margin:0; font-family:var(--font-display); font-size:clamp(2rem,3vw,2.6rem);
+  line-height:.9; text-transform:uppercase; font-weight:800;
+}
+.auth-card-head p { margin:8px 0 0; font-size:13px; color:var(--muted); }
+.auth-divider { display:flex; align-items:center; gap:12px; color:var(--faint); font-family:var(--font-mono); font-size:9px; letter-spacing:.18em; text-transform:uppercase; }
+.auth-divider::before, .auth-divider::after { content:""; flex:1; height:1px; background:var(--line); }
+.auth-setup { padding-top:14px; border-top:1px solid var(--line); }
+.auth-setup h3 { margin:0 0 4px; font-size:14px; }
+.auth-foot { margin:auto 0 0; padding-top:16px; border-top:1px solid var(--line); font-size:11.5px; color:var(--faint); }
+
+/* --------------------------------------------------------------------------
+   Structure du dashboard
+   -------------------------------------------------------------------------- */
+
+#dashboard-view { position:relative; z-index:1; }
+.admin-shell { display:grid; grid-template-columns:var(--side-w) minmax(0,1fr); min-height:100svh; }
+
+.admin-side {
+  position:sticky; top:0; z-index:45;
+  display:flex; flex-direction:column; gap:18px;
+  height:100svh; padding:18px 14px 16px;
+  border-right:1px solid var(--line);
+  background:rgb(5 8 12 / .84);
+  backdrop-filter:blur(16px) saturate(1.2);
+  -webkit-backdrop-filter:blur(16px) saturate(1.2);
+  overflow:hidden;
+}
+.side-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 6px; }
+.admin-brand { display:flex; align-items:center; gap:10px; color:var(--ink); }
+.admin-brand:hover { text-decoration:none; }
+.admin-brand-text {
+  display:block; font-family:var(--font-display); font-size:1.05rem; font-weight:700;
+  line-height:1; text-transform:uppercase; letter-spacing:.02em;
+}
+.admin-brand-text small {
+  display:block; margin-top:3px; font-family:var(--font-mono); font-size:8.5px;
+  font-weight:400; letter-spacing:.08em; text-transform:lowercase; color:var(--faint);
+}
+
+.admin-side nav {
+  flex:1 1 auto; min-height:0; overflow-y:auto;
+  display:flex; flex-direction:column; gap:2px;
+  padding-right:4px; scrollbar-width:thin;
+}
+.nav-group {
+  margin:12px 10px 4px; font-family:var(--font-mono); font-size:8.5px;
+  letter-spacing:.18em; text-transform:uppercase; color:var(--faint);
+}
+.nav-group:first-child { margin-top:2px; }
+.admin-side nav a {
+  display:flex; align-items:center; gap:9px;
+  padding:7px 10px; border:1px solid transparent; border-radius:8px;
+  color:var(--muted); font-size:13px; font-weight:600; line-height:1.3;
+  transition:color .15s ease, background .15s ease, border-color .15s ease;
+}
+.admin-side nav a:hover { color:var(--ink); background:var(--surface-2); text-decoration:none; }
+.admin-side nav a.is-active {
+  color:var(--ink); background:var(--accent-soft); border-color:var(--accent-line);
+  box-shadow:inset 2px 0 0 var(--accent);
+}
+.nav-index { font-family:var(--font-mono); font-size:8.5px; font-weight:500; color:var(--faint); width:14px; flex:none; }
+.admin-side nav a.is-active .nav-index { color:var(--accent); }
+
+.side-foot { margin-top:auto; display:grid; gap:8px; padding-top:14px; border-top:1px solid var(--line); }
+.side-site { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 6px; font-family:var(--font-mono); font-size:10px; letter-spacing:.06em; color:var(--muted); }
+.side-site:hover { color:var(--accent); text-decoration:none; }
+#logout-btn { width:100%; margin:0; }
+
+.admin-main { min-width:0; display:flex; flex-direction:column; }
+.admin-topbar {
+  position:sticky; top:0; z-index:35;
+  display:flex; align-items:center; gap:12px;
+  height:var(--topbar-h); padding:0 clamp(16px,3vw,36px);
+  border-bottom:1px solid var(--line);
+  background:rgb(5 7 10 / .8);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+}
+.crumb {
+  display:flex; align-items:center; gap:8px; margin:0;
+  font-family:var(--font-mono); font-size:9.5px; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--faint); min-width:0;
+}
+.crumb span:first-child { white-space:nowrap; }
+.crumb strong { color:var(--ink); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#admin-loading { margin-left:auto; font-family:var(--font-mono); font-size:9.5px; letter-spacing:.06em; color:var(--accent); white-space:nowrap; }
+
+.admin-content {
+  width:100%; max-width:1200px;
+  padding:clamp(20px,3vw,42px) clamp(16px,3vw,36px) 96px;
+}
+.admin-module { display:none; scroll-margin-top:calc(var(--topbar-h) + 16px); }
+.admin-module.is-current { display:block; animation:module-in .26s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes module-in { from { opacity:0; transform:translateY(8px); } }
+
+.module-head {
+  display:flex; align-items:flex-end; justify-content:space-between;
+  gap:18px 28px; flex-wrap:wrap; margin-bottom:clamp(18px,2.6vw,28px);
+}
+.module-title {
+  margin:0; font-family:var(--font-display); font-weight:800;
+  font-size:clamp(2.3rem,4.2vw,3.5rem); line-height:.88;
+  text-transform:uppercase; letter-spacing:-.005em;
+}
+.module-lede { max-width:72ch; margin:8px 0 0; font-size:13px; color:var(--muted); }
+.module-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.module-actions .btn { margin:0; }
+
+/* --------------------------------------------------------------------------
+   Cartes, panneaux, formulaires
+   -------------------------------------------------------------------------- */
+
+.card {
+  margin:0 0 16px; padding:clamp(16px,2vw,22px);
+  border:1px solid var(--line); border-radius:var(--radius-lg);
+  background:linear-gradient(180deg, var(--surface-2), var(--surface));
+  box-shadow:0 1px 0 rgb(255 255 255 / .02) inset;
+}
+.card > h3:first-child { margin-top:0; }
+.card h2, .card h3 { color:var(--ink); }
+.card h3 { margin:0 0 10px; font-size:15px; font-weight:700; }
+.panel-head {
+  display:flex; align-items:center; justify-content:space-between; gap:10px 16px;
+  flex-wrap:wrap; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line);
+}
+.panel-head h3 { margin:0; }
+.panel-head .small { margin:0; }
+.panel-sub { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+.panel-sub h3 { margin:0 0 6px; font-family:var(--font-mono); font-size:10px; font-weight:500; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
+
+label {
+  display:block; margin:12px 0 5px;
+  font-size:12.5px; font-weight:600; letter-spacing:.01em; color:var(--muted);
+}
+input, select, textarea {
+  width:100%; padding:9px 11px;
+  border:1px solid var(--line-strong); border-radius:9px;
+  background:var(--bg-soft); color:var(--ink);
+  font:inherit; font-size:14px; line-height:1.4;
+  transition:border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+textarea { min-height:72px; resize:vertical; }
+input[type="checkbox"], input[type="radio"] { width:auto; accent-color:var(--accent); }
+input[type="range"] { padding:0; border:0; background:transparent; accent-color:var(--accent); }
+input[type="color"] { width:96px; height:46px; padding:4px; cursor:pointer; }
+input[type="file"] { padding:8px; font-size:12.5px; color:var(--muted); }
+input[type="file"]::file-selector-button {
+  margin-right:10px; padding:4px 10px;
+  border:1px solid var(--line-strong); border-radius:7px;
+  background:var(--surface-3); color:var(--ink);
+  font:inherit; font-size:12px; font-weight:600; cursor:pointer;
+}
+input[type="file"]::file-selector-button:hover { border-color:var(--accent-line); color:var(--accent); }
+input[type="search"]::-webkit-search-cancel-button { filter:invert(.7); }
+input:focus, select:focus, textarea:focus { border-color:var(--accent-line); }
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft);
+}
+input::placeholder, textarea::placeholder { color:var(--faint); }
+input:disabled, select:disabled, textarea:disabled { opacity:.55; }
+.field-help { margin:5px 0 0; font-size:11.5px; line-height:1.5; color:var(--faint); }
+.req { color:var(--bad); }
+
+.form-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0 14px; }
+.form-grid > * { min-width:0; }
+.field-action { display:flex; align-items:flex-end; }
+.field-action button { width:100%; margin:0; }
+.class-grid { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
+.class-grid .field-action button { width:auto; min-width:168px; padding-inline:20px; }
+@media (max-width:680px) {
+  .class-grid { grid-template-columns:1fr; }
+  .class-grid .field-action button { width:100%; }
+}
+.form-actions { display:flex; align-items:center; gap:10px 14px; flex-wrap:wrap; margin-top:16px; padding-top:14px; border-top:1px solid var(--line); }
+.form-actions button { margin:0; }
+.form-note { font-family:var(--font-mono); font-size:9.5px; letter-spacing:.04em; color:var(--faint); }
+
+button {
+  margin:12px 8px 0 0; padding:9px 14px;
+  border:1px solid var(--line-strong); border-radius:9px;
+  background:var(--surface-3); color:var(--ink);
+  font:inherit; font-size:13px; font-weight:700; cursor:pointer;
+  transition:border-color .15s ease, color .15s ease, background .15s ease, filter .15s ease;
+}
+button:hover { border-color:var(--accent-line); color:var(--accent); }
+button.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+button.primary:hover { color:var(--accent-ink); filter:brightness(1.08); }
+button.danger:hover { border-color:var(--bad); color:var(--bad); }
+button:disabled { opacity:.55; cursor:default; filter:none; }
+.btn {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-height:36px; padding:0 13px;
+  border:1px solid var(--line-strong); border-radius:9px;
+  background:var(--surface-3); color:var(--ink);
+  font-family:var(--font-mono); font-size:10.5px; font-weight:500; letter-spacing:.05em;
+}
+.btn:hover { border-color:var(--accent-line); color:var(--accent); text-decoration:none; }
+.btn-block { width:100%; margin:0; min-height:44px; }
+.icon-btn {
+  display:inline-grid; place-items:center; width:36px; height:36px; margin:0; padding:0;
+  border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--muted);
+}
+.icon-btn:hover { border-color:var(--accent-line); color:var(--accent); }
+.icon-btn svg { width:17px; height:17px; }
+
+.row { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:0 12px; }
+.check-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px 20px; margin:10px 0; }
+.check-row label { margin:0; display:flex; align-items:center; gap:8px; font-weight:500; color:var(--ink); }
 .inline-check { width:auto !important; margin:0 8px 0 0; vertical-align:-2px; }
-.check-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; margin:10px 0; }
-.check-row label { margin:0; display:flex; align-items:center; }
-.showcase-images { max-height:190px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-top:6px; }
-.showcase-images label { display:flex; align-items:center; gap:8px; margin:6px 0; }
+
+/* --------------------------------------------------------------------------
+   Listes et éléments générés par le dashboard
+   -------------------------------------------------------------------------- */
+
+.item {
+  margin:10px 0; padding:12px 14px;
+  border:1px solid var(--line); border-radius:var(--radius);
+  background:var(--surface);
+  transition:border-color .15s ease, background .15s ease;
+}
+.item:hover { border-color:var(--line-strong); }
+.item p { margin:0 0 6px; }
+.item label { margin:6px 0; }
+.device-row { display:flex; align-items:center; justify-content:space-between; gap:8px 16px; flex-wrap:wrap; font-size:13.5px; }
+.device-row button { margin:0; flex:none; }
+.item.drag-over { outline:2px solid var(--accent); outline-offset:3px; }
+.item.dragging { opacity:.45; }
+
+.overview-stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:16px; }
+.stat-card {
+  padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius);
+  background:linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+.stat-num { font-family:var(--font-display); font-size:1.85rem; font-weight:800; line-height:1; color:var(--ink); }
+.stat-label { margin-top:5px; font-family:var(--font-mono); font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); }
+.overview-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:0 12px; }
+.admin-shortcuts { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+.admin-shortcuts a {
+  padding:6px 11px; border:1px solid var(--line); border-radius:999px;
+  font-family:var(--font-mono); font-size:10px; letter-spacing:.05em; color:var(--muted);
+  transition:border-color .15s ease, color .15s ease;
+}
+.admin-shortcuts a:hover { border-color:var(--accent-line); color:var(--accent); text-decoration:none; }
+
+.competences-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; }
+.competence-col { padding:14px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); }
+.competence-col h3 { margin:0 0 10px; font-family:var(--font-mono); font-size:9px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
+.competence-list { list-style:none; margin:0; padding:0; display:grid; gap:2px; }
+.competence-list li { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--line); font-size:13px; }
+.competence-list li:last-child { border-bottom:0; }
+.competence-count { font-family:var(--font-mono); font-size:11px; color:var(--accent); }
+
+.appearance-preview {
+  display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  margin-top:14px; padding:14px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface);
+}
+.appearance-swatch { width:44px; height:44px; border-radius:12px; border:2px solid var(--line-strong); flex:none; }
+
+.integration-list { display:grid; gap:0; margin:0; }
+.integration-list div { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+.integration-list div:last-child { border-bottom:0; }
+.integration-list dt { color:var(--muted); font-size:13px; }
+.integration-list dd { margin:0; text-align:right; font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+
+.thumb { width:130px; height:96px; object-fit:cover; border-radius:10px; border:1px solid var(--line); background:var(--bg-soft); }
+.showcase-images { max-height:190px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-top:6px; background:var(--bg-soft); }
+.showcase-images label { display:flex; align-items:center; gap:8px; margin:6px 0; font-weight:500; color:var(--ink); }
 .showcase-images input[type="checkbox"] { width:auto; }
-.showcase-thumb { width:52px; height:38px; object-fit:cover; border-radius:6px; border:1px solid var(--line); background:#0d1117; }
-.overview-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
-.card { box-shadow:0 10px 28px rgb(0 0 0 / .25); }
-.item { border:1px solid var(--line); border-radius:12px; padding:14px; margin:12px 0; background:#0f141d; }
-.item:hover { border-color:#3d4756; }
-input:focus, select:focus, textarea:focus { border-color:var(--accent); }
-.account-image-preview { width:100%; height:120px; object-fit:cover; border:1px solid var(--line); border-radius:10px; margin-top:8px; background:#0d1117; }
-.crop-box { position:relative; height:120px; border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-top:8px; background:#0d1117; touch-action:none; cursor:crosshair; }
+.showcase-thumb { width:52px; height:38px; object-fit:cover; border-radius:6px; border:1px solid var(--line); background:var(--bg-soft); }
+.account-image-preview { width:100%; height:120px; object-fit:cover; border:1px solid var(--line); border-radius:10px; margin-top:8px; background:var(--bg-soft); }
+.crop-box { position:relative; height:130px; border:1px solid var(--line-strong); border-radius:10px; overflow:hidden; margin-top:8px; background:var(--bg-soft); touch-action:none; cursor:crosshair; }
 .crop-box[hidden] { display:none; }
 .crop-box img { width:100%; height:100%; object-fit:cover; display:block; }
 .crop-marker { position:absolute; width:22px; height:22px; border:2px solid #fff; border-radius:50%; background:rgb(88 166 255 / .9); transform:translate(-50%,-50%); pointer-events:none; box-shadow:0 0 0 2px rgb(0 0 0 / .35); }
-.admin-nav { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:8px; padding:10px 0; background:var(--bg); }
-.admin-nav a { border:1px solid var(--line); border-radius:999px; padding:6px 12px; color:var(--ink); text-decoration:none; font-weight:700; }
-.admin-nav a:hover { border-color:var(--accent); color:var(--accent); }
-section[id] { scroll-margin-top:64px; }
-input[type="range"] { padding:2px 0; accent-color:var(--accent); }
+.preview-card { margin:8px 0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface); overflow-wrap:anywhere; font-size:13px; }
+.preview-card strong { color:var(--ink); }
+.preview-invalid { border-color:var(--bad); }
+.undo-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:10px 0; padding:10px 12px; border:1px solid var(--accent-line); border-radius:10px; background:var(--accent-soft); font-size:13px; }
+pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line); border-radius:10px; background:var(--bg-soft); overflow-x:auto; font-size:12.5px; line-height:1.7; }
+
+/* --------------------------------------------------------------------------
+   Notifications et modale
+   -------------------------------------------------------------------------- */
+
+.msg {
+  position:fixed; right:18px; bottom:18px; z-index:120;
+  max-width:min(440px, calc(100vw - 36px));
+  padding:12px 15px; border:1px solid var(--accent-line); border-radius:12px;
+  background:var(--surface-2); color:var(--ink);
+  font-size:13px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere;
+  box-shadow:var(--shadow); animation:toast-in .24s ease both;
+}
+.msg.err { border-color:var(--bad); color:#ffd9d9; }
+@keyframes toast-in { from { opacity:0; transform:translateY(10px); } }
+
+.confirm-dialog {
+  width:min(460px, calc(100vw - 32px));
+  padding:22px; border:1px solid var(--line-strong); border-radius:16px;
+  background:var(--surface-2); color:var(--ink); box-shadow:var(--shadow);
+}
+.confirm-dialog::backdrop { background:rgb(2 4 7 / .68); backdrop-filter:blur(4px); }
+.confirm-dialog h3 { margin:0 0 8px; font-family:var(--font-display); font-size:1.7rem; line-height:1; text-transform:uppercase; }
+.confirm-dialog p { margin:0 0 18px; color:var(--muted); font-size:13.5px; }
+.confirm-actions { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; }
+.confirm-actions button { margin:0; }
+
+.menu-btn { display:none; }
+.side-close { display:none; }
+.side-scrim { position:fixed; inset:0; z-index:44; background:rgb(2 4 7 / .62); backdrop-filter:blur(3px); }
+
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 1060px) {
+  .auth-shell { grid-template-columns:1fr; max-width:520px; }
+  .auth-brand { border-right:0; border-bottom:1px solid var(--line); }
+  .auth-facts { display:none; }
+  .auth-copy h1 { font-size:clamp(2.9rem,9vw,4.4rem); }
+}
+
+@media (max-width: 980px) {
+  .admin-shell { grid-template-columns:1fr; }
+  .admin-side {
+    position:fixed; inset:0 auto 0 0; width:min(320px, 86vw); height:100svh;
+    transform:translateX(-102%); transition:transform .26s cubic-bezier(.2,.7,.2,1);
+    box-shadow:0 0 60px rgb(0 0 0 / .5); background:rgb(6 9 13 / .98);
+  }
+  body.side-open .admin-side { transform:none; }
+  body.side-open { overflow:hidden; }
+  .menu-btn { display:inline-grid; }
+  .side-close { display:inline-grid; }
+  .admin-topbar { padding:0 16px; }
+  .admin-content { max-width:none; padding-bottom:72px; }
+}
+
+@media (max-width: 680px) {
+  .module-head { align-items:flex-start; }
+  .module-title { font-size:clamp(2.1rem,9vw,2.9rem); }
+  .module-actions { width:100%; }
+  .form-grid { grid-template-columns:1fr; }
+  .form-actions { align-items:stretch; }
+  .form-actions button { width:100%; }
+  .form-note { width:100%; }
+  .admin-content { padding-left:14px; padding-right:14px; }
+  .msg { right:12px; bottom:12px; max-width:calc(100vw - 24px); }
+  .detail-actions button { width:auto; }
+  .auth-view { padding:12px; }
+  .auth-shell { border-radius:18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior:auto; }
+  *, *::before, *::after {
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+}
 </style>
 </head>
 <body>
-<main>
-<h1>Dashboard privé</h1>
-<p class="muted">Zone d'administration de begy02300-8dv.pages.dev. Accès par passkey uniquement.</p>
-<div id="global-msg" class="msg hidden" role="status"></div>
+<a class="skip-link" href="#admin-content">Aller au contenu</a>
+<div id="global-msg" class="msg hidden" role="status" aria-live="polite"></div>
 
-<section id="login-view" class="card">
-<h2 style="border:0;margin-top:0;padding-top:0">Connexion</h2>
-<button type="button" id="passkey-btn" class="primary">Se connecter avec une passkey</button>
-<form id="recovery-form">
-<label for="recovery-code">Code de secours (usage unique)</label>
-<input id="recovery-code" autocomplete="off" placeholder="XXXX-XXXX-XXXX">
-<button type="submit">Utiliser ce code</button>
-</form>
-<div id="setup-section" class="hidden">
-<h3>Première installation</h3>
-<p class="small">Uniquement si aucune passkey n'est encore enregistrée. Le jeton d'installation est à usage unique.</p>
-<label for="setup-token">Jeton d'installation</label>
-<input id="setup-token" type="password" autocomplete="off">
-<label for="setup-label">Nom de cet appareil</label>
-<input id="setup-label" value="Mon appareil">
-<button type="button" id="setup-btn">Enregistrer ma passkey</button>
-</div>
+<section id="login-view" class="auth-view">
+  <div class="auth-shell">
+    <aside class="auth-brand">
+      <div class="auth-top">
+        <span class="brand-mark" aria-hidden="true">B</span>
+        <span class="brand-text">Begy<span>02300</span></span>
+      </div>
+      <div class="auth-copy">
+        <p class="kicker">Dashboard privé</p>
+        <h1>Le centre<br>de contrôle<span class="accent-dot">.</span></h1>
+        <p class="auth-lede">Pas de mot de passe : une passkey, des codes de secours à usage unique et les données réelles du site.</p>
+      </div>
+      <ul class="auth-facts">
+        <li><span>01</span><b>Passkey serveur</b><p>Sessions 12 h, CSRF, journal d'audit.</p></li>
+        <li><span>02</span><b>Données réelles</b><p>D1 pour le contenu, KV pour les images.</p></li>
+        <li><span>03</span><b>Aucun secret front</b><p>Tous les jetons restent côté serveur.</p></li>
+      </ul>
+    </aside>
+    <div class="auth-card">
+      <div class="auth-card-head">
+        <p class="kicker">Accès privé</p>
+        <h2>Connexion</h2>
+        <p>Utilise l'appareil enregistré ou un code de secours.</p>
+      </div>
+      <button type="button" id="passkey-btn" class="primary btn-block">Se connecter avec une passkey</button>
+      <div class="auth-divider"><span>ou</span></div>
+      <form id="recovery-form" class="auth-form">
+        <label for="recovery-code">Code de secours (usage unique)</label>
+        <input id="recovery-code" autocomplete="off" placeholder="XXXX-XXXX-XXXX">
+        <button type="submit">Utiliser ce code</button>
+      </form>
+      <div id="setup-section" class="hidden auth-setup">
+        <h3>Première installation</h3>
+        <p class="small">Uniquement si aucune passkey n'est encore enregistrée. Le jeton d'installation est à usage unique.</p>
+        <label for="setup-token">Jeton d'installation</label>
+        <input id="setup-token" type="password" autocomplete="off">
+        <label for="setup-label">Nom de cet appareil</label>
+        <input id="setup-label" value="Mon appareil">
+        <button type="button" id="setup-btn" class="primary">Enregistrer ma passkey</button>
+      </div>
+      <p class="auth-foot">Aucun mot de passe n'est stocké. Les codes de secours ne sont affichés qu'une seule fois.</p>
+    </div>
+  </div>
 </section>
 
 <div id="dashboard-view" class="hidden">
 <div class="admin-shell">
-<aside class="admin-side">
-<div class="admin-brand">BEGY Admin<span>begy02300-8dv.pages.dev</span></div>
-<nav aria-label="Modules du dashboard">
-<a href="#admin-overview">Vue d'ensemble</a>
-<a href="#admin-profil">Profil</a>
-<a href="#admin-presence">Présence</a>
-<a href="#admin-classes">Classes</a>
-<a href="#admin-comptes">Comptes</a>
-<a href="#admin-competences">Compétences</a>
-<a href="#admin-projets">Projets</a>
-<a href="#admin-vitrine">Vitrine</a>
-<a href="#admin-galerie">Galerie</a>
-<a href="#admin-apparence">Apparence</a>
-<a href="#admin-parametres">Paramètres</a>
-<a href="#admin-securite">Sécurité</a>
-</nav>
-<button type="button" id="logout-btn">Se déconnecter</button>
-</aside>
-<div class="admin-content">
-<div class="admin-topbar">
-<p class="crumb">Dashboard / <strong id="crumb-current">Vue d'ensemble</strong></p>
-<span id="admin-loading" class="small" role="status"></span>
+<aside class="admin-side" id="admin-side">
+<div class="side-head">
+<a class="admin-brand" href="#admin-overview" aria-label="Dashboard BEGY02300 — vue d'ensemble">
+<span class="brand-mark" aria-hidden="true">B</span>
+<span class="admin-brand-text">BEGY Admin<small>begy02300-8dv.pages.dev</small></span>
+</a>
+<button type="button" class="icon-btn side-close" id="side-close" aria-label="Fermer le menu">
+<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
 </div>
+<nav aria-label="Modules du dashboard">
+<p class="nav-group">Pilotage</p>
+<a href="#admin-overview" data-title="Vue d'ensemble"><span class="nav-index" aria-hidden="true">01</span><span>Vue d'ensemble</span></a>
+<p class="nav-group">Identité</p>
+<a href="#admin-profil" data-title="Profil"><span class="nav-index" aria-hidden="true">02</span><span>Profil</span></a>
+<a href="#admin-statut" data-title="Statut du moment"><span class="nav-index" aria-hidden="true">03</span><span>Statut du moment</span></a>
+<a href="#admin-apparence" data-title="Apparence"><span class="nav-index" aria-hidden="true">04</span><span>Apparence</span></a>
+<p class="nav-group">Communauté</p>
+<a href="#admin-presence" data-title="Présence Discord"><span class="nav-index" aria-hidden="true">05</span><span>Présence Discord</span></a>
+<a href="#admin-classes" data-title="Classes"><span class="nav-index" aria-hidden="true">06</span><span>Classes</span></a>
+<a href="#admin-comptes" data-title="Comptes"><span class="nav-index" aria-hidden="true">07</span><span>Comptes</span></a>
+<p class="nav-group">Contenus</p>
+<a href="#admin-projets" data-title="Projets GitHub"><span class="nav-index" aria-hidden="true">08</span><span>Projets GitHub</span></a>
+<a href="#admin-vitrine" data-title="Vitrine"><span class="nav-index" aria-hidden="true">09</span><span>Vitrine</span></a>
+<a href="#admin-galerie" data-title="Galerie"><span class="nav-index" aria-hidden="true">10</span><span>Galerie</span></a>
+<a href="#admin-competences" data-title="Compétences"><span class="nav-index" aria-hidden="true">11</span><span>Compétences</span></a>
+<p class="nav-group">Système</p>
+<a href="#admin-wrapped" data-title="Wrapped"><span class="nav-index" aria-hidden="true">12</span><span>Wrapped</span></a>
+<a href="#admin-parametres" data-title="Paramètres"><span class="nav-index" aria-hidden="true">13</span><span>Paramètres</span></a>
+<a href="#admin-securite" data-title="Sécurité"><span class="nav-index" aria-hidden="true">14</span><span>Sécurité</span></a>
+</nav>
+<div class="side-foot">
+<a class="side-site" href="/" target="_blank" rel="noopener">Voir le site public <span aria-hidden="true">↗</span></a>
+<button type="button" id="logout-btn">Se déconnecter</button>
+</div>
+</aside>
 
-<section id="admin-overview">
-<h2>Vue d'ensemble</h2>
+<main class="admin-main">
+<header class="admin-topbar">
+<button type="button" class="icon-btn menu-btn" id="side-open" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="admin-side">
+<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+</button>
+<p class="crumb"><span>Dashboard</span><span aria-hidden="true">/</span><strong id="crumb-current">Vue d'ensemble</strong></p>
+<span id="admin-loading" class="small" role="status" aria-live="polite"></span>
+</header>
+
+<div class="admin-content" id="admin-content">
+
+<section id="admin-overview" class="admin-module" data-title="Vue d'ensemble">
+<header class="module-head">
+<div>
+<p class="kicker">Pilotage</p>
+<h2 class="module-title">Vue d'ensemble<span class="accent-dot">.</span></h2>
+<p class="module-lede">L'état réel du site, les dernières actions et les raccourcis vers les modules utiles.</p>
+</div>
+<div class="module-actions"><a class="btn" href="/" target="_blank" rel="noopener">Voir le site public ↗</a></div>
+</header>
 <div class="overview-stats" id="overview-stats"></div>
 <div class="card">
-<h3>Dernières actions</h3>
+<div class="panel-head"><h3>Dernières actions</h3><span class="small">Journal d'audit</span></div>
 <div id="overview-audit" class="small">Chargement…</div>
 <div class="admin-shortcuts">
 <a href="#admin-comptes">Ajouter un compte</a>
@@ -179,231 +619,381 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 </div>
 </section>
 
-<section id="admin-profil">
-<h2>Profil</h2>
+<section id="admin-profil" class="admin-module" data-title="Profil">
+<header class="module-head">
+<div>
+<p class="kicker">Identité</p>
+<h2 class="module-title">Profil<span class="accent-dot">.</span></h2>
+<p class="module-lede">Ces valeurs remplacent les textes par défaut du site public : nom, slogan et localisation.</p>
+</div>
+</header>
 <div class="card">
 <form id="profile-form">
-<label>Nom affiché *</label>
-<input name="name" required maxlength="60" placeholder="Auguste">
-<label>Slogan</label>
-<input name="slogan" maxlength="160" placeholder="Je crée, je teste, je recommence.">
-<p class="small">Le slogan est la phrase courte affichée sous ton nom sur le site public.</p>
-<label>Localisation</label>
-<input name="location" maxlength="80" placeholder="France">
+<div class="form-grid">
+<div>
+<label for="profile-name">Nom affiché *</label>
+<input id="profile-name" name="name" required maxlength="60" placeholder="Auguste">
+<p class="field-help">Le nom du hero et du pied de page.</p>
+</div>
+<div>
+<label for="profile-slogan">Slogan</label>
+<input id="profile-slogan" name="slogan" maxlength="160" placeholder="Je crée, je teste, je recommence.">
+<p class="field-help">La phrase courte affichée sous le nom.</p>
+</div>
+<div>
+<label for="profile-location">Localisation</label>
+<input id="profile-location" name="location" maxlength="80" placeholder="France">
+<p class="field-help">Affichée dans la fiche technique du site.</p>
+</div>
+</div>
+<div class="form-actions">
 <button type="submit" class="primary" id="profile-save">Enregistrer le profil</button>
-<p class="small">Ces informations sont sauvegardées dans la base et lues par le site public (repli sur les valeurs par défaut du code si un champ est vide).</p>
+<span class="form-note">Sauvegarde en D1 · relecture publique immédiate</span>
+</div>
 </form>
 </div>
 </section>
 
-<section id="admin-statut">
-<h2>Statut du moment</h2>
+<section id="admin-statut" class="admin-module" data-title="Statut du moment">
+<header class="module-head">
+<div>
+<p class="kicker">Identité</p>
+<h2 class="module-title">Statut du moment<span class="accent-dot">.</span></h2>
+<p class="module-lede">Une ligne courte affichée sur le site public. Laisse le champ vide pour ne rien afficher.</p>
+</div>
+</header>
 <div class="card">
 <label for="status-text">Texte court affiché sur le site public (140 caractères max)</label>
 <input id="status-text" maxlength="140" placeholder="Ex. : en sessions print 3D cette semaine">
+<p class="field-help">Enregistré dans la base et lu via l'API publique, sans redéploiement.</p>
+<div class="form-actions">
 <button type="button" id="status-save" class="primary">Enregistrer le statut</button>
+</div>
 </div>
 </section>
 
-<section id="admin-presence">
-<h2>Présence Discord</h2>
+<section id="admin-presence" class="admin-module" data-title="Présence Discord">
+<header class="module-head">
+<div>
+<p class="kicker">Communauté</p>
+<h2 class="module-title">Présence Discord<span class="accent-dot">.</span></h2>
+<p class="module-lede">Le site interroge Lanyard côté serveur (cache 20 s, mise à jour toutes les 30 s quand l'onglet est visible).</p>
+</div>
+</header>
 <div class="card">
-<p class="small">Le site interroge Lanyard via le serveur (cache 20 s, mise à jour toutes les 30 s quand l’onglet est visible). Limites à connaître : ta présence est lisible publiquement par n’importe qui connaît ton ID Discord, et elle n’apparaît que si Discord est ouvert avec le statut public.</p>
+<div class="panel-head"><h3>Diffusion</h3><span class="small">Lanyard via Pages Function</span></div>
+<p class="small">Ta présence est lisible publiquement par quiconque connaît ton ID Discord, et elle n'apparaît que si Discord est ouvert avec un statut public.</p>
 <div class="check-row">
 <label><input type="checkbox" class="inline-check" id="presence-enabled"> Afficher la présence en direct</label>
 <label><input type="checkbox" class="inline-check" id="presence-show-game"> Afficher le jeu en cours</label>
 <label><input type="checkbox" class="inline-check" id="presence-show-spotify"> Afficher la musique Spotify</label>
 </div>
-<label>Mon ID Discord</label>
+<div class="form-grid">
+<div>
+<label for="presence-discord-id">Mon ID Discord</label>
 <input id="presence-discord-id" inputmode="numeric" maxlength="20" placeholder="1125783712316002424">
-<label>Jeux ou applications à ne jamais afficher (un par ligne)</label>
+</div>
+<div>
+<label for="presence-hidden-games">Jeux ou applications à ne jamais afficher (un par ligne)</label>
 <textarea id="presence-hidden-games" rows="3" placeholder="Ex. visual studio code"></textarea>
-<label>Statut manuel (prioritaire sur la présence)</label>
+</div>
+<div>
+<label for="presence-manual-text">Statut manuel (prioritaire sur la présence)</label>
 <input id="presence-manual-text" maxlength="80" placeholder="Ex. concentré">
-<label>Statut manuel jusqu’au</label>
+</div>
+<div>
+<label for="presence-manual-until">Statut manuel jusqu'au</label>
 <input id="presence-manual-until" type="datetime-local">
+</div>
+</div>
+<div class="form-actions">
 <button type="button" id="presence-save" class="primary">Enregistrer la présence</button>
 <button type="button" id="presence-clear-manual">Effacer le statut manuel</button>
 </div>
+</div>
 </section>
 
-<section id="admin-classes">
-<h2>Classes</h2>
+<section id="admin-classes" class="admin-module" data-title="Classes">
+<header class="module-head">
+<div>
+<p class="kicker">Communauté</p>
+<h2 class="module-title">Classes<span class="accent-dot">.</span></h2>
+<p class="module-lede">Les familles de comptes affichées sur le site. Crée, renomme, réordonne ou supprime ; les comptes restent toujours réaffectés.</p>
+</div>
+</header>
 <div class="card">
 <form id="class-add">
-<label>Nom de la nouvelle classe</label>
-<input name="name" required maxlength="60" placeholder="Ex. Vidéo, Communauté, Impression 3D">
+<div class="form-grid class-grid">
+<div>
+<label for="class-name">Nom de la nouvelle classe</label>
+<input id="class-name" name="name" required maxlength="60" placeholder="Ex. Vidéo, Communauté, Impression 3D">
+</div>
+<div class="field-action">
 <button type="submit" class="primary">Créer la classe</button>
+</div>
+</div>
 </form>
 <div id="class-list"></div>
-<p class="small">Supprimer une classe ne supprime jamais ses comptes : il faut choisir la classe qui les remplacera.</p>
+<p class="field-help">Supprimer une classe ne supprime jamais ses comptes : il faut choisir la classe qui les remplacera.</p>
 </div>
 </section>
 
-<section id="admin-comptes">
-<h2>Comptes</h2>
-<p class="small">Les comptes marqués « public » alimentent la section Comptes du site. Ce dashboard ne stocke **jamais** de mot de passe ni de code de récupération : garde-les dans ton gestionnaire de mots de passe.</p>
+<section id="admin-comptes" class="admin-module" data-title="Comptes">
+<header class="module-head">
+<div>
+<p class="kicker">Communauté</p>
+<h2 class="module-title">Comptes<span class="accent-dot">.</span></h2>
+<p class="module-lede">Les comptes marqués « public » alimentent la section Comptes du site. Aucun mot de passe ni code de récupération n'est accepté ici.</p>
+</div>
+</header>
+
 <form id="account-add" class="card">
-<label>Coller une URL (ou plusieurs, une par ligne)</label>
+<div class="panel-head"><h3>Ajouter un compte</h3><span class="small">Analyse locale de l'URL</span></div>
+<label for="account-paste">Coller une URL (ou plusieurs, une par ligne)</label>
 <textarea id="account-paste" rows="3" placeholder="https://github.com/ton-pseudo"></textarea>
-<p class="small">L’analyse se fait sur le texte seul : le dashboard ne contacte jamais ces sites. La première URL remplit le formulaire ; « Ajouter toutes les lignes » crée un compte par ligne. Tout est corrigeable à la main.</p>
-<div class="row">
-<div><label>Plateforme</label><input name="platform" required maxlength="40" placeholder="Steam"></div>
-<div><label>Pseudo</label><input name="username" required maxlength="80"></div>
-<div><label>URL</label><input name="url" required maxlength="300" placeholder="https://…"></div>
+<p class="field-help">L'analyse se fait sur le texte seul : le dashboard ne contacte jamais ces sites. La première URL remplit le formulaire ; « Ajouter toutes les lignes » crée un compte par ligne. Tout est corrigeable à la main.</p>
+<div class="form-grid">
+<div><label for="account-platform">Plateforme</label><input id="account-platform" name="platform" required maxlength="40" placeholder="Steam"></div>
+<div><label for="account-username">Pseudo</label><input id="account-username" name="username" required maxlength="80"></div>
+<div><label for="account-url">URL</label><input id="account-url" name="url" required maxlength="300" placeholder="https://…"></div>
 </div>
-<div class="row">
-<div><label>Catégorie</label><select name="category"><option value="jeux">Jeux</option><option value="dev">Dev</option><option value="reseaux">Réseaux</option><option value="autre">Autre</option></select></div>
-<div><label>Visibilité</label><select name="visibility"><option value="public">Public</option><option value="private">Privé</option></select></div>
-<div><label>Teinte (0–359, optionnel)</label><input name="hue" type="number" min="0" max="359" placeholder="265"></div>
+<div class="form-grid">
+<div><label for="account-category">Catégorie</label><select id="account-category" name="category"><option value="jeux">Jeux</option><option value="dev">Dev</option><option value="reseaux">Réseaux</option><option value="autre">Autre</option></select></div>
+<div><label for="account-visibility">Visibilité</label><select id="account-visibility" name="visibility"><option value="public">Public</option><option value="private">Privé</option></select></div>
+<div><label for="account-hue">Teinte (0–359, optionnel)</label><input id="account-hue" name="hue" type="number" min="0" max="359" placeholder="265"></div>
 </div>
-<label>Image du lien</label>
+<div class="panel-sub">
+<h3>Image du lien</h3>
+<div class="form-grid">
+<div>
+<label for="add-image-source">Image du lien</label>
 <select name="imageSource" id="add-image-source"><option value="mono">Monogramme (par défaut)</option><option value="github">Avatar GitHub automatique</option><option value="gallery">Image uploadée ci-dessous</option></select>
+</div>
+<div>
+<label for="add-image-id">Image de la galerie</label>
 <select name="imageId" id="add-image-id"><option value="">Choisir une image uploadée…</option></select>
-<div class="row">
-<div><label>Recadrage horizontal (auto = 50)</label><input type="range" name="imageFocusX" id="add-focus-x" min="0" max="100" value="50"></div>
-<div><label>Recadrage vertical (auto = 50)</label><input type="range" name="imageFocusY" id="add-focus-y" min="0" max="100" value="50"></div>
+</div>
+<div><label for="add-focus-x">Recadrage horizontal (auto = 50)</label><input type="range" name="imageFocusX" id="add-focus-x" min="0" max="100" value="50"></div>
+<div><label for="add-focus-y">Recadrage vertical (auto = 50)</label><input type="range" name="imageFocusY" id="add-focus-y" min="0" max="100" value="50"></div>
 </div>
 <div class="crop-box" id="add-crop-box" hidden><img id="add-image-preview" alt="Aperçu visuel du recadrage de l'image du lien"><div class="crop-marker" id="add-crop-marker" aria-hidden="true"></div></div>
-<p class="small">Auto = centre (50/50) ; manuel = glisse le repère bleu sur l’image (les curseurs suivent). Une image privée de la galerie n’est pas affichée sur le site public (monogramme à la place).</p>
-<label>Notes privées (jamais affichées)</label>
-<textarea name="notes" maxlength="500"></textarea>
+<p class="field-help">Auto = centre (50/50) ; manuel = glisse le repère bleu sur l'image (les curseurs suivent). Une image privée de la galerie n'est pas affichée sur le site public (monogramme à la place).</p>
+</div>
+<label for="account-notes">Notes privées (jamais affichées)</label>
+<textarea id="account-notes" name="notes" maxlength="500"></textarea>
+<div class="form-actions">
 <button type="submit" class="primary">Ajouter le compte</button>
+</div>
 </form>
+
 <div id="account-preview" class="card" aria-live="polite"></div>
+
 <div class="card">
-<h3>Ajout en masse et sauvegarde</h3>
-<label>Visibilité pour l’ajout en masse</label>
+<div class="panel-head"><h3>Ajout en masse et sauvegarde</h3><span class="small">JSON validé côté serveur</span></div>
+<div class="form-grid">
+<div>
+<label for="bulk-visibility">Visibilité pour l'ajout en masse</label>
 <select id="bulk-visibility"><option value="public">Public</option><option value="private">Privé</option></select>
+</div>
+<div>
+<label for="import-accounts">Importer une sauvegarde JSON</label>
+<input type="file" id="import-accounts" accept="application/json,.json">
+</div>
+</div>
+<div class="form-actions">
 <button type="button" id="bulk-add">Ajouter toutes les lignes collées</button>
 <button type="button" id="export-accounts">Exporter en JSON</button>
-<label>Importer une sauvegarde JSON</label>
-<input type="file" id="import-accounts" accept="application/json,.json">
-<p class="small">L’import ajoute les comptes du fichier à la suite des comptes existants. Les mots de passe et codes restent refusés, comme à la saisie.</p>
 </div>
+<p class="field-help">L'import ajoute les comptes du fichier à la suite des comptes existants. Les mots de passe et codes restent refusés, comme à la saisie.</p>
+</div>
+
 <div class="card">
-<h3>Vue d’ensemble</h3>
+<div class="panel-head"><h3>Vue d'ensemble</h3><span class="small">Filtres locaux</span></div>
 <div class="overview-grid">
-<div><label>Rechercher</label><input id="acc-search" type="search" placeholder="Plateforme, pseudo, URL…"></div>
-<div><label>Classe</label><select id="acc-class-filter"></select></div>
-<div><label>Visibilité</label><select id="acc-visibility-filter"><option value="">Tous</option><option value="public">Public</option><option value="private">Privé</option></select></div>
+<div><label for="acc-search">Rechercher</label><input id="acc-search" type="search" placeholder="Plateforme, pseudo, URL…"></div>
+<div><label for="acc-class-filter">Classe</label><select id="acc-class-filter"></select></div>
+<div><label for="acc-visibility-filter">Visibilité</label><select id="acc-visibility-filter"><option value="">Tous</option><option value="public">Public</option><option value="private">Privé</option></select></div>
 </div>
 <p id="acc-counts" class="small"></p>
 </div>
+
 <div id="account-list" class="card"></div>
 </section>
 
-<section id="admin-competences">
-<h2>Compétences</h2>
-<div class="card">
-<p class="small">Calculé automatiquement depuis tes projets et comptes déjà saisis (tags, types de projets, classes) — aucune compétence inventée ici.</p>
-<div id="skills-lists"></div>
+<section id="admin-projets" class="admin-module" data-title="Projets GitHub">
+<header class="module-head">
+<div>
+<p class="kicker">Contenus</p>
+<h2 class="module-title">Projets GitHub<span class="accent-dot">.</span></h2>
+<p class="module-lede">Les dépôts publics arrivent automatiquement. Épingle ou masque un dépôt ; les fiches détaillées se règlent dans la Vitrine.</p>
 </div>
-</section>
-
-<section id="admin-projets">
-<h2>Projets</h2>
+</header>
 <div id="project-list" class="card"></div>
 <div id="project-hidden" class="card"></div>
 </section>
 
-<section id="admin-vitrine">
-<h2>Vitrine de projets</h2>
-<p class="small">Les dépôts GitHub publics arrivent automatiquement ci-dessous : enrichis-les (résumé, description, liens, épinglé…) ou masque-les. Tu peux aussi créer des projets entièrement à la main (par exemple une impression 3D). Pour les images : téléverse-les d’abord dans la Galerie plus bas, puis choisis-les ici comme couverture ou galerie du projet.</p>
-<form id="showcase-add" class="card">
-<div class="row">
-<div><label>Titre</label><input name="title" required maxlength="120"></div>
-<div><label>Type</label><select name="type"><option value="code">Code</option><option value="impression3d">Impression 3D</option><option value="simulation">Simulation</option><option value="autre">Autre</option></select></div>
-<div><label>Statut</label><select name="status"><option value="en-cours">En cours</option><option value="termine">Terminé</option><option value="pause">En pause</option></select></div>
+<section id="admin-vitrine" class="admin-module" data-title="Vitrine">
+<header class="module-head">
+<div>
+<p class="kicker">Contenus</p>
+<h2 class="module-title">Vitrine<span class="accent-dot">.</span></h2>
+<p class="module-lede">Enrichis les dépôts GitHub (résumé, description, liens, épinglé) ou crée des projets entièrement manuels. Les images se téléversent d'abord dans la Galerie.</p>
 </div>
-<label>Résumé court</label>
-<input name="summary" maxlength="240">
-<label>Tags (séparés par des virgules)</label>
-<input name="tags" maxlength="500" placeholder="python, three.js">
-<div class="row">
-<div><label>GitHub</label><input name="link_github" type="url" maxlength="300" placeholder="https://…"></div>
-<div><label>Site en ligne</label><input name="link_site" type="url" maxlength="300" placeholder="https://…"></div>
-<div><label>MakerWorld</label><input name="link_makerworld" type="url" maxlength="300" placeholder="https://…"></div>
-<div><label>Cults</label><input name="link_cults" type="url" maxlength="300" placeholder="https://…"></div>
-<div><label>Printables</label><input name="link_printables" type="url" maxlength="300" placeholder="https://…"></div>
-<div><label>Vidéo</label><input name="link_video" type="url" maxlength="300" placeholder="https://…"></div>
+</header>
+<form id="showcase-add" class="card">
+<div class="panel-head"><h3>Créer un projet manuel</h3><span class="small">Publié immédiatement</span></div>
+<div class="form-grid">
+<div><label for="showcase-title">Titre</label><input id="showcase-title" name="title" required maxlength="120"></div>
+<div><label for="showcase-type">Type</label><select id="showcase-type" name="type"><option value="code">Code</option><option value="impression3d">Impression 3D</option><option value="simulation">Simulation</option><option value="autre">Autre</option></select></div>
+<div><label for="showcase-status">Statut</label><select id="showcase-status" name="status"><option value="en-cours">En cours</option><option value="termine">Terminé</option><option value="pause">En pause</option></select></div>
+</div>
+<label for="showcase-summary">Résumé court</label>
+<input id="showcase-summary" name="summary" maxlength="240">
+<label for="showcase-tags">Tags (séparés par des virgules)</label>
+<input id="showcase-tags" name="tags" maxlength="500" placeholder="python, three.js">
+<div class="form-grid">
+<div><label for="showcase-github">GitHub</label><input id="showcase-github" name="link_github" type="url" maxlength="300" placeholder="https://…"></div>
+<div><label for="showcase-site">Site en ligne</label><input id="showcase-site" name="link_site" type="url" maxlength="300" placeholder="https://…"></div>
+<div><label for="showcase-makerworld">MakerWorld</label><input id="showcase-makerworld" name="link_makerworld" type="url" maxlength="300" placeholder="https://…"></div>
+<div><label for="showcase-cults">Cults</label><input id="showcase-cults" name="link_cults" type="url" maxlength="300" placeholder="https://…"></div>
+<div><label for="showcase-printables">Printables</label><input id="showcase-printables" name="link_printables" type="url" maxlength="300" placeholder="https://…"></div>
+<div><label for="showcase-video">Vidéo</label><input id="showcase-video" name="link_video" type="url" maxlength="300" placeholder="https://…"></div>
 </div>
 <label><input type="checkbox" class="inline-check" name="pinned"> Épinglé (en avant sur le site)</label>
-<button type="submit" class="primary">Créer le projet</button>
+<div class="form-actions"><button type="submit" class="primary">Créer le projet</button></div>
 </form>
 <p id="showcase-storage" class="small"></p>
 <div id="showcase-list" class="card"></div>
 </section>
 
-<section id="admin-galerie">
-<h2>Galerie — impressions 3D</h2>
+<section id="admin-galerie" class="admin-module" data-title="Galerie">
+<header class="module-head">
+<div>
+<p class="kicker">Contenus</p>
+<h2 class="module-title">Galerie<span class="accent-dot">.</span></h2>
+<p class="module-lede">Images des expérimentations et des fiches projet. Redimensionnées en WebP 1600 px dans le navigateur, stockées dans KV.</p>
+</div>
+</header>
 <form id="gallery-add" class="card">
-<label>Image (redimensionnée en WebP max 1600 px dans le navigateur, EXIF retirés, 2 Mo max)</label>
-<input type="file" name="file" accept="image/jpeg,image/png,image/webp" required>
-<label>Légende</label>
-<input name="caption" maxlength="200">
-<label>Visibilité</label>
-<select name="visibility"><option value="public">Public</option><option value="private">Privé</option></select>
-<button type="submit" class="primary">Téléverser</button>
+<div class="panel-head"><h3>Téléverser une image</h3><span class="small">JPEG, PNG ou WebP · 2 Mo max</span></div>
+<label for="gallery-file">Image (EXIF retirés)</label>
+<input id="gallery-file" type="file" name="file" accept="image/jpeg,image/png,image/webp" required>
+<label for="gallery-caption">Légende</label>
+<input id="gallery-caption" name="caption" maxlength="200">
+<label for="gallery-visibility">Visibilité</label>
+<select id="gallery-visibility" name="visibility"><option value="public">Public</option><option value="private">Privé</option></select>
+<div class="form-actions"><button type="submit" class="primary">Téléverser</button></div>
 </form>
 <p id="gallery-storage" class="small"></p>
 <div id="gallery-list" class="card"></div>
 </section>
 
-<section>
-<h2>Wrapped</h2>
+<section id="admin-competences" class="admin-module" data-title="Compétences">
+<header class="module-head">
+<div>
+<p class="kicker">Contenus</p>
+<h2 class="module-title">Compétences<span class="accent-dot">.</span></h2>
+<p class="module-lede">Calculées automatiquement depuis les projets et comptes déjà saisis (tags, types de projets, classes). Aucune compétence inventée ici.</p>
+</div>
+</header>
 <div class="card">
-<button type="button" id="regen-btn" class="primary">Régénérer le Wrapped maintenant</button>
-<p class="small">Lance le workflow GitHub de régénération du profil (il doit passer : vérifie dans l'onglet Actions du dépôt).</p>
+<div id="skills-lists"></div>
 </div>
 </section>
 
-<section id="admin-apparence">
-<h2>Apparence</h2>
+<section id="admin-wrapped" class="admin-module" data-title="Wrapped">
+<header class="module-head">
+<div>
+<p class="kicker">Système</p>
+<h2 class="module-title">Wrapped<span class="accent-dot">.</span></h2>
+<p class="module-lede">Régénère les visuels du profil GitHub via le workflow Actions du dépôt.</p>
+</div>
+</header>
+<div class="card">
+<div class="panel-head"><h3>Régénération</h3><span class="small">GitHub Actions</span></div>
+<p class="small">Lance le workflow de régénération du profil. Vérifie ensuite l'onglet Actions du dépôt pour confirmer que le run est passé.</p>
+<div class="form-actions"><button type="button" id="regen-btn" class="primary">Régénérer le Wrapped maintenant</button></div>
+</div>
+</section>
+
+<section id="admin-apparence" class="admin-module" data-title="Apparence">
+<header class="module-head">
+<div>
+<p class="kicker">Identité</p>
+<h2 class="module-title">Apparence<span class="accent-dot">.</span></h2>
+<p class="module-lede">La couleur d'accent et le thème par défaut du site public, enregistrés dans la base et exposés par l'API.</p>
+</div>
+</header>
 <div class="card">
 <form id="appearance-form">
-<label>Couleur d'accent du site *</label>
-<input type="color" name="accent" value="#22d3ee" required>
-<p class="small">Utilisée pour les liens actifs, les titres accentués et les éléments interactifs du site public.</p>
-<label>Thème par défaut</label>
-<select name="theme"><option value="dark">Sombre (recommandé)</option><option value="light">Clair</option></select>
-<p class="small">S'applique aux visiteurs qui n'ont pas choisi de thème eux-mêmes ; leur choix reste prioritaire.</p>
+<div class="form-grid">
+<div>
+<label for="appearance-accent">Couleur d'accent du site *</label>
+<input id="appearance-accent" type="color" name="accent" value="#22d3ee" required>
+<p class="field-help">Liens actifs, titres accentués et éléments interactifs.</p>
+</div>
+<div>
+<label for="appearance-theme">Thème par défaut</label>
+<select id="appearance-theme" name="theme"><option value="dark">Sombre (recommandé)</option><option value="light">Clair</option></select>
+<p class="field-help">S'applique aux visiteurs sans choix explicite ; leur choix reste prioritaire.</p>
+</div>
+</div>
 <div class="appearance-preview">
 <span class="appearance-swatch" id="appearance-swatch" aria-hidden="true"></span>
 <span class="small">Aperçu : <span id="appearance-preview-text">accent et thème du site</span></span>
 </div>
-<button type="submit" class="primary" id="appearance-save">Enregistrer l'apparence</button>
+<div class="form-actions"><button type="submit" class="primary" id="appearance-save">Enregistrer l'apparence</button></div>
 </form>
 </div>
 </section>
 
-<section id="admin-parametres">
-<h2>Paramètres</h2>
+<section id="admin-parametres" class="admin-module" data-title="Paramètres">
+<header class="module-head">
+<div>
+<p class="kicker">Système</p>
+<h2 class="module-title">Paramètres<span class="accent-dot">.</span></h2>
+<p class="module-lede">État réel des données et des intégrations. Rien n'est affiché ici qui ne soit effectivement configuré ou mesuré.</p>
+</div>
+</header>
 <div class="card">
-<h3>État des données et intégrations</h3>
+<div class="panel-head"><h3>Données et intégrations</h3><span class="small">Lecture seule</span></div>
 <dl class="integration-list" id="settings-list"></dl>
-<p class="small">Informations réelles uniquement : rien n'est affiché ici qui ne soit effectivement configuré ou mesuré. Les secrets ne sont jamais montrés.</p>
+<p class="field-help">Les secrets ne sont jamais montrés.</p>
 </div>
 </section>
 
-<section id="admin-securite">
-<h2>Sécurité</h2>
+<section id="admin-securite" class="admin-module" data-title="Sécurité">
+<header class="module-head">
+<div>
+<p class="kicker">Système</p>
+<h2 class="module-title">Sécurité<span class="accent-dot">.</span></h2>
+<p class="module-lede">Appareils enregistrés, codes de secours restants et journal des connexions.</p>
+</div>
+</header>
 <div class="card">
-<h3>Appareils enregistrés</h3>
+<div class="panel-head"><h3>Appareils enregistrés</h3><span class="small">Passkeys</span></div>
 <div id="device-list"></div>
 <p class="small">Codes de secours restants : <b id="recovery-remaining">…</b></p>
+<div class="form-actions">
 <button type="button" id="regen-codes-btn">Générer de nouveaux codes de secours</button>
+</div>
 <pre class="codes hidden" id="new-codes"></pre>
 </div>
 <div class="card">
-<h3>Journal des connexions</h3>
+<div class="panel-head"><h3>Journal des connexions</h3><span class="small">Audit</span></div>
 <div id="audit-list" class="small"></div>
+<div class="form-actions">
 <button type="button" id="revoke-btn" class="danger">Déconnecter toutes les sessions</button>
 </div>
+</div>
 </section>
+
 </div>
+</main>
 </div>
+<div class="side-scrim" id="side-scrim" hidden></div>
 </div>
+
 <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
 <h3 id="confirm-title">Confirmer</h3>
 <p id="confirm-message"></p>
@@ -412,8 +1002,6 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 <button type="button" id="confirm-ok" class="danger">Confirmer</button>
 </div>
 </dialog>
-</main>
-
 <script type="module" nonce="${nonce}">
 const $ = (id) => document.getElementById(id);
 function csrf() {
@@ -542,6 +1130,7 @@ function selectInput(options, value) {
 async function enterDashboard() {
   $("login-view").classList.add("hidden");
   $("dashboard-view").classList.remove("hidden");
+  showModule(moduleFromHash());
   await loadAll();
 }
 
@@ -689,8 +1278,9 @@ function renderSkillsAdmin() {
   grid.className = "competences-grid";
   box.appendChild(grid);
   column("Technologies", Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 10));
-  column("Types de projets", Object.entries(typeCounts));
-  column("Classes de comptes", Object.entries(classCounts).map(([k, v]) => [classLabel(k), v]));
+  const typeLabel = (slug) => (SHOWCASE_TYPES.find(([value]) => value === slug) || [slug, slug])[1];
+  column("Types de projets", Object.entries(typeCounts).sort((a, b) => b[1] - a[1]).map(([slug, n]) => [typeLabel(slug), n]));
+  column("Classes de comptes", Object.entries(classCounts).sort((a, b) => b[1] - a[1]).map(([k, v]) => [classLabel(k), v]));
   if (!grid.querySelector(".competence-col")) {
     box.appendChild(el("p", "Ajoute des projets et des comptes pour voir les compétences calculées ici."));
   }
@@ -701,13 +1291,62 @@ document.addEventListener("input", (event) => {
 window.addEventListener("beforeunload", (event) => {
   if (dashboardDirty) { event.preventDefault(); event.returnValue = ""; }
 });
+/* ---------- Navigation : un module affiché à la fois, hash conservé ---------- */
+const DEFAULT_MODULE = "admin-overview";
+function isModuleId(id) {
+  const section = id ? document.getElementById(id) : null;
+  return Boolean(section && section.classList.contains("admin-module"));
+}
+function moduleFromHash() {
+  const id = (location.hash || "").replace(/^#/, "");
+  return isModuleId(id) ? id : DEFAULT_MODULE;
+}
+function closeSidebar() {
+  document.body.classList.remove("side-open");
+  const open = $("side-open");
+  if (open) open.setAttribute("aria-expanded", "false");
+  const scrim = $("side-scrim");
+  if (scrim) scrim.hidden = true;
+}
+function openSidebar() {
+  document.body.classList.add("side-open");
+  const open = $("side-open");
+  if (open) open.setAttribute("aria-expanded", "true");
+  const scrim = $("side-scrim");
+  if (scrim) scrim.hidden = false;
+}
+function showModule(id, options = {}) {
+  const target = isModuleId(id) ? id : DEFAULT_MODULE;
+  document.querySelectorAll(".admin-module").forEach((section) => {
+    section.classList.toggle("is-current", section.id === target);
+  });
+  const link = document.querySelector('.admin-side nav a[href="#' + target + '"]');
+  const crumb = $("crumb-current");
+  if (crumb) crumb.textContent = (link && link.dataset.title) || (link ? link.textContent.trim() : "Vue d'ensemble");
+  document.querySelectorAll(".admin-side nav a").forEach((entry) => {
+    const active = entry === link;
+    entry.classList.toggle("is-active", active);
+    if (active) entry.setAttribute("aria-current", "page");
+    else entry.removeAttribute("aria-current");
+  });
+  closeSidebar();
+  if (!options.keepScroll) window.scrollTo({ top: 0, behavior: "auto" });
+}
 document.querySelectorAll(".admin-side nav a").forEach((link) => {
   link.addEventListener("click", () => {
-    const current = document.getElementById("crumb-current");
-    if (current) current.textContent = link.textContent.trim();
-    document.querySelectorAll(".admin-side nav a").forEach((a) => a.classList.remove("is-active"));
-    link.classList.add("is-active");
+    const id = (link.getAttribute("href") || "").replace(/^#/, "");
+    if (isModuleId(id)) showModule(id);
   });
+});
+window.addEventListener("hashchange", () => {
+  const view = $("dashboard-view");
+  if (view && !view.classList.contains("hidden")) showModule(moduleFromHash());
+});
+$("side-open")?.addEventListener("click", openSidebar);
+$("side-close")?.addEventListener("click", closeSidebar);
+$("side-scrim")?.addEventListener("click", closeSidebar);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.body.classList.contains("side-open")) closeSidebar();
 });
 function fillAppearance(appearance) {
   const form = $("appearance-form");
@@ -1800,6 +2439,7 @@ function renderSecurity(security) {
   list.textContent = "";
   (security.credentials || []).forEach((cred) => {
     const row = el("p", cred.label + " — créée le " + String(cred.created_at || "").slice(0, 10) + (cred.last_used_at ? ", dernier usage le " + String(cred.last_used_at).slice(0, 10) : ", jamais utilisée"));
+    row.className = "item device-row";
     const btn = el("button", "Supprimer cet appareil"); btn.type = "button"; btn.className = "danger";
     btn.addEventListener("click", async () => {
       if (!(await confirmDialog("Supprimer cette passkey ? Cet appareil ne pourra plus se connecter.", "Supprimer"))) return;
