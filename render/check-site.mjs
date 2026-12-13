@@ -4,7 +4,7 @@ import path from "node:path";
 import { chromium } from "playwright";
 
 const BASE = (process.argv[2] || "http://localhost:8796").replace(/\/$/, "");
-const OUT = path.join(process.env.TEMP || ".", "opencode", "site-v2");
+const OUT = path.join(process.env.TEMP || ".", "opencode", "phase1");
 fs.mkdirSync(OUT, { recursive: true });
 const executablePath = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 
@@ -40,6 +40,30 @@ try {
   check("cartes projets rendues", sections.cards > 0, `cartes=${sections.cards}`);
   check("compétences rendues", sections.skills > 0 && sections.skillsHidden === false, `colonnes=${sections.skills}`);
   check("expérimentations rendues", sections.gallery > 0 && sections.galleryHidden === false, `images=${sections.gallery}`);
+
+  const fonts = await page.evaluate(() => ({
+    loaded: [...document.fonts].every((font) => font.status === "loaded"),
+    display: document.fonts.check('16px "Big Shoulders Display"'),
+    body: document.fonts.check('16px "Hanken Grotesk"'),
+    mono: document.fonts.check('16px "JetBrains Mono"'),
+    aliasFont: getComputedStyle(document.getElementById("alias")).fontFamily,
+  }));
+  check("polices latines auto-hébergées chargées", fonts.loaded && fonts.display && fonts.body && fonts.mono, fonts.aliasFont);
+
+  const wrapped = await page.request.get(BASE + "/wrapped/");
+  check("page /wrapped/ accessible", wrapped.ok() && (await wrapped.text()).includes("Wrapped"));
+
+  const hero = await page.evaluate(() => {
+    const alias = document.getElementById("alias");
+    const range = document.createRange();
+    range.selectNodeContents(alias);
+    return {
+      text: Math.round(range.getBoundingClientRect().width),
+      box: alias.clientWidth,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  check("titre BEGY02300 contenu", hero.text <= hero.box + 1 && hero.overflow <= 0, `texte=${hero.text}px boîte=${hero.box}px`);
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check("pas de débordement horizontal", overflow <= 0, `overflow=${overflow}`);
@@ -87,19 +111,61 @@ try {
   await page.screenshot({ path: path.join(OUT, "home-1440.png") });
   await page.screenshot({ path: path.join(OUT, "home-1440-full.png"), fullPage: true });
 
-  // Responsive : captures + débordement
-  for (const [w, h] of [[1920, 1080], [1024, 768], [768, 1024], [390, 844]]) {
-    const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce" });
-    const p = await ctx.newPage();
-    const errs = [];
-    p.on("pageerror", (e) => errs.push(e.message));
-    await p.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
-    await p.waitForTimeout(1200);
-    await p.screenshot({ path: path.join(OUT, `home-${w}x${h}.png`), fullPage: true });
-    const of = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    check(`responsive ${w}x${h} sans débordement`, of <= 0 && errs.length === 0, `overflow=${of}${errs.length ? " erreurs=" + errs[0] : ""}`);
-    await ctx.close();
+  // Responsive : captures clair + sombre aux largeurs demandées, sans débordement.
+  for (const [w, h] of [[1440, 900], [768, 1024], [390, 844], [360, 780]]) {
+    for (const theme of ["dark", "light"]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce" });
+      await ctx.addInitScript((value) => {
+        try { localStorage.setItem("begy-theme", value); } catch { /* stockage indisponible */ }
+      }, theme);
+      const p = await ctx.newPage();
+      const errs = [];
+      p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
+      await p.waitForTimeout(1000);
+      await p.screenshot({ path: path.join(OUT, `home-${w}-${theme}.png`), fullPage: true });
+      const of = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(`responsive ${w} ${theme} sans débordement`, of <= 0 && errs.length === 0, `overflow=${of}${errs.length ? " erreurs=" + errs[0] : ""}`);
+      if (w === 360 && theme === "dark") {
+        const fit = await p.evaluate(() => {
+          const alias = document.getElementById("alias");
+          const range = document.createRange();
+          range.selectNodeContents(alias);
+          return { text: Math.round(range.getBoundingClientRect().width), box: alias.clientWidth };
+        });
+        check("titre BEGY02300 contenu à 360", fit.text <= fit.box + 1, `texte=${fit.text}px boîte=${fit.box}px`);
+      }
+      await ctx.close();
+    }
   }
+
+  // Sections vides : liens de navigation masqués et numérotation resserrée.
+  // On bloque la vitrine (donc pas de compétences dérivées) et la galerie.
+  const fbContext = await browser.newContext({ viewport: { width: 360, height: 780 }, reducedMotion: "reduce" });
+  const fbPage = await fbContext.newPage();
+  await fbPage.route("**/api/public/showcase", (route) => route.abort());
+  await fbPage.route("**/api/public/gallery", (route) => route.abort());
+  await fbPage.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
+  await fbPage.waitForTimeout(1200);
+  const fallback = await fbPage.evaluate(() => ({
+    cards: document.querySelectorAll(".project-card").length,
+    titles: [...document.querySelectorAll(".project-title")].map((el) => el.textContent),
+    hiddenNav: [...document.querySelectorAll(".main-nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
+    hiddenMobile: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
+    mobileNumbers: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => !a.hidden).map((a) => a.querySelector("span")?.textContent),
+    indexes: [...document.querySelectorAll("main > section[id]:not([hidden]) .index")].map((el) => el.textContent),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }));
+  check("repli profile.js.repositories", fallback.cards >= 1 && fallback.titles.includes("GitHub-Desk"), `cartes=${fallback.cards}`);
+  check("liens des sections vides masqués",
+    fallback.hiddenNav.includes("#experimentations") && fallback.hiddenMobile.includes("#experimentations"),
+    `desktop=${fallback.hiddenNav.join(",")} mobile=${fallback.hiddenMobile.join(",")}`);
+  check("numérotation des sections sans trou",
+    fallback.mobileNumbers.join(",") === "01,02,03,04,05" && fallback.indexes.join("|").startsWith("01 / Sélection|02 / Savoir-faire"),
+    `menu=${fallback.mobileNumbers.join(",")} index=${fallback.indexes.join("|")}`);
+  check("repli sans débordement à 360", fallback.overflow <= 0, `overflow=${fallback.overflow}`);
+  await fbPage.screenshot({ path: path.join(OUT, "fallback-360-dark.png"), fullPage: true });
+  await fbContext.close();
 
   // Menu mobile
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
