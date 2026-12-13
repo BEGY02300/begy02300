@@ -1,0 +1,20 @@
+[
+  {
+    "family": "Big Shoulders Display",
+    "file": "big-shoulders-display.woff2",
+    "bytes": 9868,
+    "src": "https://fonts.gstatic.com/s/bigshouldersdisplay/v24/fC1_PZJEZG-e9gHhdI4-NBbfd2ys3SjJCx1cw9DuHpM.woff2"
+  },
+  {
+    "family": "Hanken Grotesk",
+    "file": "hanken-grotesk.woff2",
+    "bytes": 9320,
+    "src": "https://fonts.gstatic.com/s/hankengrotesk/v12/ieVn2YZDLWuGJpnzaiwFXS9tYtpS59CjCQ.woff2"
+  },
+  {
+    "family": "JetBrains Mono",
+    "file": "jetbrains-mono.woff2",
+    "bytes": 5888,
+    "src": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx_cwhsk.woff2"
+  }
+]

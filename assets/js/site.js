@@ -1,0 +1,1134 @@
+/* ==========================================================================
+   Site public v2 — données réelles, interactions, accessibilité.
+   Aucune donnée inventée : tout vient des API publiques ou de profile.js.
+   ========================================================================== */
+
+const CONFIG = window.PORTFOLIO_CONFIG || {};
+const $ = (id) => document.getElementById(id);
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const isDark = () => document.documentElement.getAttribute("data-theme") === "dark";
+
+const TYPE_LABELS = { code: "Code", impression3d: "Impression 3D", simulation: "Simulation", autre: "Autre" };
+const STATUS_LABELS = { "en-cours": "En cours", termine: "Terminé", pause: "En pause" };
+const LINK_LABELS = { github: "GitHub", site: "Site en ligne", makerworld: "MakerWorld", cults: "Cults", printables: "Printables", video: "Vidéo" };
+const FALLBACK_GROUPS = [["reseaux", "Réseaux"], ["jeux", "Jeux"], ["dev", "Dev"], ["autre", "Autre"]];
+
+/* -------------------------------------------------------------------------
+   Utilitaires
+   ------------------------------------------------------------------------- */
+
+function h(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value == null || value === false) continue;
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else if (key === "html") node.innerHTML = value;
+    else if (key === "dataset") Object.assign(node.dataset, value);
+    else node.setAttribute(key, value === true ? "" : String(value));
+  }
+  for (const child of children.flat()) {
+    if (child == null || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+function httpsUrl(value) {
+  try {
+    const url = new URL(String(value || ""));
+    if (url.protocol !== "https:" || url.username || url.password) return "";
+    url.hash = "";
+    return url.href;
+  } catch { return ""; }
+}
+
+function galleryUrl(value) {
+  const src = String(value || "");
+  if (/^\/api\/gallery\/[A-Za-z0-9_-]+$/.test(src)) return src;
+  return "";
+}
+
+function coverUrl(value) {
+  const src = String(value || "");
+  if (galleryUrl(src)) return src;
+  if (/^https:\/\/opengraph\.githubassets\.com\//.test(src)) return src;
+  return "";
+}
+
+function monogram(text) {
+  return String(text || "Projet")
+    .trim().split(/\s+/).map((word) => word[0] || "").join("").slice(0, 2).toUpperCase() || "P";
+}
+
+function readCache(key, validate) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    return validate(JSON.parse(raw));
+  } catch { return null; }
+}
+
+function writeCache(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* stockage indisponible */ }
+}
+
+async function getJson(path) {
+  const res = await fetch(path, { cache: "no-store", headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+
+/* -------------------------------------------------------------------------
+   Normalisation des données publiques
+   ------------------------------------------------------------------------- */
+
+function sanitizeAccounts(input) {
+  if (!Array.isArray(input)) return null;
+  const clean = [];
+  input.forEach((item, index) => {
+    if (!item || typeof item !== "object") return;
+    const platform = String(item.platform || "").trim().slice(0, 40);
+    const username = String(item.username || "").trim().slice(0, 80);
+    const url = httpsUrl(item.url);
+    if (!platform || !username || !url) return;
+    const order = Number(item.order);
+    const category = /^[a-z0-9][a-z0-9-]{1,39}$/.test(String(item.category || "")) ? String(item.category) : "autre";
+    let image = { source: "mono", url: null, focusX: 50, focusY: 50 };
+    if (item.image && typeof item.image === "object") {
+      const focusX = Math.min(100, Math.max(0, Math.round(Number(item.image.focusX)) || 0));
+      const focusY = Math.min(100, Math.max(0, Math.round(Number(item.image.focusY)) || 0));
+      const src = String(item.image.url || "");
+      if (item.image.source === "gallery" && galleryUrl(src)) {
+        image = { source: "gallery", url: src, focusX, focusY };
+      } else if (item.image.source === "github" && /^https:\/\/github\.com\/[A-Za-z0-9-]+\.png$/.test(src)) {
+        image = { source: "github", url: src, focusX, focusY };
+      }
+    }
+    clean.push({ platform, username, url, category, order: Number.isFinite(order) ? order : index, image, _index: index });
+  });
+  clean.sort((a, b) => a.order - b.order || a._index - b._index);
+  clean.forEach((entry) => delete entry._index);
+  return clean;
+}
+
+function sanitizeClasses(input) {
+  if (!Array.isArray(input)) return null;
+  const clean = [];
+  input.forEach((item, index) => {
+    if (!item || typeof item !== "object") return;
+    const slug = String(item.slug || "").trim();
+    const name = String(item.name || "").trim().slice(0, 60);
+    if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug) || !name) return;
+    const order = Number(item.order);
+    clean.push({ slug, name, order: Number.isFinite(order) ? order : index, _index: index });
+  });
+  clean.sort((a, b) => a.order - b.order || a._index - b._index);
+  clean.forEach((entry) => delete entry._index);
+  return clean;
+}
+
+function sanitizeProjects(input) {
+  if (!Array.isArray(input)) return null;
+  return input.map((item, index) => {
+    if (!item || typeof item !== "object") return null;
+    const title = String(item.title || "").trim().slice(0, 120);
+    if (!title) return null;
+    const links = {};
+    if (item.links && typeof item.links === "object") {
+      for (const key of Object.keys(LINK_LABELS)) {
+        const url = httpsUrl(item.links[key]);
+        if (url) links[key] = url;
+      }
+    }
+    const images = Array.isArray(item.images) ? item.images.map(galleryUrl).filter(Boolean).slice(0, 30) : [];
+    return {
+      id: String(item.id || title),
+      title,
+      summary: String(item.summary || "").trim().slice(0, 240),
+      description: String(item.description || "").trim().slice(0, 4000),
+      type: TYPE_LABELS[item.type] ? item.type : "autre",
+      tags: Array.isArray(item.tags)
+        ? item.tags.map((tag) => String(tag || "").trim().slice(0, 40)).filter(Boolean).slice(0, 20)
+        : [],
+      status: STATUS_LABELS[item.status] ? item.status : "en-cours",
+      coverUrl: coverUrl(item.coverUrl),
+      images,
+      links,
+      pinned: Boolean(item.pinned),
+      order: Number.isFinite(Number(item.order)) ? Number(item.order) : index,
+    };
+  }).filter(Boolean);
+}
+
+function sanitizeGallery(input) {
+  if (!Array.isArray(input)) return null;
+  return input.map((item) => {
+    if (!item || typeof item !== "object") return null;
+    const src = galleryUrl(item.imageUrl);
+    if (!src) return null;
+    return { imageUrl: src, caption: String(item.caption || "").trim().slice(0, 200) };
+  }).filter(Boolean);
+}
+
+/* -------------------------------------------------------------------------
+   Chargement (une passe, repli cache)
+   ------------------------------------------------------------------------- */
+
+const state = {
+  accounts: [],
+  classes: [],
+  projects: [],
+  gallery: [],
+  status: null,
+  filter: "tous",
+};
+
+async function loadAll() {
+  const [status, accounts, showcase, gallery] = await Promise.allSettled([
+    getJson("/api/public/status"),
+    getJson("/api/public/accounts"),
+    getJson("/api/public/showcase"),
+    getJson("/api/public/gallery"),
+  ]);
+
+  if (status.status === "fulfilled" && status.value) state.status = status.value;
+
+  if (accounts.status === "fulfilled" && accounts.value) {
+    const nextAccounts = sanitizeAccounts(accounts.value.accounts);
+    const nextClasses = sanitizeClasses(accounts.value.classes);
+    if (nextAccounts) {
+      state.accounts = nextAccounts;
+      state.classes = nextClasses || [];
+      writeCache("begy-public-accounts-v1", state.accounts);
+      writeCache("begy-public-classes-v1", state.classes);
+    }
+  } else {
+    state.accounts = readCache("begy-public-accounts-v1", sanitizeAccounts) || [];
+    state.classes = readCache("begy-public-classes-v1", sanitizeClasses) || [];
+  }
+
+  if (showcase.status === "fulfilled" && showcase.value) {
+    const next = sanitizeProjects(showcase.value.projects);
+    if (next) {
+      state.projects = next;
+      writeCache("begy-public-showcase-v1", state.projects);
+    }
+  } else {
+    state.projects = readCache("begy-public-showcase-v1", sanitizeProjects) || [];
+  }
+
+  if (gallery.status === "fulfilled" && gallery.value) {
+    const next = sanitizeGallery(gallery.value.items);
+    if (next) {
+      state.gallery = next;
+      writeCache("begy-public-gallery-v1", state.gallery);
+    }
+  } else {
+    state.gallery = readCache("begy-public-gallery-v1", sanitizeGallery) || [];
+  }
+}
+
+/* -------------------------------------------------------------------------
+   Profil, apparence, thème
+   ------------------------------------------------------------------------- */
+
+function applyProfile() {
+  const profile = (state.status && state.status.profile) || {};
+  const look = (state.status && state.status.appearance) || {};
+  const name = profile.name || CONFIG.displayName || "Auguste";
+  const slogan = profile.slogan || CONFIG.bio || "Je crée, je teste, je recommence.";
+  const location = profile.location || CONFIG.location || "France";
+  const username = CONFIG.githubUsername || "BEGY02300";
+
+  const nameEl = $("name");
+  if (nameEl) nameEl.textContent = name;
+  const alias = $("alias");
+  if (alias) alias.textContent = username;
+  const bio = $("bio");
+  if (bio) bio.textContent = slogan;
+  const loc = $("loc");
+  if (loc) loc.textContent = location;
+  const aboutText = $("about-text");
+  if (aboutText) aboutText.textContent = slogan;
+  const footName = $("foot-name");
+  if (footName) footName.textContent = name;
+  const year = $("foot-year");
+  if (year) year.textContent = String(new Date().getFullYear());
+  const github = $("contact-github");
+  if (github) github.href = "https://github.com/" + encodeURIComponent(username);
+
+  const note = $("status-note");
+  if (note) {
+    const text = state.status && typeof state.status.text === "string" ? state.status.text.trim() : "";
+    note.textContent = text;
+    note.hidden = !text;
+  }
+
+  if (look.accent && /^#[0-9a-f]{6}$/i.test(look.accent)) {
+    document.documentElement.style.setProperty("--accent", look.accent);
+  }
+  let storedTheme = null;
+  try { storedTheme = localStorage.getItem("begy-theme"); } catch { /* stockage indisponible */ }
+  if (look.theme && !storedTheme) {
+    document.documentElement.setAttribute("data-theme", look.theme === "light" ? "light" : "dark");
+  }
+  syncThemeButton();
+}
+
+function syncThemeButton() {
+  const button = $("theme-toggle");
+  if (!button) return;
+  const dark = isDark();
+  button.setAttribute("aria-label", dark ? "Passer au thème clair" : "Passer au thème sombre");
+  button.setAttribute("aria-pressed", dark ? "true" : "false");
+}
+
+$("theme-toggle")?.addEventListener("click", () => {
+  const next = isDark() ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  try { localStorage.setItem("begy-theme", next); } catch { /* choix non stocké */ }
+  syncThemeButton();
+});
+
+/* -------------------------------------------------------------------------
+   Navigation, progression, révélations
+   ------------------------------------------------------------------------- */
+
+function initNavigation() {
+  const button = $("menu-toggle");
+  const menu = $("mobile-menu");
+  const close = () => {
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    button?.setAttribute("aria-expanded", "false");
+    button?.setAttribute("aria-label", "Ouvrir le menu");
+  };
+  button?.addEventListener("click", () => {
+    const open = menu.hidden;
+    menu.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    button.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu");
+    if (open) menu.querySelector("a")?.focus();
+  });
+  menu?.querySelectorAll("a").forEach((link) => link.addEventListener("click", close));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+  });
+  document.addEventListener("click", (event) => {
+    if (!menu || menu.hidden) return;
+    if (menu.contains(event.target) || button?.contains(event.target)) return;
+    close();
+  });
+  window.matchMedia("(min-width: 1025px)").addEventListener("change", (event) => {
+    if (event.matches) close();
+  });
+}
+
+function initScrollUi() {
+  const bar = $("scroll-progress");
+  let pending = false;
+  const update = () => {
+    pending = false;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const value = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+    bar?.style.setProperty("--progress", value.toFixed(4));
+  };
+  window.addEventListener("scroll", () => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(update);
+  }, { passive: true });
+  update();
+
+  const reveal = document.querySelectorAll("[data-reveal]");
+  if (!("IntersectionObserver" in window)) {
+    reveal.forEach((el) => el.classList.add("is-in"));
+    return;
+  }
+  const io = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("is-in");
+        io.unobserve(entry.target);
+      }
+    }
+  }, { rootMargin: "0px 0px -10% 0px", threshold: 0.08 });
+  reveal.forEach((el) => io.observe(el));
+
+  const links = [...document.querySelectorAll(".main-nav a[href^='#']")];
+  const byId = new Map();
+  for (const link of links) {
+    const section = document.getElementById(link.getAttribute("href").slice(1));
+    if (section) byId.set(section.id, { link, section });
+  }
+  if (!("IntersectionObserver" in window) || !byId.size) return;
+  const spy = new IntersectionObserver((entries) => {
+    const visible = entries.filter((entry) => entry.isIntersecting)
+      .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+    if (!visible) return;
+    for (const { link } of byId.values()) link.classList.remove("is-active");
+    byId.get(visible.target.id)?.link.classList.add("is-active");
+  }, { rootMargin: "-30% 0px -55% 0px", threshold: [0.01, 0.2] });
+  for (const { section } of byId.values()) spy.observe(section);
+}
+
+function initClock() {
+  const el = $("local-time");
+  if (!el) return;
+  const format = () => {
+    try {
+      el.textContent = new Intl.DateTimeFormat("fr-FR", {
+        timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit",
+      }).format(new Date());
+    } catch { el.textContent = "--:--"; }
+  };
+  format();
+  setInterval(format, 30000);
+}
+
+/* -------------------------------------------------------------------------
+   Projets
+   ------------------------------------------------------------------------- */
+
+function projectCard(project, index) {
+  const card = h("article", {
+    class: "project-card",
+    dataset: { projectId: project.id },
+    "data-pinned": String(project.pinned),
+    style: `--k:${index}`,
+  });
+  const cover = h("div", { class: "project-cover-wrap" });
+  if (project.coverUrl) {
+    const img = h("img", {
+      class: "project-cover", src: project.coverUrl,
+      alt: "Aperçu du projet " + project.title,
+      loading: index < 3 ? "eager" : "lazy", decoding: "async",
+    });
+    img.addEventListener("error", () => {
+      img.remove();
+      cover.prepend(h("span", { class: "project-cover-fallback", "aria-hidden": "true", text: monogram(project.title) }));
+    }, { once: true });
+    cover.append(img);
+  } else {
+    cover.append(h("span", { class: "project-cover-fallback", "aria-hidden": "true", text: monogram(project.title) }));
+  }
+  if (project.pinned) cover.append(h("span", { class: "cover-flag", text: "À la une" }));
+
+  const body = h("div", { class: "project-body" });
+  body.append(h("div", { class: "project-badges" },
+    h("span", { class: "badge badge-accent", text: TYPE_LABELS[project.type] }),
+    h("span", { class: "badge", text: STATUS_LABELS[project.status] })
+  ));
+  body.append(h("h3", { class: "project-title", text: project.title }));
+  if (project.summary) body.append(h("p", { class: "project-summary", text: project.summary }));
+  if (project.tags.length) {
+    const shown = project.tags.slice(0, 4);
+    body.append(h("ul", { class: "project-tags" },
+      shown.map((tag) => h("li", { text: tag })),
+      project.tags.length > shown.length
+        ? h("li", { class: "tag-more", text: "+" + (project.tags.length - shown.length) })
+        : null
+    ));
+  }
+
+  const foot = h("div", { class: "project-foot" });
+  const links = h("div", { class: "project-links" });
+  for (const [key, url] of Object.entries(project.links)) {
+    links.append(h("a", {
+      href: url, target: "_blank", rel: "noopener noreferrer",
+      text: LINK_LABELS[key] + " ↗", "aria-label": project.title + " — " + LINK_LABELS[key],
+    }));
+  }
+  foot.append(links);
+  const detail = h("button", { type: "button", class: "detail-btn", text: "Détails" });
+  detail.addEventListener("click", () => openProject(project, detail));
+  foot.append(detail);
+  body.append(foot);
+  card.append(cover, body);
+  return card;
+}
+
+function renderProjects() {
+  const grid = $("showcase-grid");
+  const filters = $("showcase-filters");
+  const count = $("projects-count");
+  const empty = $("projects-empty");
+  if (!grid) return;
+  if (count) count.textContent = String(state.projects.length);
+  const fact = $("fact-projects");
+  if (fact) fact.textContent = String(state.projects.length);
+
+  if (!state.projects.length) {
+    grid.hidden = true;
+    if (filters) filters.hidden = true;
+    if (empty) empty.hidden = false;
+    renderHeroProjects();
+    return;
+  }
+  grid.hidden = false;
+  if (empty) empty.hidden = true;
+
+  const types = ["code", "impression3d", "simulation", "autre"].filter((type) => state.projects.some((p) => p.type === type));
+  if (filters) {
+    filters.textContent = "";
+    const showFilters = types.length > 1;
+    filters.hidden = !showFilters;
+    if (showFilters) {
+      const options = [["tous", "Tout"], ...types.map((type) => [type, TYPE_LABELS[type]])];
+      for (const [value, label] of options) {
+        const button = h("button", {
+          type: "button", class: "showcase-filter", text: label,
+          "aria-pressed": String(state.filter === value),
+        });
+        button.addEventListener("click", () => {
+          state.filter = value;
+          filters.querySelectorAll(".showcase-filter").forEach((btn) => btn.setAttribute("aria-pressed", String(btn === button)));
+          paintGrid();
+        });
+        filters.append(button);
+      }
+    }
+  }
+  if (!types.includes(state.filter) && state.filter !== "tous") state.filter = "tous";
+  paintGrid();
+
+  function paintGrid() {
+    const visible = state.projects.filter((p) => state.filter === "tous" || p.type === state.filter);
+    grid.textContent = "";
+    grid.classList.remove("is-filtering");
+    void grid.offsetWidth;
+    grid.classList.add("is-filtering");
+    visible.forEach((project, index) => grid.append(projectCard(project, index)));
+  }
+  renderHeroProjects();
+}
+
+function renderHeroProjects() {
+  const list = $("hero-projects");
+  if (!list) return;
+  list.textContent = "";
+  if (!state.projects.length) {
+    list.append(h("li", { class: "console-empty", text: "La vitrine arrive bientôt." }));
+    return;
+  }
+  state.projects.slice(0, 4).forEach((project, index) => {
+    const link = h("a", {
+      href: project.links.github || project.links.site || "#projets",
+      ...(project.links.github || project.links.site ? { target: "_blank", rel: "noopener noreferrer" } : {}),
+    },
+      h("span", { class: "row-index", text: String(index + 1).padStart(2, "0") }),
+      h("span", { class: "row-title", text: project.title }),
+      h("span", { class: "row-status " + project.status, "aria-hidden": "true" })
+    );
+    list.append(h("li", {}, link));
+  });
+}
+
+let lastDetailTrigger = null;
+function openProject(project, trigger) {
+  const dialog = $("showcase-detail");
+  const body = $("detail-body");
+  if (!dialog || !body) return;
+  lastDetailTrigger = trigger || null;
+  body.textContent = "";
+  body.append(h("div", { class: "project-badges" },
+    h("span", { class: "badge badge-accent", text: TYPE_LABELS[project.type] }),
+    h("span", { class: "badge", text: STATUS_LABELS[project.status] })
+  ));
+  body.append(h("h3", { class: "detail-title", id: "detail-title", text: project.title }));
+  if (project.summary) body.append(h("p", { class: "detail-summary", text: project.summary }));
+  const text = project.description || project.summary;
+  if (text) {
+    text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+      .forEach((paragraph) => body.append(h("p", { class: "detail-text", text: paragraph })));
+  }
+  if (project.images.length) {
+    body.append(h("div", { class: "detail-gallery" },
+      project.images.map((src) => h("img", { src, alt: "Image du projet " + project.title, loading: "lazy" }))
+    ));
+  }
+  if (project.tags.length) {
+    body.append(h("div", { class: "detail-meta" },
+      project.tags.map((tag) => h("span", { class: "chip", text: tag }))
+    ));
+  }
+  const links = Object.entries(project.links);
+  if (links.length) {
+    body.append(h("div", { class: "detail-links" },
+      links.map(([key, url]) => h("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: LINK_LABELS[key] + " ↗" }))
+    ));
+  }
+  openDialog(dialog);
+}
+
+function openDialog(dialog) {
+  if (!dialog) return;
+  document.body.classList.add("dialog-open");
+  if (typeof dialog.showModal === "function") {
+    if (!dialog.open) dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "");
+  }
+}
+
+function closeDialog(dialog) {
+  if (!dialog) return;
+  if (typeof dialog.close === "function") dialog.close();
+  else dialog.removeAttribute("open");
+  document.body.classList.remove("dialog-open");
+  if (dialog.id === "showcase-detail" && lastDetailTrigger) {
+    lastDetailTrigger.focus();
+    lastDetailTrigger = null;
+  }
+}
+
+function initDialogs() {
+  for (const id of ["showcase-detail", "lightbox"]) {
+    const dialog = $(id);
+    if (!dialog) continue;
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) closeDialog(dialog);
+    });
+    dialog.addEventListener("close", () => document.body.classList.remove("dialog-open"));
+    dialog.querySelector(".dialog-close")?.addEventListener("click", () => closeDialog(dialog));
+  }
+}
+
+/* -------------------------------------------------------------------------
+   Compétences
+   ------------------------------------------------------------------------- */
+
+function accountLabel(slug) {
+  return state.classes.find((entry) => entry.slug === slug)?.name
+    || FALLBACK_GROUPS.find(([value]) => value === slug)?.[1]
+    || "Autre";
+}
+
+function renderSkills() {
+  const section = $("competences");
+  const grid = $("competences-grid");
+  if (!section || !grid) return;
+  const tagCounts = new Map();
+  const tagLabels = new Map();
+  const typeCounts = new Map();
+  const classCounts = new Map();
+  for (const project of state.projects) {
+    for (const tag of project.tags) {
+      // GitHub renvoie « JavaScript » en langage et « javascript » en topic :
+      // on fusionne sans tenir compte de la casse pour ne pas compter deux fois.
+      const key = tag.toLocaleLowerCase("fr");
+      tagCounts.set(key, (tagCounts.get(key) || 0) + 1);
+      if (!tagLabels.has(key)) tagLabels.set(key, tag);
+    }
+    typeCounts.set(project.type, (typeCounts.get(project.type) || 0) + 1);
+  }
+  for (const account of state.accounts) classCounts.set(account.category, (classCounts.get(account.category) || 0) + 1);
+  const sortDesc = (map) => [...map.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "fr"));
+  const columns = [
+    ["Technologies", sortDesc(tagCounts).slice(0, 10).map(([key, n]) => [tagLabels.get(key) || key, n])],
+    ["Types de projets", sortDesc(typeCounts).map(([type, n]) => [TYPE_LABELS[type] || type, n])],
+    ["Familles de comptes", sortDesc(classCounts).map(([slug, n]) => [accountLabel(slug), n])],
+  ].filter(([, entries]) => entries.length);
+
+  grid.textContent = "";
+  for (const [title, entries] of columns) {
+    grid.append(h("div", { class: "competence-col" },
+      h("h3", { text: title }),
+      h("ul", { class: "competence-list" },
+        entries.map(([label, n]) => h("li", {}, h("span", { text: label }), h("span", { class: "competence-count", text: String(n) })))
+      )
+    ));
+  }
+  section.hidden = columns.length === 0;
+}
+
+/* -------------------------------------------------------------------------
+   Expérimentations
+   ------------------------------------------------------------------------- */
+
+function renderGallery() {
+  const section = $("experimentations");
+  const grid = $("experiences-grid");
+  const count = $("experiences-count");
+  const fact = $("fact-experiments");
+  if (!section || !grid) return;
+  if (count) count.textContent = String(state.gallery.length);
+  if (fact) fact.textContent = String(state.gallery.length);
+  section.hidden = state.gallery.length === 0;
+  grid.textContent = "";
+  state.gallery.forEach((item) => {
+    const fig = h("figure", { class: "gallery-card", tabindex: "0", role: "button", "aria-label": "Agrandir : " + (item.caption || "expérimentation") });
+    fig.append(h("img", { src: item.imageUrl, alt: item.caption || "Expérimentation de l’atelier", loading: "lazy", decoding: "async" }));
+    fig.append(h("figcaption", { text: item.caption || "Sans légende" }));
+    const open = () => {
+      const lightbox = $("lightbox");
+      const img = $("lightbox-img");
+      const caption = $("lightbox-caption");
+      if (!lightbox || !img) return;
+      img.src = item.imageUrl;
+      img.alt = item.caption || "Expérimentation";
+      if (caption) caption.textContent = item.caption || "";
+      openDialog(lightbox);
+    };
+    fig.addEventListener("click", open);
+    fig.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); }
+    });
+    grid.append(fig);
+  });
+}
+
+/* -------------------------------------------------------------------------
+   Comptes
+   ------------------------------------------------------------------------- */
+
+const accountState = { slug: null, key: null, visible: [] };
+
+function accountKey(account) {
+  return account.platform + "\n" + account.username + "\n" + account.url;
+}
+
+function renderAccountThumb(account) {
+  if (account.image?.url) {
+    return h("img", {
+      class: "mono-letter account-mono", src: account.image.url, alt: "",
+      loading: "lazy", "aria-hidden": "true",
+      style: `object-fit:cover;object-position:${account.image.focusX || 50}% ${account.image.focusY || 50}%`,
+    });
+  }
+  return h("span", { class: "mono-letter account-mono", "aria-hidden": "true", text: monogram(account.platform) });
+}
+
+function renderPreview(account) {
+  const preview = $("class-preview");
+  if (!preview) return;
+  preview.textContent = "";
+  if (!account) {
+    preview.append(h("p", { class: "accounts-empty", text: "Choisis une catégorie puis un lien." }));
+    return;
+  }
+  const media = h("div", { class: "class-preview-media" }, renderAccountThumb(account));
+  preview.append(media);
+  const body = h("div", { class: "class-preview-body" },
+    h("p", { class: "eyebrow", text: accountLabel(account.category) }),
+    h("h3", { text: account.platform, title: account.platform }),
+    h("p", { class: "class-preview-user", text: account.username, title: account.username })
+  );
+  body.append(h("a", {
+    class: "btn btn-ghost", href: account.url, target: "_blank", rel: "noopener noreferrer",
+    text: "Ouvrir le lien ↗", "aria-label": "Ouvrir " + account.platform + " (" + account.username + ")",
+  }));
+  preview.append(body);
+}
+
+function selectAccount(account) {
+  accountState.key = account ? accountKey(account) : null;
+  document.querySelectorAll(".class-link").forEach((link) => {
+    if (link.dataset.accountKey === accountState.key) link.setAttribute("aria-current", "true");
+    else link.removeAttribute("aria-current");
+  });
+  renderPreview(account);
+}
+
+function renderClassLinks() {
+  const list = $("class-links");
+  if (!list) return;
+  list.textContent = "";
+  const inClass = accountState.visible.filter((account) => account.category === accountState.slug);
+  for (const account of inClass) {
+    const link = h("a", {
+      class: "class-link", href: account.url, target: "_blank", rel: "noopener noreferrer",
+      dataset: { accountKey: accountKey(account) },
+      "aria-label": account.platform + " — " + account.username,
+    },
+      h("span", { class: "class-link-platform", text: account.platform }),
+      h("span", { class: "class-link-user", text: account.username })
+    );
+    link.addEventListener("mouseenter", () => selectAccount(account));
+    link.addEventListener("focus", () => selectAccount(account));
+    list.append(h("li", {}, link));
+  }
+  const current = inClass.find((account) => accountKey(account) === accountState.key) || inClass[0] || null;
+  selectAccount(current);
+}
+
+function selectClass(slug) {
+  accountState.slug = slug;
+  accountState.key = null;
+  document.querySelectorAll(".class-tab").forEach((tab) => {
+    tab.setAttribute("aria-selected", String(tab.dataset.classSlug === slug));
+  });
+  renderClassLinks();
+}
+
+function orderedGroups(visible) {
+  const groups = [];
+  for (const cls of state.classes) {
+    if (visible.some((account) => account.category === cls.slug)) groups.push([cls.slug, cls.name]);
+  }
+  for (const group of FALLBACK_GROUPS) {
+    if (!groups.some((entry) => entry[0] === group[0]) && visible.some((account) => account.category === group[0])) groups.push(group);
+  }
+  return groups;
+}
+
+function renderAccounts(filter = "") {
+  const tabs = $("class-tabs");
+  const list = $("class-links");
+  const preview = $("class-preview");
+  if (!tabs || !list || !preview) return;
+  const needle = String(filter || "").trim().toLowerCase();
+  accountState.visible = state.accounts.filter((account) => {
+    if (!needle) return true;
+    return (account.platform + " " + account.username + " " + accountLabel(account.category)).toLowerCase().includes(needle);
+  });
+  tabs.textContent = "";
+  list.textContent = "";
+  preview.textContent = "";
+  if (!accountState.visible.length) {
+    accountState.slug = null;
+    preview.append(h("p", { class: "accounts-empty", text: state.accounts.length ? "Aucun compte ne correspond à la recherche." : "Les comptes publics apparaîtront ici." }));
+    return;
+  }
+  const groups = orderedGroups(accountState.visible);
+  if (!groups.some(([slug]) => slug === accountState.slug)) {
+    accountState.slug = groups[0][0];
+    accountState.key = null;
+  }
+  groups.forEach(([slug, name], index) => {
+    const count = accountState.visible.filter((account) => account.category === slug).length;
+    const tab = h("button", {
+      type: "button", class: "class-tab", role: "tab",
+      dataset: { classSlug: slug },
+      "aria-selected": String(slug === accountState.slug),
+    }, name, h("span", { class: "class-count", text: String(count) }));
+    tab.addEventListener("mouseenter", () => selectClass(slug));
+    tab.addEventListener("focus", () => selectClass(slug));
+    tab.addEventListener("click", () => selectClass(slug));
+    tab.addEventListener("keydown", (event) => {
+      let next = null;
+      if (event.key === "ArrowRight") next = (index + 1) % groups.length;
+      else if (event.key === "ArrowLeft") next = (index - 1 + groups.length) % groups.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = groups.length - 1;
+      if (next == null) return;
+      event.preventDefault();
+      selectClass(groups[next][0]);
+      tabs.querySelectorAll(".class-tab")[next]?.focus();
+    });
+    tabs.append(tab);
+  });
+  renderClassLinks();
+}
+
+function renderAccountsUi() {
+  const hero = $("hero-profiles");
+  const heroList = $("hero-accounts");
+  const search = $("accounts-search");
+  const filter = $("account-filter");
+  const fact = $("fact-accounts");
+  if (fact) fact.textContent = String(state.accounts.length);
+
+  if (heroList) {
+    heroList.textContent = "";
+    state.accounts.slice(0, 5).forEach((account) => {
+      heroList.append(h("li", {},
+        h("a", { href: account.url, target: "_blank", rel: "noopener noreferrer" },
+          h("span", { class: "hero-account-platform", text: account.platform }),
+          h("span", { class: "hero-account-user", text: account.username })
+        )
+      ));
+    });
+  }
+  if (hero) hero.hidden = state.accounts.length === 0;
+  if (search) search.hidden = state.accounts.length <= 8;
+  if (filter && !filter.dataset.bound) {
+    filter.dataset.bound = "1";
+    filter.addEventListener("input", () => renderAccounts(filter.value));
+  }
+  renderAccounts(filter?.value || "");
+}
+
+/* -------------------------------------------------------------------------
+   À propos : fiche et texte dérivé (chiffres réels)
+   ------------------------------------------------------------------------- */
+
+function renderAbout() {
+  const sheet = $("sheet");
+  const derived = $("about-derived");
+  const platforms = new Set(state.accounts.map((account) => account.platform.toLowerCase())).size;
+  if (sheet) {
+    sheet.textContent = "";
+    const rows = [
+      ["Pseudo", CONFIG.githubUsername || "BEGY02300"],
+      ["Lieu", $("loc")?.textContent || CONFIG.location || "France"],
+      ["Projets", String(state.projects.length)],
+      ["Comptes", String(state.accounts.length)],
+      ["Plateformes", String(platforms)],
+      ["Expérimentations", String(state.gallery.length)],
+    ];
+    for (const [label, value] of rows) {
+      sheet.append(h("dt", { text: label }), h("dd", { text: value }));
+    }
+  }
+  if (derived) {
+    const bits = [];
+    if (state.projects.length) bits.push(state.projects.length + " projet" + (state.projects.length > 1 ? "s" : "") + " publié" + (state.projects.length > 1 ? "s" : ""));
+    if (state.accounts.length) bits.push(state.accounts.length + " compte" + (state.accounts.length > 1 ? "s" : "") + " public" + (state.accounts.length > 1 ? "s" : ""));
+    if (state.gallery.length) bits.push(state.gallery.length + " expérimentation" + (state.gallery.length > 1 ? "s" : ""));
+    derived.textContent = bits.length
+      ? "Sur ce site, tout est relié à des données réelles : " + bits.join(", ") + ". Le reste se passe sur GitHub."
+      : "";
+    derived.hidden = bits.length === 0;
+  }
+}
+
+/* -------------------------------------------------------------------------
+   Présence Discord (Lanyard via API publique, 30 s, pause onglet caché)
+   ------------------------------------------------------------------------- */
+
+const PRESENCE_STATUS = { online: ["ok", "En ligne"], idle: ["warn", "Absent"], dnd: ["bad", "Ne pas déranger"] };
+
+function presenceData(payload) {
+  if (payload?.manual?.text) {
+    let sub = "";
+    if (payload.manual.until) {
+      const until = new Date(payload.manual.until);
+      if (!Number.isNaN(until.getTime())) {
+        sub = "jusqu’à " + until.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      }
+    }
+    return { state: "off", label: "Statut manuel", main: payload.manual.text, sub };
+  }
+  const current = payload?.presence;
+  if (!current) return null;
+  const status = PRESENCE_STATUS[current.status];
+  if (!status) return null;
+  let main = status[1];
+  let sub = "Discord";
+  if (current.spotify && (current.spotify.title || current.spotify.artist)) {
+    sub = [current.spotify.title, current.spotify.artist].filter(Boolean).join(" · ");
+  }
+  if (current.game?.name) main = current.game.name;
+  return { state: status[0], label: status[1], main, sub };
+}
+
+function paintPresence(payload) {
+  const wrap = $("presence");
+  const text = $("presence-text");
+  if (!wrap || !text) return;
+  const data = presenceData(payload);
+  if (!data) {
+    wrap.dataset.state = "off";
+    wrap.removeAttribute("title");
+    text.textContent = "Statut indisponible pour le moment.";
+    return;
+  }
+  wrap.dataset.state = data.state;
+  wrap.title = data.label;
+  text.textContent = "";
+  text.append(h("span", { class: "main", text: data.main }));
+  if (data.sub) text.append(h("span", { class: "sub", text: data.sub }));
+}
+
+async function loadPresence() {
+  if (document.hidden) return;
+  try {
+    paintPresence(await getJson("/api/public/presence"));
+  } catch {
+    paintPresence(null);
+  }
+}
+
+/* -------------------------------------------------------------------------
+   Fond du hero : shader GLSL léger (aucune dépendance, reduced-motion géré)
+   ------------------------------------------------------------------------- */
+
+function initHeroShader() {
+  const canvas = $("hero-canvas");
+  if (!canvas) return;
+  if (reduceMotion.matches) { canvas.remove(); return; }
+  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
+  if (!gl) { canvas.remove(); return; }
+
+  const vert = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }";
+  const frag = `
+    precision mediump float;
+    uniform vec2 u_res;
+    uniform float u_time;
+    uniform vec2 u_mouse;
+    uniform vec3 u_accent;
+
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p){
+      vec2 i = floor(p); vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+                 mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+    }
+    float fbm(vec2 p){
+      float v = 0.0; float a = 0.5;
+      for (int i = 0; i < 4; i++){ v += a * noise(p); p *= 2.03; a *= 0.5; }
+      return v;
+    }
+    void main(){
+      vec2 uv = gl_FragCoord.xy / u_res.xy;
+      vec2 p = (gl_FragCoord.xy * 2.0 - u_res) / min(u_res.x, u_res.y);
+      p += (u_mouse - 0.5) * 0.18;
+      float t = u_time * 0.035;
+      float n1 = fbm(p * 1.35 + vec2(t, -t * 0.75));
+      float n2 = fbm(p * 2.9 - vec2(t * 0.6, t * 0.4) + n1);
+      float dust = smoothstep(0.48, 0.95, n2);
+      float halo = smoothstep(0.95, 0.0, length(p - vec2(-0.55, 0.25))) * 0.35;
+      float depth = smoothstep(0.0, 0.75, uv.y);
+      vec3 col = u_accent * (dust * 0.30 + halo * 0.22);
+      col += vec3(0.004, 0.007, 0.012) * depth;
+      float alpha = clamp(dust * 0.55 + halo * 0.4, 0.0, 0.8) * (0.35 + depth * 0.65);
+      gl_FragColor = vec4(col, alpha);
+    }
+  `;
+
+  function compile(type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) || "shader");
+    return shader;
+  }
+
+  try {
+    const program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, vert));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, frag));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("link");
+    gl.useProgram(program);
+
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(program, "p");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+    const uRes = gl.getUniformLocation(program, "u_res");
+    const uTime = gl.getUniformLocation(program, "u_time");
+    const uMouse = gl.getUniformLocation(program, "u_mouse");
+    const uAccent = gl.getUniformLocation(program, "u_accent");
+
+    let width = 0;
+    let height = 0;
+    let time = 0;
+    let last = 0;
+    let raf = null;
+    let visible = true;
+    const mouse = { x: 0.7, y: 0.3, tx: 0.7, ty: 0.3 };
+
+    function accentRgb() {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+      const match = /^#([0-9a-f]{6})$/i.exec(raw);
+      if (!match) return [0.13, 0.83, 0.93];
+      const n = parseInt(match[1], 16);
+      return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+    }
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.4);
+      width = Math.max(1, Math.round(rect.width * dpr));
+      height = Math.max(1, Math.round(rect.height * dpr));
+      canvas.width = width;
+      canvas.height = height;
+      gl.viewport(0, 0, width, height);
+      gl.uniform2f(uRes, width, height);
+      draw(0);
+    }
+
+    function draw(dt) {
+      time += dt;
+      mouse.x += (mouse.tx - mouse.x) * 0.05;
+      mouse.y += (mouse.ty - mouse.y) * 0.05;
+      gl.uniform1f(uTime, time);
+      gl.uniform2f(uMouse, mouse.x, mouse.y);
+      gl.uniform3fv(uAccent, accentRgb());
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    function loop(ts) {
+      if (!visible) return;
+      if (!last) last = ts;
+      const dt = Math.min(0.05, (ts - last) / 1000);
+      last = ts;
+      draw(dt);
+      raf = requestAnimationFrame(loop);
+    }
+
+    function start() {
+      if (raf) return;
+      last = 0;
+      raf = requestAnimationFrame(loop);
+    }
+    function stop() {
+      if (raf) cancelAnimationFrame(raf);
+      raf = null;
+    }
+
+    resize();
+    start();
+    window.addEventListener("resize", resize, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      visible = !document.hidden;
+      if (visible) start();
+      else stop();
+    });
+    const hero = canvas.parentElement;
+    hero?.addEventListener("pointermove", (event) => {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      mouse.tx = (event.clientX - rect.left) / rect.width;
+      mouse.ty = 1 - (event.clientY - rect.top) / rect.height;
+    }, { passive: true });
+    reduceMotion.addEventListener("change", (event) => {
+      if (event.matches) { stop(); canvas.remove(); }
+    });
+    canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); stop(); });
+  } catch (error) {
+    console.warn("Fond du hero désactivé :", error.message);
+    canvas.remove();
+  }
+}
+
+/* -------------------------------------------------------------------------
+   Démarrage
+   ------------------------------------------------------------------------- */
+
+initNavigation();
+initScrollUi();
+initClock();
+initDialogs();
+
+try {
+  await loadAll();
+} catch (error) {
+  console.warn("Chargement partiel :", error.message);
+}
+
+applyProfile();
+renderProjects();
+renderSkills();
+renderGallery();
+renderAccountsUi();
+renderAbout();
+
+loadPresence();
+setInterval(() => { if (!document.hidden) loadPresence(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadPresence(); });
+
+if ("requestIdleCallback" in window) {
+  requestIdleCallback(initHeroShader, { timeout: 1800 });
+} else {
+  setTimeout(initHeroShader, 600);
+}
