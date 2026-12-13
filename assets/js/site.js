@@ -796,14 +796,20 @@ function renderClassLinks() {
   }
   const current = inClass.find((account) => accountKey(account) === accountState.key) || inClass[0] || null;
   selectAccount(current);
+  const preview = $("class-preview");
+  if (preview && accountState.slug) preview.setAttribute("aria-labelledby", "class-tab-" + accountState.slug);
 }
 
 function selectClass(slug) {
   accountState.slug = slug;
   accountState.key = null;
   document.querySelectorAll(".class-tab").forEach((tab) => {
-    tab.setAttribute("aria-selected", String(tab.dataset.classSlug === slug));
+    const selected = tab.dataset.classSlug === slug;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
   });
+  const preview = $("class-preview");
+  if (preview && slug) preview.setAttribute("aria-labelledby", "class-tab-" + slug);
   renderClassLinks();
 }
 
@@ -845,10 +851,12 @@ function renderAccounts(filter = "") {
     const count = accountState.visible.filter((account) => account.category === slug).length;
     const tab = h("button", {
       type: "button", class: "class-tab", role: "tab",
+      id: "class-tab-" + slug,
+      "aria-controls": "class-preview",
       dataset: { classSlug: slug },
       "aria-selected": String(slug === accountState.slug),
+      tabindex: slug === accountState.slug ? "0" : "-1",
     }, name, h("span", { class: "class-count", text: String(count) }));
-    tab.addEventListener("mouseenter", () => selectClass(slug));
     tab.addEventListener("focus", () => selectClass(slug));
     tab.addEventListener("click", () => selectClass(slug));
     tab.addEventListener("keydown", (event) => {
