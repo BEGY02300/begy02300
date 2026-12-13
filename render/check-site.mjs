@@ -25,6 +25,16 @@ try {
   await page.waitForTimeout(1800);
 
   check("aucune erreur console", errors.length === 0, errors.slice(0, 4).join(" | "));
+  const placeholders = await page.evaluate(() => ({
+    count: document.getElementById("projects-count")?.textContent || "",
+    time: document.getElementById("local-time")?.textContent || "",
+    hero: document.getElementById("hero-projects")?.textContent || "",
+    presence: document.getElementById("presence-text")?.textContent || "",
+  }));
+  check("aucun placeholder bloqué (compteur, heure, vitrine, présence)",
+    placeholders.count !== "—" && /^\d{2}:\d{2}$/.test(placeholders.time)
+      && !placeholders.hero.includes("Chargement") && !placeholders.presence.includes("Connexion au statut"),
+    JSON.stringify(placeholders));
   check("nom du profil affiché", (await page.textContent("#name") || "").includes("Auguste"));
   check("slogan affiché", (await page.textContent("#bio") || "").length > 5);
   const sections = await page.evaluate(() => ({
@@ -167,7 +177,7 @@ try {
   await page.screenshot({ path: path.join(OUT, "home-1440-full.png"), fullPage: true });
 
   // Responsive : captures clair + sombre aux largeurs demandées, sans débordement.
-  for (const [w, h] of [[1440, 900], [768, 1024], [390, 844], [360, 780]]) {
+  for (const [w, h] of [[360, 780], [390, 844], [430, 932], [768, 1024], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440]]) {
     for (const theme of ["dark", "light"]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce" });
       await ctx.addInitScript((value) => {
@@ -195,11 +205,12 @@ try {
   }
 
   // Sections vides : liens de navigation masqués et numérotation resserrée.
-  // On bloque la vitrine (donc pas de compétences dérivées) et la galerie.
+  // On bloque la vitrine (donc pas de compétences dérivées) et on renvoie une
+  // galerie réellement vide (pas une erreur : une erreur doit rester visible).
   const fbContext = await browser.newContext({ viewport: { width: 360, height: 780 }, reducedMotion: "reduce" });
   const fbPage = await fbContext.newPage();
   await fbPage.route("**/api/public/showcase", (route) => route.abort());
-  await fbPage.route("**/api/public/gallery", (route) => route.abort());
+  await fbPage.route("**/api/public/gallery", (route) => route.fulfill({ json: { items: [] } }));
   await fbPage.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
   await fbPage.waitForTimeout(1200);
   const fallback = await fbPage.evaluate(() => ({
@@ -221,6 +232,28 @@ try {
   check("repli sans débordement à 360", fallback.overflow <= 0, `overflow=${fallback.overflow}`);
   await fbPage.screenshot({ path: path.join(OUT, "fallback-360-dark.png"), fullPage: true });
   await fbContext.close();
+
+  // Erreur d'API : bandeau visible + bouton Réessayer, jamais une section muette.
+  const errContext = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  const errPage = await errContext.newPage();
+  await errPage.route("**/api/public/showcase", (route) => route.abort());
+  await errPage.route("**/api/public/gallery", (route) => route.abort());
+  await errPage.route("**/api/public/accounts", (route) => route.abort());
+  await errPage.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
+  await errPage.waitForTimeout(1500);
+  const errState = await errPage.evaluate(() => ({
+    notices: [...document.querySelectorAll(".data-notice")].map((el) => el.textContent.trim()),
+    retries: document.querySelectorAll(".data-retry").length,
+    galleryHidden: document.getElementById("experimentations")?.hidden,
+  }));
+  check("erreurs API visibles avec bouton Réessayer",
+    errState.retries >= 2
+      && errState.notices.some((t) => t.toLowerCase().includes("vitrine"))
+      && errState.notices.some((t) => t.toLowerCase().includes("expérimentations")),
+    `notices=${errState.notices.length} boutons=${errState.retries}`);
+  check("erreur galerie : section visible, jamais masquée", errState.galleryHidden === false);
+  await errPage.screenshot({ path: path.join(OUT, "erreurs-api-390-dark.png"), fullPage: true });
+  await errContext.close();
 
   // Menu mobile
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });

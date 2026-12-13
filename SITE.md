@@ -1,10 +1,17 @@
 # Portfolio BEGY02300
 
-Portfolio statique HTML/CSS/JavaScript, sans framework ni étape de build. Les données
-dynamiques sont chargées depuis des API dédiées et mises en cache pour la session du
-navigateur. Les secrets ne sont utilisés que par les Cloudflare Pages Functions.
+Portfolio statique HTML/CSS/JavaScript, sans framework ni étape de build. La page
+publique lit cinq endpoints Cloudflare Pages Functions (`/api/public/status`,
+`accounts`, `showcase`, `gallery`, `presence`) et garde un repli local en cas
+d'indisponibilité. Le dashboard d'administration est servi sur un chemin secret
+(`ADMIN_PATH`) protégé par passkey, et stocke ses contenus dans D1 et KV.
+Les secrets ne sont utilisés que par les Pages Functions.
 
 ## API intégrées et limites
+
+> Les endpoints historiques ci-dessous restent disponibles (et testés), mais la page
+> d'accueil actuelle ne les appelle plus : elle utilise uniquement `/api/public/*`.
+> Ces intégrations peuvent encore servir depuis un autre client du même domaine.
 
 | Service | Statut | Intégration et repli |
 | --- | --- | --- |
@@ -34,30 +41,22 @@ ne bloque pas les autres données.
 
 ```text
 .
-├── api/
-│   ├── discord.js
-│   ├── fortnite.js
-│   ├── github.js
-│   ├── gitlab.js
-│   ├── index.js
-│   ├── roblox.js
-│   ├── shared.js
-│   ├── steam.js
-│   └── tracker.js
-├── assets/js/api-loader.js
-├── worker/                  # Worker begy-profile-sync : webhooks GitHub → régénération du profil
-│   ├── index.js
-│   └── wrangler.toml
-├── functions/api/
-│   ├── discord.js
-│   ├── fortnite.js
-│   ├── github.js
-│   ├── roblox.js
-│   ├── steam.js
-│   └── tracker/[game].js
-├── tests/
-├── index.html
-└── profile.js
+├── index.html / 404.html / wrapped/       # pages statiques
+├── assets/                                # css, js/site.js, polices, images
+├── profile.js                             # config publique + repli projets
+├── functions/
+│   ├── [[path]].js                        # dashboard sur ADMIN_PATH, sinon assets
+│   ├── _lib/                              # comptes, vitrine, présence, auth, admin…
+│   └── api/
+│       ├── public/                        # status, accounts, showcase, gallery, presence
+│       ├── admin/[[path]].js               # API du dashboard (session + CSRF)
+│       ├── gallery/[id].js                 # images KV
+│       └── (héritage) discord, fortnite, github, roblox, steam, tracker
+├── migrations/                            # schéma D1 (0001 → 0003)
+├── worker/                                # webhooks GitHub → régénération profil
+├── render/                                # captures, E2E et contrôles navigateur
+├── tests/                                 # tests unitaires Node
+└── wrangler.toml                          # bindings D1 + KV
 ```
 
 Il n’y a pas de build : Cloudflare Pages publie la racine `.` et détecte les
@@ -188,5 +187,13 @@ portfolio. Aucun commit ni déploiement distant n’a été réalisé depuis ce 
 
 ## Mission corrections (13/12/2026, branche `mission-corrections`)
 - Phases 1-3 traitées : polices latines, mobile, Wrapped, liens, repli projets, contrastes AA, tailles 12/14 px, cibles 40 px, onglets clavier, contenus dédoublonnés, statut réel, mouvement réduit, détail partageable, compétences reliées aux projets.
-- Phase 4 : `robots.txt`, `sitemap.xml`, `404.html`, `og:image` 1200×630, `_routes.json` (assets hors Functions), `_headers` (CSP, nosniff, referrer, frame-ancestors, cache polices).
-- Reste : `userVerification: required` du dashboard (à valider avec la passkey de l'utilisateur), limitation de `/api/admin/auth/status`, réglages inutilisés de `profile.js`, suppression du code legacy après accord.
+- Phase 4 : `robots.txt`, `sitemap.xml`, `404.html`, `og:image` 1200×630, `_headers` (CSP, nosniff, referrer, frame-ancestors, HSTS, cache polices).
+- Réglages inutilisés de `profile.js` retirés.
+
+## Mission audit + refonte corrective (13/12/2026)
+- Cause racine du déploiement figé : `_routes.json` invalide (règles qui se chevauchent) → workflows GitHub en échec. Le fichier a été supprimé : le routage par défaut de Pages sert les assets en statique et passe le reste aux Functions, chemin admin secret compris.
+- Client : timeout de 8 s, erreurs visibles avec bouton « Réessayer », plus de placeholder éternel, « n/d » au lieu d'un faux zéro.
+- Présence : « Hors ligne » affiché honnêtement ; heure locale avec repli navigateur ; shader du hero en pause hors écran.
+- GitHub : cache edge de 15 min + repli sur la dernière liste connue si quota/panne.
+- En-têtes : HSTS. Vérifications : tests unitaires 87/87, `check-site` 52/52 de 360 à 2560 px, thèmes clair et sombre.
+- Reste : `userVerification: required` du dashboard (à valider avec la passkey de l'utilisateur), limitation de `/api/admin/auth/status`, suppression du code legacy après accord.

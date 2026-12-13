@@ -4,17 +4,6 @@ window.PORTFOLIO_CONFIG = {
   bio: "Je crée, je teste, je recommence.",
   location: "France",
 
-  // Statut Discord en direct (le service Lanyard doit suivre ce compte).
-  discordId: "1125783712316002424",
-  // false = seulement le nom de l'appli, sans le fichier ni le projet en cours.
-  showActivityDetails: true,
-  // Les cartes défilent seules tant que personne n'y touche (ms, 0 pour couper).
-  autoplayMs: 6500,
-
-  // Dépôts à mettre en tête de la section Projets du site, dans cet ordre, par leur nom exact.
-  // Vide = les dépôts épinglés sur GitHub d'abord, puis les plus étoilés (même règle que le README).
-  featuredRepositories: [],
-
   // Repli statique de la section Projets si l'API GitHub (via la Function Cloudflare) est
   // injoignable. Instantané du 11/12/2026 ; la version en direct écrase ces valeurs dès qu'elle répond.
   repositories: [
