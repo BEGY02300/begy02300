@@ -36,7 +36,7 @@
   --surface-3: #111b26;
   --ink: #edf3f8;
   --muted: #93a4b6;
-  --faint: #63758a;
+  --faint: #73859a;
   --line: rgb(151 170 190 / 0.14);
   --line-strong: rgb(151 170 190 / 0.26);
 
@@ -57,7 +57,7 @@
   --font-body: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
 
-  --text-2xs: 0.6875rem;
+  --text-2xs: 0.75rem;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -117,7 +117,7 @@
   --surface-3: #eef2f1;
   --ink: #0a1218;
   --muted: #4f5f6c;
-  --faint: #71818e;
+  --faint: #5b6b78;
   --line: rgb(10 18 24 / 0.13);
   --line-strong: rgb(10 18 24 / 0.24);
   --accent: #0e7490;
@@ -363,7 +363,7 @@ button {
 }
 
 .btn-quiet {
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 12px;
   border-color: transparent;
   color: var(--muted);
@@ -395,7 +395,7 @@ button {
   border-radius: var(--radius-pill);
   border: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);

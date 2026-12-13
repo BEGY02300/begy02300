@@ -51,6 +51,7 @@ body.dialog-open {
   align-items: center;
   gap: 10px;
   flex: none;
+  min-height: 40px;
 }
 
 .brand-mark {
@@ -88,9 +89,12 @@ body.dialog-open {
 
 .main-nav a {
   position: relative;
-  padding: 8px 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 2px;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
@@ -100,9 +104,9 @@ body.dialog-open {
 .main-nav a::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 2px;
+  left: 2px;
+  right: 2px;
+  bottom: 9px;
   height: 1px;
   background: var(--accent);
   transform: scaleX(0);
@@ -133,7 +137,7 @@ body.dialog-open {
   gap: 7px;
   margin-right: 8px;
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -142,8 +146,8 @@ body.dialog-open {
 .icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 50%;
@@ -210,7 +214,7 @@ body.dialog-open {
 
 .mobile-menu a span {
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   color: var(--accent);
 }
 
@@ -302,7 +306,7 @@ body.dialog-open {
 
 .hero-alias {
   color: transparent;
-  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--faint) 72%, transparent);
+  -webkit-text-stroke: 1.5px var(--faint);
   transition: -webkit-text-stroke-color var(--dur-3) var(--ease), color var(--dur-3);
 }
 
@@ -360,7 +364,7 @@ body.dialog-open {
 
 .domain-index {
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   color: var(--accent);
 }
 
@@ -372,7 +376,7 @@ body.dialog-open {
 
 .domain-desc {
   grid-column: 2;
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--faint);
   line-height: 1.45;
 }
@@ -393,7 +397,7 @@ body.dialog-open {
 
 .hero-facts dt {
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
@@ -440,7 +444,7 @@ body.dialog-open {
   align-items: center;
   gap: 7px;
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
@@ -454,7 +458,7 @@ body.dialog-open {
 
 .presence-label {
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
@@ -487,7 +491,7 @@ body.dialog-open {
 .console-meta span {
   display: block;
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
@@ -512,13 +516,16 @@ body.dialog-open {
   justify-content: space-between;
   gap: 10px;
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
 }
 
 .console-sub a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   color: var(--accent);
 }
 
@@ -533,6 +540,7 @@ body.dialog-open {
   grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
+  min-height: 40px;
   padding: 7px 0;
   border-bottom: 1px solid var(--line);
   font-size: 0.8125rem;
@@ -549,7 +557,7 @@ body.dialog-open {
 
 .console-projects .row-index {
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   color: var(--faint);
 }
 
@@ -571,7 +579,7 @@ body.dialog-open {
 
 .console-empty {
   padding: 10px 0;
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--faint);
 }
 
@@ -583,7 +591,7 @@ body.dialog-open {
 
 .console-sub-label {
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
@@ -598,13 +606,14 @@ body.dialog-open {
 
 .console-links a {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
-  padding: 4px 8px;
+  min-height: 40px;
+  padding: 6px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   color: var(--muted);
   transition: border-color var(--dur-1), color var(--dur-1);
 }
@@ -629,7 +638,7 @@ body.dialog-open {
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono);
-  font-size: 0.5rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--faint);
@@ -675,14 +684,14 @@ body.dialog-open {
 }
 
 .showcase-filter {
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   transition: border-color var(--dur-2), color var(--dur-2), background var(--dur-2);
@@ -791,7 +800,7 @@ body.dialog-open {
   background: var(--accent);
   color: var(--accent-ink);
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -842,7 +851,7 @@ body.dialog-open {
   border: 1px solid var(--line);
   border-radius: var(--radius-xs);
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.03em;
   color: var(--faint);
 }
@@ -870,8 +879,11 @@ body.dialog-open {
 }
 
 .project-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
@@ -884,13 +896,17 @@ body.dialog-open {
 }
 
 .detail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  padding: 5px 10px;
+  min-height: 40px;
+  padding: 0 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   background: transparent;
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink);
@@ -977,8 +993,8 @@ dialog::backdrop {
 .dialog-close {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border: 1px solid var(--line);
   border-radius: 50%;
   background: transparent;
@@ -1054,12 +1070,12 @@ dialog::backdrop {
 .detail-links a {
   display: inline-flex;
   align-items: center;
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 14px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink);
@@ -1093,7 +1109,7 @@ dialog::backdrop {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -1173,7 +1189,7 @@ dialog::backdrop {
   gap: 8px;
   padding: 10px 12px;
   border-top: 1px solid var(--line);
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -1181,7 +1197,7 @@ dialog::backdrop {
 .gallery-card figcaption::before {
   content: "↗";
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   color: var(--accent);
 }
 
@@ -1203,7 +1219,7 @@ dialog::backdrop {
 
 .lightbox p {
   padding: 10px 4px 2px;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 
@@ -1264,7 +1280,7 @@ dialog::backdrop {
 
 .about-pillars span {
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   color: var(--accent);
 }
 
@@ -1277,7 +1293,7 @@ dialog::backdrop {
 
 .about-pillars p {
   margin-top: 4px;
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--faint);
 }
@@ -1302,7 +1318,7 @@ dialog::backdrop {
 
 .about-card dt {
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
@@ -1330,7 +1346,7 @@ dialog::backdrop {
   min-height: 40px;
   margin-top: 6px;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -1450,14 +1466,14 @@ dialog::backdrop {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   transition: border-color var(--dur-1), color var(--dur-1), background var(--dur-1);
@@ -1482,7 +1498,7 @@ dialog::backdrop {
   padding: 0 4px;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, currentColor 12%, transparent);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
 }
 
 .class-body {
@@ -1506,6 +1522,7 @@ dialog::backdrop {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
+  min-height: 40px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
@@ -1520,14 +1537,14 @@ dialog::backdrop {
 }
 
 .class-link-platform {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .class-link-user {
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
   color: var(--faint);
   text-align: right;
   overflow-wrap: anywhere;
@@ -1581,7 +1598,7 @@ dialog::backdrop {
 
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent);
@@ -1596,7 +1613,7 @@ dialog::backdrop {
 
 .class-preview-user {
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--text-2xs);
   color: var(--faint);
   overflow-wrap: anywhere;
 }
@@ -1611,7 +1628,7 @@ dialog::backdrop {
   border: 1px dashed var(--line);
   border-radius: var(--radius-sm);
   color: var(--faint);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 /* --------------------------------------------------------------------------
@@ -1631,13 +1648,16 @@ dialog::backdrop {
   justify-content: space-between;
   gap: 10px 24px;
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--faint);
 }
 
 .footer-row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   color: var(--muted);
 }
 
@@ -1646,7 +1666,7 @@ dialog::backdrop {
 }
 
 .footer-meta {
-  color: color-mix(in srgb, var(--faint) 82%, transparent);
+  color: var(--faint);
 }
 
 .noscript {
@@ -1668,7 +1688,7 @@ dialog::backdrop {
     gap: 16px;
   }
   .main-nav a {
-    font-size: 0.5625rem;
+    font-size: var(--text-2xs);
     letter-spacing: 0.1em;
   }
   .project-grid {
@@ -1775,8 +1795,8 @@ dialog::backdrop {
     display: none;
   }
   .icon-btn {
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
   }
   .hero {
     padding-block: 32px 48px;
