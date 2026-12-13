@@ -81,9 +81,17 @@ try {
   await page.locator(".detail-btn").first().click();
   await page.waitForTimeout(500);
   check("modale de détail ouverte", (await page.locator("#showcase-detail[open]").count()) === 1);
+  const detailHash = await page.evaluate(() => location.hash);
+  check("détail partageable : ancre #projet-…", /^#projet-[a-z0-9-]+$/.test(detailHash), detailHash);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
   check("modale de détail refermée (Échap)", (await page.locator("#showcase-detail[open]").count()) === 0);
+  check("ancre retirée à la fermeture", (await page.evaluate(() => location.hash)) === "");
+  await page.goto(BASE + "/" + detailHash, { waitUntil: "networkidle" });
+  await page.waitForSelector("#showcase-detail[open]", { timeout: 15000 }).catch(() => null);
+  check("détail rouvert depuis l'URL partagée", (await page.locator("#showcase-detail[open]").count()) === 1);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
 
   // Comptes + onglets
   const accountTabs = await page.locator(".class-tab").count();

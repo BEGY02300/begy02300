@@ -657,7 +657,17 @@ function initDialogs() {
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) closeDialog(dialog);
     });
-    dialog.addEventListener("close", () => document.body.classList.remove("dialog-open"));
+    dialog.addEventListener("cancel", (event) => {
+      // Échap : passer par closeDialog pour rendre le focus et retirer l'ancre.
+      event.preventDefault();
+      closeDialog(dialog);
+    });
+    dialog.addEventListener("close", () => {
+      document.body.classList.remove("dialog-open");
+      if (dialog.id === "showcase-detail" && location.hash.startsWith("#projet-")) {
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+    });
     dialog.querySelector(".dialog-close")?.addEventListener("click", () => closeDialog(dialog));
   }
 }
