@@ -62,6 +62,22 @@ pre.codes { background:#0d1117; border:1px dashed var(--accent); border-radius:1
 .competence-list { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
 .competence-list li { display:flex; justify-content:space-between; gap:12px; }
 .competence-count { color:var(--accent); font-weight:700; }
+.msg { position:fixed; right:18px; bottom:18px; z-index:60; max-width:min(420px, calc(100vw - 36px)); box-shadow:0 14px 34px rgb(0 0 0 / .45); background:var(--panel); animation:toast-in .25s ease; }
+@keyframes toast-in { from { opacity:0; transform:translateY(10px); } }
+.confirm-dialog { border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--ink); padding:20px; max-width:min(460px, calc(100vw - 32px)); }
+.confirm-dialog::backdrop { background:rgb(0 0 0 / .6); }
+.confirm-dialog h3 { margin:0 0 8px; }
+.confirm-dialog p { margin:0 0 16px; color:var(--muted); }
+.confirm-actions { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; }
+.confirm-actions button { margin:0; }
+.appearance-preview { display:flex; align-items:center; gap:14px; flex-wrap:wrap; border:1px solid var(--line); border-radius:12px; padding:14px; margin-top:10px; background:#0a0f16; }
+.appearance-swatch { width:44px; height:44px; border-radius:12px; border:2px solid var(--line); }
+.integration-list { display:grid; gap:10px; margin:0; }
+.integration-list div { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); padding-bottom:8px; flex-wrap:wrap; }
+.integration-list dt { color:var(--muted); }
+.integration-list dd { margin:0; text-align:right; overflow-wrap:anywhere; }
+.ok-pill { color:var(--ok); font-weight:700; }
+.off-pill { color:var(--muted); font-weight:700; }
 @media (max-width:900px) {
   .admin-shell { grid-template-columns:1fr; }
   .admin-side { position:static; }
@@ -136,6 +152,8 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 <a href="#admin-projets">Projets</a>
 <a href="#admin-vitrine">Vitrine</a>
 <a href="#admin-galerie">Galerie</a>
+<a href="#admin-apparence">Apparence</a>
+<a href="#admin-parametres">Paramètres</a>
 <a href="#admin-securite">Sécurité</a>
 </nav>
 <button type="button" id="logout-btn">Se déconnecter</button>
@@ -340,6 +358,34 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 </div>
 </section>
 
+<section id="admin-apparence">
+<h2>Apparence</h2>
+<div class="card">
+<form id="appearance-form">
+<label>Couleur d'accent du site *</label>
+<input type="color" name="accent" value="#22d3ee" required>
+<p class="small">Utilisée pour les liens actifs, les titres accentués et les éléments interactifs du site public.</p>
+<label>Thème par défaut</label>
+<select name="theme"><option value="dark">Sombre (recommandé)</option><option value="light">Clair</option></select>
+<p class="small">S'applique aux visiteurs qui n'ont pas choisi de thème eux-mêmes ; leur choix reste prioritaire.</p>
+<div class="appearance-preview">
+<span class="appearance-swatch" id="appearance-swatch" aria-hidden="true"></span>
+<span class="small">Aperçu : <span id="appearance-preview-text">accent et thème du site</span></span>
+</div>
+<button type="submit" class="primary" id="appearance-save">Enregistrer l'apparence</button>
+</form>
+</div>
+</section>
+
+<section id="admin-parametres">
+<h2>Paramètres</h2>
+<div class="card">
+<h3>État des données et intégrations</h3>
+<dl class="integration-list" id="settings-list"></dl>
+<p class="small">Informations réelles uniquement : rien n'est affiché ici qui ne soit effectivement configuré ou mesuré. Les secrets ne sont jamais montrés.</p>
+</div>
+</section>
+
 <section id="admin-securite">
 <h2>Sécurité</h2>
 <div class="card">
@@ -358,6 +404,14 @@ input[type="range"] { padding:2px 0; accent-color:var(--accent); }
 </div>
 </div>
 </div>
+<dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
+<h3 id="confirm-title">Confirmer</h3>
+<p id="confirm-message"></p>
+<div class="confirm-actions">
+<button type="button" id="confirm-cancel">Annuler</button>
+<button type="button" id="confirm-ok" class="danger">Confirmer</button>
+</div>
+</dialog>
 </main>
 
 <script type="module" nonce="${nonce}">
@@ -366,11 +420,43 @@ function csrf() {
   const match = document.cookie.split(";").map((s) => s.trim()).find((s) => s.startsWith("begy_csrf="));
   return match ? match.slice("begy_csrf=".length) : "";
 }
+let msgTimer = null;
 function showMsg(text, isError) {
   const el = $("global-msg");
   el.textContent = text;
   el.classList.toggle("hidden", !text);
   el.classList.toggle("err", Boolean(isError));
+  if (msgTimer) { clearTimeout(msgTimer); msgTimer = null; }
+  // Succès : notification discrète qui s'efface ; erreur : elle reste affichée.
+  if (text && !isError) {
+    msgTimer = setTimeout(() => { el.classList.add("hidden"); }, 4000);
+  }
+}
+// Modale de confirmation pour les actions sensibles (remplace window.confirm).
+function confirmDialog(message, confirmLabel = "Confirmer") {
+  const dialog = $("confirm-dialog");
+  if (!dialog || typeof dialog.showModal !== "function") {
+    return Promise.resolve(window.confirm(message));
+  }
+  $("confirm-message").textContent = message;
+  $("confirm-ok").textContent = confirmLabel;
+  return new Promise((resolve) => {
+    const finish = (value) => {
+      $("confirm-ok").removeEventListener("click", onOk);
+      $("confirm-cancel").removeEventListener("click", onCancel);
+      dialog.removeEventListener("close", onClose);
+      if (dialog.open) dialog.close();
+      resolve(value);
+    };
+    const onOk = () => finish(true);
+    const onCancel = () => finish(false);
+    const onClose = () => finish(false);
+    $("confirm-ok").addEventListener("click", onOk);
+    $("confirm-cancel").addEventListener("click", onCancel);
+    dialog.addEventListener("close", onClose);
+    dialog.showModal();
+    $("confirm-cancel").focus();
+  });
 }
 async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
@@ -623,6 +709,66 @@ document.querySelectorAll(".admin-side nav a").forEach((link) => {
     link.classList.add("is-active");
   });
 });
+function fillAppearance(appearance) {
+  const form = $("appearance-form");
+  if (!form || !appearance) return;
+  form.elements.accent.value = appearance.accent || "#22d3ee";
+  form.elements.theme.value = appearance.theme === "light" ? "light" : "dark";
+  updateAppearancePreview();
+}
+function updateAppearancePreview() {
+  const form = $("appearance-form");
+  const swatch = $("appearance-swatch");
+  const label = $("appearance-preview-text");
+  if (!form || !swatch) return;
+  swatch.style.background = form.elements.accent.value;
+  if (label) label.textContent = (form.elements.theme.value === "light" ? "thème clair" : "thème sombre") + " · accent " + form.elements.accent.value;
+}
+$("appearance-form").addEventListener("input", updateAppearancePreview);
+$("appearance-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const button = $("appearance-save");
+  button.disabled = true;
+  const oldLabel = button.textContent;
+  button.textContent = "Enregistrement…";
+  try {
+    const saved = await api("/api/admin/appearance", {
+      method: "PUT",
+      body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value }),
+    });
+    fillAppearance(saved);
+    showMsg("Apparence enregistrée (visible sur le site en moins d'une minute).");
+    dashboardDirty = false;
+  } catch (err) {
+    showMsg("Apparence refusée : " + err.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = oldLabel;
+  }
+});
+function renderSettingsList(accounts, classes, presence, projects, gallery) {
+  const list = $("settings-list");
+  if (!list) return;
+  const storage = gallery?.storage || {};
+  const rows = [
+    ["Comptes enregistrés", accounts.length + " (" + accounts.filter((a) => a.visibility === "public").length + " publics)"],
+    ["Classes", String(classes.length)],
+    ["Projets (vitrine)", projects.length + " (" + projects.filter((p) => p.visible !== false).length + " visibles)"],
+    ["Images (KV)", (storage.count || 0) + " · " + (((storage.totalBytes || 0) / 1048576).toFixed(2)) + " Mio / 1024 Mio gratuits"],
+    ["Présence Discord", presence?.enabled === false ? "coupée" : "active"],
+    ["Base de données", "D1 (begy-dashboard) · KV (begy-gallery)"],
+    ["Déploiement", "Cloudflare Pages · begy02300-8dv.pages.dev"],
+  ];
+  list.textContent = "";
+  for (const [label, value] of rows) {
+    const row = el("div");
+    row.appendChild(el("dt", label));
+    row.appendChild(el("dd", value));
+    list.appendChild(row);
+  }
+}
+
 $("profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
@@ -646,7 +792,7 @@ $("profile-form").addEventListener("submit", async (event) => {
 async function loadAll() {
   const loadingEl = $("admin-loading");
   if (loadingEl) loadingEl.textContent = "Chargement…";
-  const [accounts, status, projects, overrides, gallery, security, classes, presence, showcase, profile] = await Promise.all([
+  const [accounts, status, projects, overrides, gallery, security, classes, presence, showcase, profile, appearance] = await Promise.all([
     api("/api/admin/accounts"),
     api("/api/admin/status"),
     api("/api/public/projects").catch(() => ({ repositories: [] })),
@@ -657,6 +803,7 @@ async function loadAll() {
     api("/api/admin/presence"),
     api("/api/admin/showcase"),
     api("/api/admin/profile").catch(() => ({})),
+    api("/api/admin/appearance").catch(() => ({ accent: "#22d3ee", theme: "dark" })),
   ]);
   $("status-text").value = status.text || "";
   classesState = classes.classes || [];
@@ -670,6 +817,8 @@ async function loadAll() {
   fillPresence(presence);
   renderShowcase(showcase.projects || [], gallery.items || [], gallery.storage);
   fillProfile(profile);
+  fillAppearance(appearance);
+  renderSettingsList(accounts.accounts || [], classes.classes || [], presence, showcase.projects || [], gallery);
   renderOverview(accounts.accounts || [], classes.classes || [], presence, showcase.projects || [], gallery, security);
   renderSkillsAdmin();
   if (loadingEl) loadingEl.textContent = "";
@@ -1465,7 +1614,7 @@ function renderShowcase(projects, galleryItems, storage) {
     });
     const del = el("button", proj.synthesized ? "Masquer" : "Supprimer"); del.type = "button"; del.className = "danger";
     del.addEventListener("click", async () => {
-      if (!confirm(proj.synthesized ? "Masquer ce projet GitHub de la vitrine ?" : "Supprimer ce projet ?")) return;
+      if (!(await confirmDialog(proj.synthesized ? "Masquer ce projet GitHub de la vitrine ?" : "Supprimer ce projet ?", proj.synthesized ? "Masquer" : "Supprimer"))) return;
       try {
         if (proj.synthesized) {
           await api("/api/admin/showcase/" + encodeURIComponent(proj.id), { method: "PUT", body: JSON.stringify({ visible: false }) });
@@ -1590,7 +1739,7 @@ function renderGallery(items, storage) {
     });
     const del = el("button", "Supprimer"); del.type = "button"; del.className = "danger";
     del.addEventListener("click", async () => {
-      if (!confirm("Supprimer cette image (fichier compris) ?")) return;
+      if (!(await confirmDialog("Supprimer cette image (fichier compris) ?", "Supprimer"))) return;
       await api("/api/admin/gallery/" + encodeURIComponent(item.id), { method: "DELETE" });
       await loadAll();
     });
@@ -1653,7 +1802,7 @@ function renderSecurity(security) {
     const row = el("p", cred.label + " — créée le " + String(cred.created_at || "").slice(0, 10) + (cred.last_used_at ? ", dernier usage le " + String(cred.last_used_at).slice(0, 10) : ", jamais utilisée"));
     const btn = el("button", "Supprimer cet appareil"); btn.type = "button"; btn.className = "danger";
     btn.addEventListener("click", async () => {
-      if (!confirm("Supprimer cette passkey ? Cet appareil ne pourra plus se connecter.")) return;
+      if (!(await confirmDialog("Supprimer cette passkey ? Cet appareil ne pourra plus se connecter.", "Supprimer"))) return;
       await api("/api/admin/credentials/" + encodeURIComponent(cred.id), { method: "DELETE" });
       await loadAll();
     });
@@ -1679,7 +1828,7 @@ $("regen-codes-btn").addEventListener("click", async () => {
 });
 
 $("revoke-btn").addEventListener("click", async () => {
-  if (!confirm("Déconnecter toutes les sessions, y compris celle-ci ?")) return;
+  if (!(await confirmDialog("Déconnecter toutes les sessions, y compris celle-ci ?", "Déconnecter"))) return;
   try { await api("/api/admin/sessions/revoke-all", { method: "POST", body: "{}" }); } catch (e) { /* session déjà coupée */ }
   location.reload();
 });

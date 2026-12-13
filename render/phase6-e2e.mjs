@@ -98,6 +98,33 @@ try {
   const pubStatus = await context.request.get(BASE + "/api/public/status").then((r) => r.json()).catch(() => ({}));
   check("profil sauvegardé et relu par l'API publique",
     pubStatus.profile?.name === "Auguste Nouveau" && pubStatus.profile?.location === "Lyon, France");
+
+  // Apparence réelle : accent + thème par défaut enregistrés, relus par l'API et appliqués au site.
+  const appearanceRes = await context.request.put(BASE + "/api/admin/appearance", {
+    headers: H,
+    data: { accent: "#ff8800", theme: "light" },
+  });
+  const pubAppearance = await context.request.get(BASE + "/api/public/status").then((r) => r.json()).catch(() => ({}));
+  check("apparence sauvegardée et relue par l'API publique",
+    appearanceRes.ok() && pubAppearance.appearance?.accent === "#ff8800" && pubAppearance.appearance?.theme === "light");
+  const badAppearance = await context.request.put(BASE + "/api/admin/appearance", {
+    headers: H,
+    data: { accent: "javascript:alert(1)", theme: "dark" },
+  });
+  check("accent invalide refusé (400)", badAppearance.status() === 400, `HTTP ${badAppearance.status()}`);
+
+  // Modale de confirmation (action sensible) : ouverture puis annulation.
+  await page.locator("#device-list button", { hasText: "Supprimer cet appareil" }).first().click();
+  const dialogOpen = await page.locator("#confirm-dialog[open]").count();
+  await page.click("#confirm-cancel");
+  await page.waitForTimeout(300);
+  const dialogClosed = await page.locator("#confirm-dialog[open]").count();
+  check("confirmation des actions sensibles : modale ouverte puis annulée", dialogOpen === 1 && dialogClosed === 0);
+
+  await context.request.put(BASE + "/api/admin/appearance", { headers: H, data: { accent: "#22d3ee", theme: "dark" } });
+  await page.reload({ waitUntil: "load" });
+  await page.waitForSelector(".admin-side nav a[href='#admin-classes']", { timeout: 60000 });
+  await page.waitForTimeout(1200);
   await page.screenshot({ path: path.join(OUT_DIR, "dashboard-1280.png") });
 
   // Site public : sections uniques, compétences + expériences + à propos.
@@ -109,6 +136,9 @@ try {
   }, null, { timeout: 20000 }).catch(() => null);
   const heroName = await homePage.textContent("#name");
   check("site : nom du profil dashboard affiché dans le hero", (heroName || "").includes("Auguste Nouveau"));
+  const accentApplied = await homePage.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toLowerCase());
+  check("site : accent lu depuis les réglages du dashboard", accentApplied === "#22d3ee", `--accent=${accentApplied}`);
   await homePage.waitForSelector("#competences:not([hidden])", { timeout: 30000 }).catch(() => null);
   await homePage.waitForSelector("#experiences:not([hidden])", { timeout: 30000 }).catch(() => null);
   const sectionState = await homePage.evaluate(() => ({

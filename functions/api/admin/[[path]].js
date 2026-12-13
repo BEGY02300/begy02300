@@ -749,6 +749,27 @@ export async function onRequest(context) {
     return jsonResponse({ name, slogan, location });
   }
 
+  // --- Apparence publique (accent + thème par défaut, lus par le site) ---
+  if (route === "appearance" && request.method === "GET") {
+    const map = await getSettingsMap(env.DB);
+    return jsonResponse({
+      accent: map.appearance_accent || "#22d3ee",
+      theme: map.appearance_theme === "light" ? "light" : "dark",
+    });
+  }
+  if (route === "appearance" && request.method === "PUT") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    const accent = String(body?.accent || "").trim();
+    const theme = String(body?.theme || "").trim();
+    if (!/^#[0-9a-fA-F]{6}$/.test(accent)) return jsonResponse({ error: "Couleur d'accent invalide (format #RRGGBB)" }, 400);
+    if (!["dark", "light"].includes(theme)) return jsonResponse({ error: "Thème invalide (dark ou light)" }, 400);
+    await setSetting(env.DB, "appearance_accent", accent.toLowerCase());
+    await setSetting(env.DB, "appearance_theme", theme);
+    await audit(env.DB, request, "appearance_updated", theme);
+    return jsonResponse({ accent: accent.toLowerCase(), theme });
+  }
+
   // --- Statut du moment ---
   if (route === "status" && request.method === "GET") {
     const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'status_text'").first();

@@ -38,5 +38,34 @@ test("endpoint statut : base vide = défauts null, jamais de texte inventé", as
     env: { DB: fakeDb([]) },
   });
   const data = await res.json();
-  assert.deepEqual(data, { text: null, profile: { name: null, slogan: null, location: null } });
+  assert.deepEqual(data, {
+    text: null,
+    profile: { name: null, slogan: null, location: null },
+    appearance: { accent: null, theme: null },
+  });
+});
+
+test("endpoint statut : apparence validée (accent hex, thème connu)", async () => {
+  const res = await publicStatus({
+    request: new Request("https://site.example/api/public/status"),
+    env: {
+      DB: fakeDb([
+        { key: "appearance_accent", value: "#00ffaa" },
+        { key: "appearance_theme", value: "light" },
+      ]),
+    },
+  });
+  const data = await res.json();
+  assert.deepEqual(data.appearance, { accent: "#00ffaa", theme: "light" });
+
+  const invalid = await publicStatus({
+    request: new Request("https://site.example/api/public/status"),
+    env: {
+      DB: fakeDb([
+        { key: "appearance_accent", value: "javascript:alert(1)" },
+        { key: "appearance_theme", value: "inconnu" },
+      ]),
+    },
+  });
+  assert.deepEqual((await invalid.json()).appearance, { accent: null, theme: null });
 });

@@ -1088,6 +1088,13 @@ try {
     if (prof.name) window.PORTFOLIO_CONFIG.displayName = prof.name;
     if (prof.slogan) window.PORTFOLIO_CONFIG.bio = prof.slogan;
     if (prof.location) window.PORTFOLIO_CONFIG.location = prof.location;
+    const look = (profileData && profileData.appearance) || {};
+    if (look.accent && /^#[0-9a-f]{6}$/i.test(look.accent)) {
+      document.documentElement.style.setProperty("--accent", look.accent);
+    }
+    if (look.theme && !localStorage.getItem("begy-theme")) {
+      document.documentElement.setAttribute("data-theme", look.theme === "light" ? "light" : "dark");
+    }
   }
 } catch (e) { /* défauts de profile.js conservés */ }
 
