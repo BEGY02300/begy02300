@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://begy02300-8dv.pages.dev/sitemap.xml

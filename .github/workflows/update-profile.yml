@@ -43,6 +43,8 @@ concurrency:
 jobs:
   update-readme:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -63,6 +65,7 @@ jobs:
           STATS_TOKEN_CONFIGURED: ${{ secrets.STATS_TOKEN != '' }}
 
       - name: Commit changes
+        id: commit
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.STATS_TOKEN }}
@@ -80,10 +83,12 @@ jobs:
             if [ -e wrapped/index.html ]; then git add wrapped/index.html; fi
             if git diff --staged --quiet; then
               echo "Aucun changement"
+              echo "changed=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             git commit -m "chore: update profile README"
             if git push; then
+              echo "changed=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             echo "Push rejeté (course avec un autre run), nouvel essai $attempt/3"
@@ -91,3 +96,62 @@ jobs:
           done
           echo "::error::Échec de push après 3 tentatives"
           exit 1
+
+  # Un commit poussé avec GITHUB_TOKEN ne déclenche pas deploy.yml (protection
+  # anti-récursion de GitHub). On déploie donc ici après une régénération réelle,
+  # avec le même staging filtré que le workflow de production.
+  deploy:
+    needs: update-readme
+    if: needs.update-readme.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: cloudflare-pages-production
+      cancel-in-progress: true
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Le secret CLOUDFLARE_API_TOKEN est vide ou absent"
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Le secret CLOUDFLARE_ACCOUNT_ID est vide ou absent"
+            exit 1
+          fi
+          echo "Secrets presents"
+
+      - name: Stage site
+        run: |
+          mkdir -p _site
+          rsync -a \
+            --exclude=.git --exclude=.wrangler --exclude=node_modules \
+            --exclude=.github --exclude=render --exclude=tests --exclude=worker \
+            --exclude=migrations --exclude=ETAT.md --exclude=MEMOIRE.md \
+            --exclude=profil.json --exclude=package.json --exclude=package-lock.json \
+            --exclude=wrangler.toml --exclude=README.md --exclude=SITE.md \
+            --exclude=.dev.vars --exclude='.env*' \
+            ./ _site/
+
+      - name: Deploy Pages and Functions
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 pages deploy _site --project-name=begy02300 --branch=main

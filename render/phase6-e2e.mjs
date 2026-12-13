@@ -64,6 +64,11 @@ try {
     data: { platform: "GitHub", username: "BEGY02300", url: "https://github.com/BEGY02300", category: "dev", visibility: "public" },
   });
   check("compte public semé", accRes.status() === 201);
+  const acc2Res = await context.request.post(BASE + "/api/admin/accounts", {
+    headers: H,
+    data: { platform: "Steam", username: "BEGY02300", url: "https://steamcommunity.com/id/begy02300", category: "jeux", visibility: "public" },
+  });
+  check("second compte public semé (deux catégories)", acc2Res.status() === 201);
   const projRes = await context.request.post(BASE + "/api/admin/showcase", {
     headers: H,
     data: {
@@ -162,6 +167,37 @@ try {
     sectionState.firstCardTags.includes("TypeScript"));
   check("site : expérimentations + à propos alimentés",
     sectionState.experiencesHidden === false && sectionState.aboutText.includes("Je crée"));
+
+  // Onglets de comptes : clic et clavier, jamais au survol.
+  await homePage.waitForSelector(".class-tab", { timeout: 30000 });
+  const tabState = () => homePage.evaluate(() => ({
+    labels: [...document.querySelectorAll(".class-tab")].map((tab) => tab.dataset.classSlug),
+    selected: [...document.querySelectorAll(".class-tab")].findIndex((tab) => tab.getAttribute("aria-selected") === "true"),
+    preview: document.querySelector("#class-preview")?.textContent || "",
+    active: document.activeElement?.dataset?.classSlug || null,
+  }));
+  const platforms = { dev: "GitHub", jeux: "Steam" };
+  const tabs0 = await tabState();
+  check("site : deux catégories de comptes", tabs0.labels.length === 2, tabs0.labels.join(","));
+  await homePage.locator(".class-tab").nth(1).hover();
+  await homePage.waitForTimeout(300);
+  const tabsHover = await tabState();
+  check("site : le survol d'un onglet ne change pas la catégorie",
+    tabsHover.selected === tabs0.selected, `resté sur ${tabs0.labels[tabsHover.selected]}`);
+  await homePage.locator(".class-tab").nth(1).click();
+  await homePage.waitForTimeout(300);
+  const tabsClick = await tabState();
+  const secondSlug = tabs0.labels[1];
+  check("site : clic sur un onglet = catégorie et panneau changés",
+    tabsClick.selected === 1 && tabsClick.preview.includes(platforms[secondSlug] || ""),
+    `sélection=${tabsClick.labels[tabsClick.selected]}`);
+  await homePage.keyboard.press("ArrowLeft");
+  await homePage.waitForTimeout(300);
+  const tabsKey = await tabState();
+  const firstSlug = tabs0.labels[0];
+  check("site : flèches clavier sur les onglets",
+    tabsKey.selected === 0 && tabsKey.active === firstSlug && tabsKey.preview.includes(platforms[firstSlug] || ""),
+    `sélection=${tabsKey.labels[tabsKey.selected]} focus=${tabsKey.active}`);
 
   // Captures responsive (thème sombre par défaut).
   const viewports = [

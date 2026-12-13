@@ -24,7 +24,7 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-
 .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; width:min(820px,100%); margin-top:8px; }
 .stat { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px 14px; }
 .stat .v { display:block; font-size:2.15rem; font-weight:800; line-height:1.05; }
-.stat .l { display:block; margin-top:8px; font-family:ui-monospace,Consolas,monospace; font-size:11px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; }
+.stat .l { display:block; margin-top:8px; font-family:ui-monospace,Consolas,monospace; font-size:12px; letter-spacing:1.4px; color:var(--muted); text-transform:uppercase; }
 .chart { display:flex; align-items:flex-end; gap:8px; height:190px; width:min(640px,100%); margin-top:10px; }
 .chart-wrap { width:min(640px,100%); }
 .chart-wrap .chart { width:100%; }
@@ -34,7 +34,8 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-
 .col b { font-size:13px; }
 .chart-hours { height:130px; margin-top:26px; }
 .chart-hours .col .bar { background:var(--accent2); max-width:22px; border-radius:5px 5px 0 0; }
-.chart-hours .col span { font-size:10px; }
+.chart-hours .col span { font-size:12px; visibility:hidden; }
+.chart-hours .col:nth-child(3n+1) span { visibility:visible; }
 ol.top { list-style:none; margin:0; padding:0; width:min(640px,100%); display:grid; gap:12px; text-align:left; }
 ol.top li { display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
 .rank { font-family:ui-monospace,Consolas,monospace; color:var(--accent); font-weight:700; width:1.4em; }

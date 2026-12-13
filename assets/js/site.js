@@ -128,6 +128,28 @@ function sanitizeClasses(input) {
   return clean;
 }
 
+function fallbackProjects() {
+  // Repli statique documenté dans profile.js : uniquement si l'API vitrine
+  // échoue ET qu'aucun cache navigateur n'est disponible.
+  const repos = Array.isArray(CONFIG.repositories) ? CONFIG.repositories : [];
+  const owner = CONFIG.githubUsername || "BEGY02300";
+  return sanitizeProjects(repos.map((repo, index) => ({
+    id: "repo:" + repo.name,
+    title: repo.name,
+    summary: repo.description || "",
+    description: "",
+    type: "code",
+    tags: repo.language ? [repo.language] : [],
+    status: "en-cours",
+    coverUrl: repo.name
+      ? "https://opengraph.githubassets.com/1/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo.name)
+      : "",
+    links: { github: repo.url, site: repo.homepageUrl },
+    pinned: false,
+    order: index,
+  }))) || [];
+}
+
 function sanitizeProjects(input) {
   if (!Array.isArray(input)) return null;
   return input.map((item, index) => {
@@ -142,8 +164,15 @@ function sanitizeProjects(input) {
       }
     }
     const images = Array.isArray(item.images) ? item.images.map(galleryUrl).filter(Boolean).slice(0, 30) : [];
+    const id = String(item.id || title);
+    // Couverture : l'image fournie (dashboard) d'abord, sinon l'aperçu GitHub
+    // du dépôt quand le projet vient de GitHub.
+    const repoName = id.startsWith("repo:") ? id.slice(5) : "";
+    const owner = CONFIG.githubUsername || "BEGY02300";
+    const cover = coverUrl(item.coverUrl)
+      || (repoName ? "https://opengraph.githubassets.com/1/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repoName) : "");
     return {
-      id: String(item.id || title),
+      id,
       title,
       summary: String(item.summary || "").trim().slice(0, 240),
       description: String(item.description || "").trim().slice(0, 4000),
@@ -152,7 +181,7 @@ function sanitizeProjects(input) {
         ? item.tags.map((tag) => String(tag || "").trim().slice(0, 40)).filter(Boolean).slice(0, 20)
         : [],
       status: STATUS_LABELS[item.status] ? item.status : "en-cours",
-      coverUrl: coverUrl(item.coverUrl),
+      coverUrl: cover,
       images,
       links,
       pinned: Boolean(item.pinned),
@@ -215,7 +244,7 @@ async function loadAll() {
       writeCache("begy-public-showcase-v1", state.projects);
     }
   } else {
-    state.projects = readCache("begy-public-showcase-v1", sanitizeProjects) || [];
+    state.projects = readCache("begy-public-showcase-v1", sanitizeProjects) || fallbackProjects();
   }
 
   if (gallery.status === "fulfilled" && gallery.value) {
@@ -266,7 +295,7 @@ function applyProfile() {
   }
 
   if (look.accent && /^#[0-9a-f]{6}$/i.test(look.accent)) {
-    document.documentElement.style.setProperty("--accent", look.accent);
+    document.documentElement.style.setProperty("--accent-raw", look.accent);
   }
   let storedTheme = null;
   try { storedTheme = localStorage.getItem("begy-theme"); } catch { /* stockage indisponible */ }
@@ -294,6 +323,29 @@ $("theme-toggle")?.addEventListener("click", () => {
 /* -------------------------------------------------------------------------
    Navigation, progression, révélations
    ------------------------------------------------------------------------- */
+
+/* Les sections vides sont masquées (Compétences, Expérimentations) : leurs
+   liens de navigation et la numérotation doivent suivre ce qui est visible. */
+function syncSectionLinks() {
+  const sections = [...document.querySelectorAll("main > section[id]")];
+  for (const link of document.querySelectorAll(".main-nav a[href^='#'], .mobile-menu a[href^='#']")) {
+    const target = document.getElementById(link.getAttribute("href").slice(1));
+    link.hidden = Boolean(target && target.tagName === "SECTION" && target.hidden);
+  }
+  const mobileLinks = [...document.querySelectorAll(".mobile-menu nav a")].filter((link) => !link.hidden);
+  mobileLinks.forEach((link, index) => {
+    const number = link.querySelector("span");
+    if (number) number.textContent = String(index + 1).padStart(2, "0");
+  });
+  let number = 0;
+  sections.filter((section) => !section.hidden).forEach((section) => {
+    const label = section.querySelector(".index");
+    const text = label?.textContent || "";
+    if (!label || !/^\s*\d+\s*\/\s*/.test(text)) return;
+    number += 1;
+    label.textContent = text.replace(/^\s*\d+\s*\/\s*/, String(number).padStart(2, "0") + " / ");
+  });
+}
 
 function initNavigation() {
   const button = $("menu-toggle");
@@ -456,8 +508,6 @@ function renderProjects() {
   const empty = $("projects-empty");
   if (!grid) return;
   if (count) count.textContent = String(state.projects.length);
-  const fact = $("fact-projects");
-  if (fact) fact.textContent = String(state.projects.length);
 
   if (!state.projects.length) {
     grid.hidden = true;
@@ -526,6 +576,16 @@ function renderHeroProjects() {
 }
 
 let lastDetailTrigger = null;
+
+function projectSlug(project) {
+  const base = String(project.title || project.id || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return base || "projet";
+}
+
 function openProject(project, trigger) {
   const dialog = $("showcase-detail");
   const body = $("detail-body");
@@ -560,6 +620,17 @@ function openProject(project, trigger) {
     ));
   }
   openDialog(dialog);
+  const hash = "#projet-" + projectSlug(project);
+  if (location.hash !== hash) history.replaceState(null, "", hash);
+}
+
+function openProjectFromHash() {
+  const match = /^#projet-(.+)$/.exec(location.hash);
+  if (!match) return false;
+  const project = state.projects.find((entry) => projectSlug(entry) === match[1]);
+  if (!project) return false;
+  openProject(project, null);
+  return true;
 }
 
 function openDialog(dialog) {
@@ -577,9 +648,12 @@ function closeDialog(dialog) {
   if (typeof dialog.close === "function") dialog.close();
   else dialog.removeAttribute("open");
   document.body.classList.remove("dialog-open");
-  if (dialog.id === "showcase-detail" && lastDetailTrigger) {
-    lastDetailTrigger.focus();
-    lastDetailTrigger = null;
+  if (dialog.id === "showcase-detail") {
+    if (location.hash.startsWith("#projet-")) history.replaceState(null, "", location.pathname + location.search);
+    if (lastDetailTrigger) {
+      lastDetailTrigger.focus();
+      lastDetailTrigger = null;
+    }
   }
 }
 
@@ -590,7 +664,17 @@ function initDialogs() {
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) closeDialog(dialog);
     });
-    dialog.addEventListener("close", () => document.body.classList.remove("dialog-open"));
+    dialog.addEventListener("cancel", (event) => {
+      // Échap : passer par closeDialog pour rendre le focus et retirer l'ancre.
+      event.preventDefault();
+      closeDialog(dialog);
+    });
+    dialog.addEventListener("close", () => {
+      document.body.classList.remove("dialog-open");
+      if (dialog.id === "showcase-detail" && location.hash.startsWith("#projet-")) {
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+    });
     dialog.querySelector(".dialog-close")?.addEventListener("click", () => closeDialog(dialog));
   }
 }
@@ -609,38 +693,46 @@ function renderSkills() {
   const section = $("competences");
   const grid = $("competences-grid");
   if (!section || !grid) return;
-  const tagCounts = new Map();
-  const tagLabels = new Map();
-  const typeCounts = new Map();
-  const classCounts = new Map();
+  // Chaque technologie est reliée aux projets réels qui l'utilisent : le nom
+  // du projet ouvre son détail, aucune compétence n'est affichée sans preuve.
+  const techs = new Map();
   for (const project of state.projects) {
     for (const tag of project.tags) {
       // GitHub renvoie « JavaScript » en langage et « javascript » en topic :
       // on fusionne sans tenir compte de la casse pour ne pas compter deux fois.
       const key = tag.toLocaleLowerCase("fr");
-      tagCounts.set(key, (tagCounts.get(key) || 0) + 1);
-      if (!tagLabels.has(key)) tagLabels.set(key, tag);
+      if (!techs.has(key)) techs.set(key, { label: tag, projects: [] });
+      const entry = techs.get(key);
+      if (!entry.projects.includes(project)) entry.projects.push(project);
     }
-    typeCounts.set(project.type, (typeCounts.get(project.type) || 0) + 1);
   }
-  for (const account of state.accounts) classCounts.set(account.category, (classCounts.get(account.category) || 0) + 1);
-  const sortDesc = (map) => [...map.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "fr"));
-  const columns = [
-    ["Technologies", sortDesc(tagCounts).slice(0, 10).map(([key, n]) => [tagLabels.get(key) || key, n])],
-    ["Types de projets", sortDesc(typeCounts).map(([type, n]) => [TYPE_LABELS[type] || type, n])],
-    ["Familles de comptes", sortDesc(classCounts).map(([slug, n]) => [accountLabel(slug), n])],
-  ].filter(([, entries]) => entries.length);
+  const entries = [...techs.values()]
+    .sort((a, b) => b.projects.length - a.projects.length || a.label.localeCompare(b.label, "fr"))
+    .slice(0, 10);
 
   grid.textContent = "";
-  for (const [title, entries] of columns) {
+  if (entries.length) {
     grid.append(h("div", { class: "competence-col" },
-      h("h3", { text: title }),
+      h("h3", { text: "Technologies" }),
       h("ul", { class: "competence-list" },
-        entries.map(([label, n]) => h("li", {}, h("span", { text: label }), h("span", { class: "competence-count", text: String(n) })))
+        entries.map(({ label, projects }) => h("li", {},
+          h("span", { text: label }),
+          h("span", { class: "competence-count", text: String(projects.length) }),
+          h("ul", { class: "competence-projects" },
+            projects.map((project) => {
+              const button = h("button", {
+                type: "button", class: "competence-project", text: project.title,
+                "aria-label": "Voir le projet " + project.title,
+              });
+              button.addEventListener("click", () => openProject(project, button));
+              return h("li", {}, button);
+            })
+          )
+        ))
       )
     ));
   }
-  section.hidden = columns.length === 0;
+  section.hidden = entries.length === 0;
 }
 
 /* -------------------------------------------------------------------------
@@ -651,10 +743,8 @@ function renderGallery() {
   const section = $("experimentations");
   const grid = $("experiences-grid");
   const count = $("experiences-count");
-  const fact = $("fact-experiments");
   if (!section || !grid) return;
   if (count) count.textContent = String(state.gallery.length);
-  if (fact) fact.textContent = String(state.gallery.length);
   section.hidden = state.gallery.length === 0;
   grid.textContent = "";
   state.gallery.forEach((item) => {
@@ -751,14 +841,20 @@ function renderClassLinks() {
   }
   const current = inClass.find((account) => accountKey(account) === accountState.key) || inClass[0] || null;
   selectAccount(current);
+  const preview = $("class-preview");
+  if (preview && accountState.slug) preview.setAttribute("aria-labelledby", "class-tab-" + accountState.slug);
 }
 
 function selectClass(slug) {
   accountState.slug = slug;
   accountState.key = null;
   document.querySelectorAll(".class-tab").forEach((tab) => {
-    tab.setAttribute("aria-selected", String(tab.dataset.classSlug === slug));
+    const selected = tab.dataset.classSlug === slug;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
   });
+  const preview = $("class-preview");
+  if (preview && slug) preview.setAttribute("aria-labelledby", "class-tab-" + slug);
   renderClassLinks();
 }
 
@@ -800,10 +896,12 @@ function renderAccounts(filter = "") {
     const count = accountState.visible.filter((account) => account.category === slug).length;
     const tab = h("button", {
       type: "button", class: "class-tab", role: "tab",
+      id: "class-tab-" + slug,
+      "aria-controls": "class-preview",
       dataset: { classSlug: slug },
       "aria-selected": String(slug === accountState.slug),
+      tabindex: slug === accountState.slug ? "0" : "-1",
     }, name, h("span", { class: "class-count", text: String(count) }));
-    tab.addEventListener("mouseenter", () => selectClass(slug));
     tab.addEventListener("focus", () => selectClass(slug));
     tab.addEventListener("click", () => selectClass(slug));
     tab.addEventListener("keydown", (event) => {
@@ -823,25 +921,9 @@ function renderAccounts(filter = "") {
 }
 
 function renderAccountsUi() {
-  const hero = $("hero-profiles");
-  const heroList = $("hero-accounts");
   const search = $("accounts-search");
   const filter = $("account-filter");
-  const fact = $("fact-accounts");
-  if (fact) fact.textContent = String(state.accounts.length);
 
-  if (heroList) {
-    heroList.textContent = "";
-    state.accounts.slice(0, 5).forEach((account) => {
-      heroList.append(h("li", {},
-        h("a", { href: account.url, target: "_blank", rel: "noopener noreferrer" },
-          h("span", { class: "hero-account-platform", text: account.platform }),
-          h("span", { class: "hero-account-user", text: account.username })
-        )
-      ));
-    });
-  }
-  if (hero) hero.hidden = state.accounts.length === 0;
   if (search) search.hidden = state.accounts.length <= 8;
   if (filter && !filter.dataset.bound) {
     filter.dataset.bound = "1";
@@ -856,31 +938,17 @@ function renderAccountsUi() {
 
 function renderAbout() {
   const sheet = $("sheet");
-  const derived = $("about-derived");
   const platforms = new Set(state.accounts.map((account) => account.platform.toLowerCase())).size;
   if (sheet) {
     sheet.textContent = "";
     const rows = [
       ["Pseudo", CONFIG.githubUsername || "BEGY02300"],
       ["Lieu", $("loc")?.textContent || CONFIG.location || "France"],
-      ["Projets", String(state.projects.length)],
-      ["Comptes", String(state.accounts.length)],
       ["Plateformes", String(platforms)],
-      ["Expérimentations", String(state.gallery.length)],
     ];
     for (const [label, value] of rows) {
       sheet.append(h("dt", { text: label }), h("dd", { text: value }));
     }
-  }
-  if (derived) {
-    const bits = [];
-    if (state.projects.length) bits.push(state.projects.length + " projet" + (state.projects.length > 1 ? "s" : "") + " publié" + (state.projects.length > 1 ? "s" : ""));
-    if (state.accounts.length) bits.push(state.accounts.length + " compte" + (state.accounts.length > 1 ? "s" : "") + " public" + (state.accounts.length > 1 ? "s" : ""));
-    if (state.gallery.length) bits.push(state.gallery.length + " expérimentation" + (state.gallery.length > 1 ? "s" : ""));
-    derived.textContent = bits.length
-      ? "Sur ce site, tout est relié à des données réelles : " + bits.join(", ") + ". Le reste se passe sur GitHub."
-      : "";
-    derived.hidden = bits.length === 0;
   }
 }
 
@@ -917,12 +985,16 @@ function presenceData(payload) {
 function paintPresence(payload) {
   const wrap = $("presence");
   const text = $("presence-text");
+  const live = $("console-live");
+  const header = $("header-status");
   if (!wrap || !text) return;
   const data = presenceData(payload);
   if (!data) {
     wrap.dataset.state = "off";
     wrap.removeAttribute("title");
     text.textContent = "Statut indisponible pour le moment.";
+    if (live) live.hidden = true;
+    if (header) header.hidden = true;
     return;
   }
   wrap.dataset.state = data.state;
@@ -930,6 +1002,22 @@ function paintPresence(payload) {
   text.textContent = "";
   text.append(h("span", { class: "main", text: data.main }));
   if (data.sub) text.append(h("span", { class: "sub", text: data.sub }));
+  // Le point et le libellé suivent le statut réel : rien n'est affiché en vert
+  // quand l'API ne répond pas.
+  const dotClass = "status-dot" + (data.state === "off" ? "" : " " + data.state);
+  if (live) {
+    live.hidden = false;
+    const dot = $("console-live-dot");
+    if (dot) dot.className = dotClass;
+  }
+  if (header) {
+    header.hidden = false;
+    header.title = "Statut Discord : " + data.label;
+    const dot = $("header-status-dot");
+    if (dot) dot.className = dotClass;
+    const label = $("header-status-text");
+    if (label) label.textContent = data.label;
+  }
 }
 
 async function loadPresence() {
@@ -1026,7 +1114,7 @@ function initHeroShader() {
     const mouse = { x: 0.7, y: 0.3, tx: 0.7, ty: 0.3 };
 
     function accentRgb() {
-      const raw = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+      const raw = getComputedStyle(document.documentElement).getPropertyValue("--accent-raw").trim();
       const match = /^#([0-9a-f]{6})$/i.exec(raw);
       if (!match) return [0.13, 0.83, 0.93];
       const n = parseInt(match[1], 16);
@@ -1122,6 +1210,14 @@ renderSkills();
 renderGallery();
 renderAccountsUi();
 renderAbout();
+syncSectionLinks();
+openProjectFromHash();
+window.addEventListener("hashchange", () => {
+  if (!openProjectFromHash()) {
+    const dialog = $("showcase-detail");
+    if (dialog?.open) closeDialog(dialog);
+  }
+});
 
 loadPresence();
 setInterval(() => { if (!document.hidden) loadPresence(); }, 30000);
