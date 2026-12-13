@@ -128,6 +128,28 @@ function sanitizeClasses(input) {
   return clean;
 }
 
+function fallbackProjects() {
+  // Repli statique documenté dans profile.js : uniquement si l'API vitrine
+  // échoue ET qu'aucun cache navigateur n'est disponible.
+  const repos = Array.isArray(CONFIG.repositories) ? CONFIG.repositories : [];
+  const owner = CONFIG.githubUsername || "BEGY02300";
+  return sanitizeProjects(repos.map((repo, index) => ({
+    id: "repo:" + repo.name,
+    title: repo.name,
+    summary: repo.description || "",
+    description: "",
+    type: "code",
+    tags: repo.language ? [repo.language] : [],
+    status: "en-cours",
+    coverUrl: repo.name
+      ? "https://opengraph.githubassets.com/1/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo.name)
+      : "",
+    links: { github: repo.url, site: repo.homepageUrl },
+    pinned: false,
+    order: index,
+  }))) || [];
+}
+
 function sanitizeProjects(input) {
   if (!Array.isArray(input)) return null;
   return input.map((item, index) => {
@@ -215,7 +237,7 @@ async function loadAll() {
       writeCache("begy-public-showcase-v1", state.projects);
     }
   } else {
-    state.projects = readCache("begy-public-showcase-v1", sanitizeProjects) || [];
+    state.projects = readCache("begy-public-showcase-v1", sanitizeProjects) || fallbackProjects();
   }
 
   if (gallery.status === "fulfilled" && gallery.value) {
