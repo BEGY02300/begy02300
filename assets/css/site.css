@@ -1322,6 +1322,25 @@ dialog::backdrop {
   margin-top: 20px;
 }
 
+.about-card .about-extra {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  transition: color var(--dur-1);
+}
+
+.about-card .about-extra:hover {
+  color: var(--accent);
+}
+
 /* --------------------------------------------------------------------------
    Contact + comptes
    -------------------------------------------------------------------------- */
