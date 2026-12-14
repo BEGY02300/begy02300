@@ -1926,19 +1926,19 @@ dialog[open].is-closing {
   font-family: var(--font-display);
   font-size: 1.6rem;
   line-height: 1;
-  text-transform: uppercase.
+  text-transform: uppercase;
 }
 
 .class-preview-user {
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--faint);
-  overflow-wrap: anywhere.
+  overflow-wrap: anywhere;
 }
 
 .class-preview-body .btn {
   align-self: start;
-  margin-top: 8px.
+  margin-top: 8px;
 }
 
 .accounts-empty {
@@ -1956,45 +1956,45 @@ dialog[open].is-closing {
 .site-footer {
   margin-top: clamp(56px, 8vw, 96px);
   border-top: 1px solid var(--line);
-  padding-block: 22px 34px.
+  padding-block: 22px 34px;
 }
 
 .footer-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center.
-  justify-content: space-between.
-  gap: 10px 24px.
-  font-family: var(--font-mono).
-  font-size: var(--text-2xs).
-  letter-spacing: 0.1em.
-  text-transform: uppercase.
-  color: var(--faint).
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
 }
 
 .footer-row a {
-  display: inline-flex.
-  align-items: center.
-  min-height: 40px.
-  color: var(--muted).
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--muted);
 }
 
 .footer-row a:hover {
-  color: var(--accent).
+  color: var(--accent);
 }
 
 .footer-meta {
-  color: var(--faint).
+  color: var(--faint);
 }
 
 .noscript {
-  margin: 20px auto.
-  max-width: 680px.
-  padding: 14px 18px.
-  border: 1px solid var(--warn).
-  border-radius: var(--radius-sm).
-  color: var(--warn).
-  font-size: 0.875rem.
+  margin: 20px auto;
+  max-width: 680px;
+  padding: 14px 18px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-sm);
+  color: var(--warn);
+  font-size: 0.875rem;
 }
 
 /* --------------------------------------------------------------------------
@@ -2003,45 +2003,45 @@ dialog[open].is-closing {
 
 @media (max-width: 1180px) {
   .main-nav {
-    gap: 16px.
+    gap: 16px;
   }
   .main-nav a {
-    font-size: var(--text-2xs).
-    letter-spacing: 0.1em.
+    font-size: var(--text-2xs);
+    letter-spacing: 0.1em;
   }
   .project-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)).
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 1024px) {
   .main-nav {
-    display: none.
+    display: none;
   }
   .menu-btn {
-    display: inline-grid.
+    display: inline-grid;
   }
   .hero-grid {
-    grid-template-columns: minmax(0, 1fr).
-    gap: 34px.
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
   }
   .hero-console {
-    max-width: 560px.
+    max-width: 560px;
   }
   .hero {
-    min-height: 0.
+    min-height: 0;
   }
   .scroll-cue {
-    display: none.
+    display: none;
   }
   .skills-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)).
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .about-grid {
-    grid-template-columns: 1fr.
+    grid-template-columns: 1fr;
   }
   .about-card {
-    max-width: 520px.
+    max-width: 520px;
   }
 }
 
@@ -2049,141 +2049,141 @@ dialog[open].is-closing {
   /* Hero sur une colonne : la scène 3D reste une bande décorative derrière
      le titre au lieu de recouvrir les domaines et les boutons. */
   #hero-canvas {
-    inset: 0 0 auto.
-    height: clamp(380px, 58vh, 560px).
-    opacity: 0.62.
-    -webkit-mask-image: linear-gradient(180deg, #000 56%, transparent 100%).
-    mask-image: linear-gradient(180deg, #000 56%, transparent 100%).
+    inset: 0 0 auto;
+    height: clamp(380px, 58vh, 560px);
+    opacity: 0.62;
+    -webkit-mask-image: linear-gradient(180deg, #000 56%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 56%, transparent 100%);
   }
 }
 
 @media (max-width: 860px) {
   .header-status {
-    display: none.
+    display: none;
   }
   .hero {
-    padding-block: 40px 56px.
+    padding-block: 40px 56px;
   }
   .hero-facts {
-    gap: 12px 24px.
+    gap: 12px 24px;
   }
   .about-pillars {
-    grid-template-columns: 1fr.
+    grid-template-columns: 1fr;
   }
   .class-body {
-    grid-template-columns: 1fr.
+    grid-template-columns: 1fr;
   }
   .class-links {
-    max-height: 260px.
+    max-height: 260px;
   }
   .accounts-head {
-    align-items: start.
-    flex-direction: column.
+    align-items: start;
+    flex-direction: column;
   }
   .accounts-search input {
-    width: 100%.
+    width: 100%;
   }
   .gallery-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)).
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .hero-eyebrow span:last-child {
-    overflow-wrap: anywhere.
+    overflow-wrap: anywhere;
   }
 }
 
 @media (max-width: 680px) {
   .project-grid {
-    grid-template-columns: 1fr.
+    grid-template-columns: 1fr;
   }
   .skills-grid {
-    grid-template-columns: 1fr.
+    grid-template-columns: 1fr;
   }
   .hero-name,
   .hero-alias {
-    overflow-wrap: anywhere.
+    overflow-wrap: anywhere;
   }
   .domains {
-    grid-template-columns: 1fr.
+    grid-template-columns: 1fr;
   }
   .domains li:nth-child(3) {
-    border-top: 0.
+    border-top: 0;
   }
   .contact-bottom {
-    align-items: start.
-    flex-direction: column.
+    align-items: start;
+    flex-direction: column;
   }
   .detail-gallery {
-    grid-template-columns: 1fr.
+    grid-template-columns: 1fr;
   }
   .detail-tabs {
-    gap: 2px.
+    gap: 2px;
   }
   .detail-tab {
-    padding: 0 10px.
-    font-size: var(--text-2xs).
+    padding: 0 10px;
+    font-size: var(--text-2xs);
   }
   .snippet-toolbar {
-    flex-wrap: wrap.
+    flex-wrap: wrap;
   }
   .class-body {
-    grid-template-columns: 1fr.
+    grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 520px) {
   :root {
-    --header-h: 60px.
+    --header-h: 60px;
   }
   .brand-text {
-    display: none.
+    display: none;
   }
   .icon-btn {
-    width: 40px.
-    height: 40px.
+    width: 40px;
+    height: 40px;
   }
   .hero {
-    padding-block: 32px 48px.
+    padding-block: 32px 48px;
   }
   .hero-title {
-    font-size: clamp(3.4rem, 17vw, 4.4rem).
+    font-size: clamp(3.4rem, 17vw, 4.4rem);
   }
   .hero-slogan {
-    font-size: 1.15rem.
+    font-size: 1.15rem;
   }
   .hero-actions .btn {
-    width: 100%.
+    width: 100%;
   }
   .hero-facts {
-    display: grid.
-    grid-template-columns: 1fr.
-    gap: 6px.
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
   .gallery-grid {
-    grid-template-columns: 1fr.
+    grid-template-columns: 1fr;
   }
   .project-body {
-    padding: 14px.
+    padding: 14px;
   }
   .about-quote {
-    font-size: 2.1rem.
+    font-size: 2.1rem;
   }
   .contact-title {
-    font-size: 3rem.
+    font-size: 3rem;
   }
 }
 
 /* Page 404 : même langage visuel, centrée et lisible sur une seule colonne. */
 .error-page {
-  min-height: 100svh.
-  display: grid.
-  align-content: center.
-  justify-items: start.
-  gap: 18px.
-  padding-block: 48px.
+  min-height: 100svh;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 18px;
+  padding-block: 48px;
 }
 
 .error-page .hero-actions {
-  margin-top: 8px.
+  margin-top: 8px;
 }
 
 /* Mouvement réduit : les animations et transitions décoratives sont coupées,

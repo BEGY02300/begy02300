@@ -20,7 +20,8 @@ import {
    CONFIG & UTILITAIRES
    -------------------------------------------------------------------------- */
 const CONFIG = window.PORTFOLIO_CONFIG || {};
-const $ = (id) => document.getElementById(id);
+/** Raccourci DOM : accepte "id" ou "#id", comme querySelector. */
+const $ = (id) => document.getElementById(String(id).replace(/^#/, ""));
 const reduceMotionMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
 const motionKey = "begy-motion";
 const motionLite = () => document.documentElement.dataset.motion === "lite";
@@ -63,6 +64,51 @@ function monogram(text) {
     .trim().split(/\s+/).map(w => w[0] || "").join("").slice(0, 2).toUpperCase() || "P";
 }
 
+/** N'autorise que les images servies par le site (KV ou assets locaux). */
+function galleryUrl(value) {
+  const src = String(value || "");
+  if (/^\/api\/gallery\/[A-Za-z0-9_-]+$/.test(src)) return src;
+  if (/^\/assets\/profile\/[a-z0-9-]+\.(png|webp|jpg)$/.test(src)) return src;
+  return "";
+}
+
+/** Nettoie la galerie renvoyée par l'API (URL contrôlée + légende courte). */
+function sanitizeGallery(input) {
+  if (!Array.isArray(input)) return null;
+  return input.map((item) => {
+    if (!item || typeof item !== "object") return null;
+    const src = galleryUrl(item.imageUrl);
+    if (!src) return null;
+    return { imageUrl: src, caption: String(item.caption || "").trim().slice(0, 200) };
+  }).filter(Boolean);
+}
+
+/**
+ * Fusionne les projets de l'API avec les données éditoriales de data.js.
+ * L'API fait foi pour l'existence, les liens et le statut ; data.js apporte
+ * la scène 3D, les extraits de code et la tagline quand l'API ne les a pas.
+ * Les projets curatés absents de l'API restent affichés à la fin.
+ */
+function mergeProjects(apiProjects) {
+  const local = fallbackProjects();
+  const cle = (p) => String(p.title || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
+  const parCle = new Map(local.map(p => [cle(p), p]));
+  const vus = new Set();
+  const merged = (apiProjects || []).map((p) => {
+    const localMatch = parCle.get(cle(p));
+    if (localMatch) vus.add(cle(p));
+    return {
+      ...localMatch,
+      ...p,
+      scene3d: p.scene3d || localMatch?.scene3d,
+      codeSnippets: p.codeSnippets || localMatch?.codeSnippets || [],
+      tagline: p.tagline || localMatch?.tagline || "",
+    };
+  });
+  for (const [k, p] of parCle) if (!vus.has(k)) merged.push(p);
+  return merged;
+}
+
 /** Cache localStorage avec validation */
 function readCache(key, validate) {
   try {
@@ -83,6 +129,7 @@ const state = {
   projects: [],
   accounts: [],
   classes: [],
+  gallery: [],
   filter: "tous",
   errors: { status: false, accounts: false, showcase: false, gallery: false },
   reloading: false,
@@ -140,7 +187,7 @@ function showNotice(container, message, onRetry, beforeEl = null) {
     h("p", { text: message }),
     h("button", { class: "data-retry", type: "button", text: "Réessayer", onclick: onRetry })
   );
-  if (beforeEl) container.insertBefore(notice, beforeEl);
+  if (beforeEl && beforeEl.parentNode === container) container.insertBefore(notice, beforeEl);
   else container.append(notice);
 }
 function clearNotice(container) {
@@ -148,16 +195,18 @@ function clearNotice(container) {
 }
 
 async function loadAll() {
-  const [status, accounts, showcase] = await Promise.allSettled([
+  const [status, accounts, showcase, gallery] = await Promise.allSettled([
     getJson("/api/public/status"),
     getJson("/api/public/accounts"),
     getJson("/api/public/showcase"),
+    getJson("/api/public/gallery"),
   ]);
 
   state.errors = {
     status: status.status !== "fulfilled" || !status.value,
     accounts: accounts.status !== "fulfilled" || !accounts.value,
     showcase: showcase.status !== "fulfilled" || !showcase.value,
+    gallery: gallery.status !== "fulfilled" || !gallery.value,
   };
 
   if (!state.errors.status) {
@@ -181,16 +230,27 @@ async function loadAll() {
 
   if (!state.errors.showcase) {
     const next = showcase.value.projects || [];
-    state.projects = next.map(p => ({ ...p, id: p.id })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    state.projects = mergeProjects(next).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     writeCache("begy-showcase", state.projects);
   } else {
     const cached = readCache("begy-showcase", v => Array.isArray(v) ? v : null);
-    state.projects = cached || fallbackProjects();
+    state.projects = cached ? mergeProjects(cached) : fallbackProjects();
+  }
+
+  if (!state.errors.gallery) {
+    const next = sanitizeGallery(gallery.value.items);
+    if (next) {
+      state.gallery = next;
+      writeCache("begy-gallery", state.gallery);
+    }
+  } else {
+    state.gallery = readCache("begy-gallery", v => Array.isArray(v) ? v : null) || state.gallery;
   }
 
   // Re-rendu complet
   renderProjects();
   renderSkills();
+  renderGallery();
   renderAccounts();
   renderAbout();
   syncSectionLinks();
@@ -207,15 +267,19 @@ async function reload() {
    PRÉFÉRENCES MOUVEMENT (mode léger, reduced-motion)
    -------------------------------------------------------------------------- */
 function initMotionPreference() {
-  try {
-    const saved = localStorage.getItem(motionKey);
-    if (saved === "lite") document.documentElement.dataset.motion = "lite";
-  } catch { /* ignore */ }
+  let saved = null;
+  try { saved = localStorage.getItem(motionKey); } catch { /* ignore */ }
 
-  // Auto-détection appareil modeste
-  const conn = navigator.connection;
-  if (conn?.saveData || navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4) {
-    if (!document.documentElement.dataset.motion) setMotionLite(true, false);
+  if (saved === "lite" || saved === "full") {
+    // Un choix explicite du visiteur passe avant toute détection.
+    document.documentElement.dataset.motion = saved;
+  } else {
+    // Auto-détection appareil modeste (aucune préférence enregistrée).
+    const conn = navigator.connection;
+    const modeste = conn?.saveData
+      || (navigator.deviceMemory && navigator.deviceMemory <= 4)
+      || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+    if (modeste) setMotionLite(true, false);
   }
 
   const btn = $("#motion-toggle");
@@ -233,10 +297,18 @@ function setMotionLite(lite, remember = true) {
   document.documentElement.dataset.motion = lite ? "lite" : "full";
   if (remember) localStorage.setItem(motionKey, lite ? "lite" : "full");
   syncMotionButton();
-  // Scènes 3D
-  state.sceneHero?.setEnabled?.(!lite);
-  state.sceneCards.forEach(c => c.setEnabled?.(!lite));
-  state.sceneModal?.setEnabled?.(!lite);
+  if (lite) {
+    // Coupe les scènes existantes ; reparcourt le site à l'activation.
+    state.sceneHero?.setEnabled?.(false);
+    cardSceneControllers.forEach(c => c.setEnabled?.(false));
+    state.sceneModal?.setEnabled?.(false);
+  } else {
+    state.sceneHero?.setEnabled?.(true);
+    cardSceneControllers.forEach(c => c.setEnabled?.(true));
+    state.sceneModal?.setEnabled?.(true);
+    loadHeroScene();
+    if (state.projects.length) renderProjects();
+  }
   document.dispatchEvent(new CustomEvent("begy:motion", { detail: { lite } }));
 }
 
@@ -456,6 +528,13 @@ function initDialogs() {
     dialog.addEventListener("click", e => { if (e.target === dialog) closeDialog(dialog); });
     dialog.addEventListener("cancel", e => { e.preventDefault(); closeDialog(dialog); }); // Échap
     dialog.querySelector(".dialog-close")?.addEventListener("click", () => closeDialog(dialog));
+    // Libère la scène 3D de la modale dès qu'elle se ferme.
+    dialog.addEventListener("close", () => {
+      if (id !== "showcase-detail") return;
+      state.sceneModal?.destroy?.();
+      state.sceneModal = null;
+      currentModalProjectId = null;
+    });
   }
 }
 
@@ -472,7 +551,7 @@ function projectCard(project, index) {
     style: `--k:${index}`,
   });
 
-  // Couverture : scène 3D miniature (canvas) + fallback
+  // Couverture : scène 3D miniature (canvas) + repli si mode léger
   const cover = h("div", { class: "project-cover-wrap" });
   const canvas = h("canvas", {
     class: "project-canvas",
@@ -485,6 +564,14 @@ function projectCard(project, index) {
   if (project.pinned) cover.append(h("span", { class: "cover-flag", text: "À la une" }));
 
   card.append(cover);
+
+  // Scène 3D ou repli visuel (mode léger, mouvement réduit, WebGL absent)
+  if (motionLite() || reduceMotionMQ.matches) {
+    canvas.hidden = true;
+    cover.append(h("span", { class: "project-cover-fallback", "aria-hidden": "true", text: monogram(project.title) }));
+  } else {
+    setTimeout(() => initCardSceneForCard(card, project), 0);
+  }
 
   // Corps de la carte
   const body = h("div", { class: "project-body" });
@@ -523,9 +610,6 @@ function projectCard(project, index) {
   body.append(foot);
   card.append(body);
 
-  // Initialise la scène 3D de cette carte (après insertion dans le DOM)
-  setTimeout(() => initCardSceneForCard(card, project), 0);
-
   return card;
 }
 
@@ -538,11 +622,24 @@ async function initCardSceneForCard(card, project) {
   if (!canvas) return;
   try {
     const { initCardScene } = await import("./scene3d.js");
+    // Une seule scène par projet : l'ancienne est détruite avant la nouvelle.
+    destroyCardScene(project.id);
     const controller = initCardScene(canvas, project);
     if (controller) cardSceneControllers.set(project.id, controller);
+    else replierCouverture(card, project);
   } catch (e) {
     console.warn("Card scene init failed:", e.message);
-    canvas.hidden = true;
+    replierCouverture(card, project);
+  }
+}
+
+/** Affiche le monogramme quand la scène 3D ne peut pas tourner. */
+function replierCouverture(card, project) {
+  const canvas = card.querySelector(".project-canvas");
+  const cover = card.querySelector(".project-cover-wrap");
+  if (canvas) canvas.hidden = true;
+  if (cover && !cover.querySelector(".project-cover-fallback")) {
+    cover.append(h("span", { class: "project-cover-fallback", "aria-hidden": "true", text: monogram(project.title) }));
   }
 }
 
@@ -556,7 +653,7 @@ function renderProjects() {
   const filters = $("#showcase-filters");
   const count = $("#projects-count");
   const empty = $("#projects-empty");
-  if (!grid) return;
+  if (!grid) { window.__bootTrace.push("no grid"); return; }
 
   const shell = grid.parentElement;
   clearNotice(shell);
@@ -587,6 +684,7 @@ function renderProjects() {
           : " La vitrine se remplit. Les projets arrivent bientôt."
       );
     }
+    renderHeroProjects();
     return;
   }
 
@@ -620,13 +718,14 @@ function renderProjects() {
   if (!types.includes(state.filter) && state.filter !== "tous") state.filter = "tous";
 
   paintGrid();
+  renderHeroProjects();
 
   function paintGrid() {
-    // Nettoie les scènes des cartes qui vont être retirées
+    // Détruit toutes les scènes des cartes qui vont être recréées.
+    for (const ctrl of cardSceneControllers.values()) ctrl.destroy?.();
+    cardSceneControllers.clear();
+
     const visible = state.projects.filter(p => state.filter === "tous" || p.type === state.filter);
-    const oldIds = new Set(Array.from(cardSceneControllers.keys()));
-    const newIds = new Set(visible.map(p => p.id));
-    for (const id of oldIds) if (!newIds.has(id)) destroyCardScene(id);
 
     grid.textContent = "";
     grid.classList.remove("is-filtering");
@@ -639,6 +738,30 @@ function renderProjects() {
 /* --------------------------------------------------------------------------
    MODALE DÉTAIL PROJET — Onglets: Détail | Code | Galerie
    -------------------------------------------------------------------------- */
+function renderHeroProjects() {
+  const list = $("#hero-projects");
+  if (!list) return;
+  list.textContent = "";
+  if (!state.projects.length) {
+    list.append(h("li", {
+      class: "console-empty",
+      text: state.errors.showcase ? "Vitrine indisponible pour le moment." : "La vitrine arrive bientôt.",
+    }));
+    return;
+  }
+  state.projects.slice(0, 4).forEach((project, index) => {
+    const link = h("a", {
+      href: project.links?.github || project.links?.site || "#projets",
+      ...(project.links?.github || project.links?.site ? { target: "_blank", rel: "noopener noreferrer" } : {}),
+    },
+      h("span", { class: "row-index", text: String(index + 1).padStart(2, "0") }),
+      h("span", { class: "row-title", text: project.title }),
+      h("span", { class: "row-status " + project.status, "aria-hidden": "true" })
+    );
+    list.append(h("li", {}, link));
+  });
+}
+
 function openProject(project, trigger) {
   const dialog = $("#showcase-detail");
   const body = $("#detail-body");
@@ -647,6 +770,9 @@ function openProject(project, trigger) {
 
   body.textContent = "";
   body.setAttribute("data-project-id", project.id);
+
+  // Canvas de la scène 3D plein écran (recréé à chaque ouverture).
+  body.append(h("canvas", { id: "modal-canvas", class: "modal-canvas", "aria-hidden": "true" }));
 
   // Barre d'onglets
   const tabs = h("div", { class: "detail-tabs", role: "tablist" });
@@ -706,11 +832,15 @@ function switchTab(tabId) {
     panel.classList.toggle("active", active);
     panel.hidden = !active;
   });
-  // Lance la scène 3D si on passe sur l'onglet Détail
+  // La scène 3D ne tourne que sur l'onglet Détail.
+  const modalCanvas = $("#modal-canvas");
+  if (modalCanvas) modalCanvas.hidden = tabId !== "detail";
   if (tabId === "detail") {
-    const projectId = dialog.querySelector(".detail-body")?.dataset.projectId;
+    const projectId = $("#detail-body")?.dataset.projectId;
     const project = state.projects.find(p => p.id === projectId);
     if (project) setTimeout(() => initModalSceneForProject(project), 0);
+  } else if (tabId !== "detail") {
+    state.sceneModal?.setEnabled?.(false);
   }
 }
 
@@ -851,6 +981,13 @@ async function initModalSceneForProject(project) {
   const canvas = $("#modal-canvas");
   if (!canvas) return;
 
+  // Même projet et scène déjà vivante : on la garde.
+  if (currentModalProjectId === project.id && state.sceneModal) {
+    canvas.hidden = false;
+    state.sceneModal.setEnabled?.(true);
+    return;
+  }
+
   // Détruit l'ancienne si projet différent
   if (currentModalProjectId && currentModalProjectId !== project.id) {
     state.sceneModal?.destroy?.();
@@ -861,6 +998,7 @@ async function initModalSceneForProject(project) {
   try {
     const { initModalScene } = await import("./scene3d.js");
     state.sceneModal = initModalScene(canvas, project);
+    if (!state.sceneModal) canvas.hidden = true;
   } catch (e) {
     console.warn("Modal scene init failed:", e.message);
     canvas.hidden = true;
@@ -957,16 +1095,25 @@ function renderGallery() {
 
   clearNotice(section);
   if (state.errors.gallery) {
-    showNotice(section, "Galerie en direct indisponible : images locales affichées.", reload, grid);
+    showNotice(section, "Galerie en direct indisponible pour le moment.", reload, grid);
   }
 
   if (count) {
     count.textContent = state.gallery?.length ? String(state.gallery.length) : (state.errors.gallery ? "n/d" : "0");
   }
 
-  // La section reste visible même si vide (repli local dans loadAll)
+  // Aucune fausse planche : quand la galerie est vide, on l'écrit.
   grid.textContent = "";
-  (state.gallery || []).forEach(item => {
+  if (!state.gallery?.length) {
+    grid.append(h("p", {
+      class: "empty-state",
+      text: state.errors.gallery
+        ? "Expérimentations momentanément indisponibles."
+        : "Impressions, essais et prototypes : les pièces de l'atelier apparaîtront ici dès qu'elles seront publiées.",
+    }));
+    return;
+  }
+  state.gallery.forEach(item => {
     const fig = h("figure", {
       class: "gallery-card", tabindex: "0", role: "button",
       "aria-haspopup": "dialog", "aria-controls": "lightbox",
@@ -1242,9 +1389,10 @@ function boot() {
   state.accounts = fbAcc.accounts;
   state.classes = fbAcc.classes;
 
-  // 3. Rendu initial (projets, compétences, comptes, à propos)
+  // 3. Rendu initial (projets, compétences, galerie, comptes, à propos)
   renderProjects();
   renderSkills();
+  renderGallery();
   renderAccountsUi();
   renderAbout();
   syncSectionLinks();

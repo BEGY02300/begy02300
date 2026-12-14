@@ -92,6 +92,7 @@ function createMaterials(accentColor, dark) {
 
 /** Crée renderer, scene, camera communs */
 function createBaseScene(canvas) {
+  const { dark } = readAppearance();
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({
@@ -267,6 +268,7 @@ function buildParticleFlow(scene, materials, config, rng) {
     );
     positions = new Float32Array(count * 3);
     velocities = new Float32Array(count);
+    const scales = new Float32Array(count);
     const matrix = new THREE.Matrix4();
     for (let i = 0; i < count; i++) {
       const x = (rng() - 0.5) * 5;
@@ -276,31 +278,35 @@ function buildParticleFlow(scene, materials, config, rng) {
       positions[i * 3 + 1] = y;
       positions[i * 3 + 2] = z;
       velocities[i] = 0.3 + rng() * 0.7;
-      const scale = 0.5 + rng() * 1.0;
-      matrix.makeScale(scale, scale, scale);
+      scales[i] = 0.5 + rng() * 1.0;
+      matrix.makeScale(scales[i], scales[i], scales[i]);
       matrix.setPosition(x, y, z);
       geometry.setMatrixAt(i, matrix);
     }
     geometry.instanceMatrix.needsUpdate = true;
     group.add(geometry);
 
+    const temp = new THREE.Matrix4();
     return {
       group,
       update(dt) {
         const speed = (config.speed || 1) * dt;
         for (let i = 0; i < count; i++) {
-          const y = positions[i * 3 + 1] + velocities[i] * speed * (direction === "vertical" ? 1 : 0);
-          const x = positions[i * 3] + velocities[i] * speed * (direction === "horizontal" ? 1 : 0);
-          let nz = positions[i * 3 + 2];
           if (direction === "vertical") {
-            if (y > 3) { positions[i * 3 + 1] = -3; positions[i * 3] = (rng() - 0.5) * 5; }
-            else positions[i * 3 + 1] = y;
+            positions[i * 3 + 1] += velocities[i] * speed;
+            if (positions[i * 3 + 1] > 3) {
+              positions[i * 3 + 1] = -3;
+              positions[i * 3] = (rng() - 0.5) * 5;
+              positions[i * 3 + 2] = (rng() - 0.5) * 5;
+            }
+          } else {
+            positions[i * 3] += velocities[i] * speed;
+            if (positions[i * 3] > 3) positions[i * 3] = -3;
           }
-          const matrix = new THREE.Matrix4();
-          const s = geometry.getMatrixAt(i, matrix).decompose().scale.x; // hack: on récupère l'échelle
-          matrix.makeScale(s, s, s);
-          matrix.setPosition(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
-          geometry.setMatrixAt(i, matrix);
+          const s = scales[i];
+          temp.makeScale(s, s, s);
+          temp.setPosition(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+          geometry.setMatrixAt(i, temp);
         }
         geometry.instanceMatrix.needsUpdate = true;
         group.rotation.y += dt * 0.02;
@@ -354,10 +360,6 @@ function buildParticleFlow(scene, materials, config, rng) {
       update(dt) {
         group.rotation.y += dt * 0.03;
         group.rotation.x += dt * 0.01;
-        nodes.forEach((_, i) => {
-          positions[i * 3 + 1] += Math.sin(Date.now() * 0.001 + i) * dt * 0.1;
-        });
-        nodeMesh.instanceMatrix.needsUpdate = true;
       },
     };
   } else {
