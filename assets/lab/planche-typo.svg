@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="t">
+  <title id="t">Planche 03 — titrage en relief</title>
+  <defs>
+    <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M60 0H0V60" fill="none" stroke="#22d3ee" stroke-opacity=".08" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#060a10"/>
+      <stop offset="1" stop-color="#0b1520"/>
+    </linearGradient>
+    <linearGradient id="ext" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity=".05"/>
+    </linearGradient>
+    <g id="word" font-family="'Arial Narrow', Impact, 'Big Shoulders Display', sans-serif" font-weight="900" font-size="360" letter-spacing="-6">
+      <text x="92" y="560">BEGY</text>
+    </g>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg)"/>
+  <rect width="1200" height="900" fill="url(#grid)"/>
+  <!-- Extrusion : copies décalées du mot -->
+  <g fill="none" stroke="url(#ext)" stroke-width="2.4" transform="rotate(-4 600 450)">
+    <use href="#word" x="26" y="22" opacity=".55"/>
+    <use href="#word" x="22" y="19" opacity=".5"/>
+    <use href="#word" x="18" y="16" opacity=".45"/>
+    <use href="#word" x="14" y="13" opacity=".4"/>
+    <use href="#word" x="10" y="10" opacity=".35"/>
+    <use href="#word" x="7" y="7" opacity=".3"/>
+    <use href="#word" x="4" y="4" opacity=".25"/>
+    <use href="#word" x="2" y="2" opacity=".2"/>
+  </g>
+  <!-- Face avant -->
+  <g fill="#edf3f8" fill-opacity=".06" stroke="#edf3f8" stroke-width="2.6" transform="rotate(-4 600 450)">
+    <use href="#word"/>
+  </g>
+  <g fill="#22d3ee" font-family="'Arial Narrow', Impact, 'Big Shoulders Display', sans-serif" font-weight="900" font-size="68" letter-spacing="10" transform="rotate(-4 600 450)">
+    <text x="700" y="650">02300</text>
+  </g>
+  <!-- Repères -->
+  <g font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" fill="#93a4b6" font-size="15" letter-spacing="2.5">
+    <text x="56" y="70" fill="#22d3ee">PLANCHE 03</text>
+    <text x="56" y="98" fill="#edf3f8" font-size="22" letter-spacing="4">TITRAGE / RELIEF</text>
+    <text x="1144" y="70" text-anchor="end">EXTRUSION 8 CALQUES</text>
+    <text x="1144" y="98" text-anchor="end">BEGY02300 — 2026</text>
+    <text x="56" y="850">ROTATION -4° · CONTOUR 2,6</text>
+    <text x="1144" y="850" text-anchor="end">DISPLAY / MONO</text>
+  </g>
+  <g stroke="#22d3ee" stroke-opacity=".5" stroke-width="1">
+    <path d="M56 820 H240 M1144 820 H960"/>
+  </g>
+</svg>

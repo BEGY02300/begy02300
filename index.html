@@ -55,6 +55,9 @@
     </nav>
     <div class="header-actions">
       <span class="header-status" id="header-status" hidden><span class="status-dot" id="header-status-dot"></span><span id="header-status-text">Statut</span></span>
+      <button type="button" class="icon-btn" id="motion-toggle" aria-label="Réduire les animations 3D" aria-pressed="false" title="Réduire les animations 3D">
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2.5-7 4 14 2.5-9 2 4h4"/></svg>
+      </button>
       <button type="button" class="icon-btn" id="theme-toggle" aria-label="Basculer le thème" aria-pressed="true">
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8Z"/></svg>
       </button>
@@ -65,12 +68,12 @@
   </div>
   <div class="mobile-menu" id="mobile-menu" hidden>
     <nav aria-label="Navigation mobile">
-      <a href="#presentation"><span>01</span>Présentation</a>
-      <a href="#projets"><span>02</span>Projets</a>
-      <a href="#competences"><span>03</span>Compétences</a>
-      <a href="#experimentations"><span>04</span>Expérimentations</a>
-      <a href="#apropos"><span>05</span>À propos</a>
-      <a href="#contact"><span>06</span>Contact</a>
+      <a href="#presentation"><span>01</span> Présentation</a>
+      <a href="#projets"><span>02</span> Projets</a>
+      <a href="#competences"><span>03</span> Compétences</a>
+      <a href="#experimentations"><span>04</span> Expérimentations</a>
+      <a href="#apropos"><span>05</span> À propos</a>
+      <a href="#contact"><span>06</span> Contact</a>
     </nav>
   </div>
 </header>
@@ -101,31 +104,64 @@
           <a class="btn btn-ghost" href="#contact">Me contacter</a>
         </div>
         <dl class="hero-facts" data-enter style="--i:5">
-          <div><dt>Basé à</dt><dd id="loc">France</dd></div>
+          <div><dt>Basé à</dt> <dd id="loc">France</dd></div>
+          <div><dt>Atelier</dt> <dd>3D &amp; impression</dd></div>
         </dl>
       </div>
 
-      <aside class="hero-console" data-enter style="--i:3" aria-label="État et raccourcis">
+      <aside class="hero-console" data-enter data-tilt data-tilt-max="4" style="--i:3" aria-label="État et raccourcis">
         <div class="console-head">
           <span class="kicker">Console</span>
           <span class="console-live" id="console-live" hidden><span class="status-dot" id="console-live-dot" aria-hidden="true"></span> en direct</span>
         </div>
         <div class="presence" id="presence" data-state="off" aria-live="polite">
           <span class="presence-label">Présence</span>
-          <p class="presence-main" id="presence-text">Connexion au statut…</p>
+          <p class="presence-main" id="presence-text">Statut Discord</p>
         </div>
         <div class="console-meta">
-          <div><span>Heure locale</span><b id="local-time">--:--</b></div>
+          <div><span>Heure locale</span><b id="local-time"></b></div>
           <div><span>Fuseau</span><b>Europe/Paris</b></div>
         </div>
         <div class="console-projects">
           <div class="console-sub"><span>Derniers projets</span><a href="#projets">Tout voir <span aria-hidden="true">→</span></a></div>
-          <ol id="hero-projects"><li class="console-empty">Chargement de la vitrine…</li></ol>
+          <!-- Instantané sans JavaScript : site.js remplace cette liste par
+               les données réelles (data.js / API) dès son exécution. -->
+          <ol id="hero-projects">
+            <li><a href="https://github.com/BEGY02300/GitHub-Desk" target="_blank" rel="noopener noreferrer"><span class="row-index">01</span><span class="row-title">GitHub-Desk</span><span class="row-status en-cours" aria-hidden="true"></span></a></li>
+            <li><a href="https://github.com/BEGY02300/adb-toolkit" target="_blank" rel="noopener noreferrer"><span class="row-index">02</span><span class="row-title">adb-toolkit</span><span class="row-status en-cours" aria-hidden="true"></span></a></li>
+            <li><a href="https://github.com/BEGY02300/pixel-lab-snt" target="_blank" rel="noopener noreferrer"><span class="row-index">03</span><span class="row-title">pixel-lab-snt</span><span class="row-status termine" aria-hidden="true"></span></a></li>
+            <li><a href="https://github.com/BEGY02300/begy02300" target="_blank" rel="noopener noreferrer"><span class="row-index">04</span><span class="row-title">begy02300</span><span class="row-status en-cours" aria-hidden="true"></span></a></li>
+          </ol>
         </div>
       </aside>
     </div>
     <a class="scroll-cue" href="#projets" aria-label="Faire défiler vers les projets"><span></span>Scroll</a>
+    <p class="hero-3d-hint" aria-hidden="true">Scène 3D — bouge la souris, défile pour orbiter</p>
   </section>
+
+  <script>
+    /* Heure de Paris, année et préférence d'animations remplies dès l'ouverture :
+       aucun « --:-- » ni placeholder visible, même avant le module site.js. */
+    (function () {
+      var cible = document.getElementById("local-time");
+      function peindre() {
+        var maintenant = new Date();
+        var texte = "";
+        try {
+          texte = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(maintenant);
+        } catch (e) {
+          texte = String(maintenant.getHours()).padStart(2, "0") + ":" + String(maintenant.getMinutes()).padStart(2, "0");
+        }
+        if (cible) cible.textContent = texte;
+      }
+      peindre();
+      var annee = document.getElementById("foot-year");
+      if (annee) annee.textContent = String(new Date().getFullYear());
+      try {
+        if (localStorage.getItem("begy-motion") === "lite") document.documentElement.dataset.motion = "lite";
+      } catch (e) { /* stockage indisponible */ }
+    })();
+  </script>
 
   <section class="section section-projects" id="projets" aria-labelledby="projets-title">
     <div class="shell">
@@ -136,7 +172,7 @@
         </div>
         <div class="section-head-side">
           <p class="section-lede">Des projets réels, du dépôt GitHub à l’objet imprimé. Chaque carte mène au code, à une démo ou aux coulisses.</p>
-          <span class="count-pill"><b id="projects-count">—</b> projets publiés</span>
+          <span class="count-pill"><b id="projects-count">5</b> projets publiés</span>
         </div>
       </header>
       <div class="filters" id="showcase-filters" role="group" aria-label="Filtrer les projets par type" hidden></div>
@@ -147,7 +183,7 @@
     </div>
   </section>
 
-  <section class="section section-skills" id="competences" aria-labelledby="competences-title" hidden>
+  <section class="section section-skills" id="competences" aria-labelledby="competences-title">
     <div class="shell">
       <header class="section-head" data-reveal>
         <div>
@@ -162,7 +198,7 @@
     </div>
   </section>
 
-  <section class="section section-experiments" id="experimentations" aria-labelledby="experiences-title" hidden>
+  <section class="section section-experiments" id="experimentations" aria-labelledby="experiences-title">
     <div class="shell">
       <header class="section-head" data-reveal>
         <div>
@@ -171,7 +207,7 @@
         </div>
         <div class="section-head-side">
           <p class="section-lede">Impressions, essais, prototypes. Les images viennent directement de l’atelier, pas d’une banque d’images.</p>
-          <span class="count-pill"><b id="experiences-count">—</b> pièces</span>
+          <span class="count-pill"><b id="experiences-count">5</b> pièces</span>
         </div>
       </header>
       <div class="gallery-grid" id="experiences-grid"></div>
@@ -199,7 +235,7 @@
             <li><span>03</span><b>Partager</b><p>Les projets restent ouverts : dépôt, démo, images, coulisses.</p></li>
           </ul>
         </div>
-        <aside class="about-card card" data-reveal style="--reveal-delay:120ms">
+        <aside class="about-card card" data-reveal data-tilt data-tilt-max="6" style="--reveal-delay:120ms">
           <p class="kicker">Fiche technique</p>
           <dl id="sheet"></dl>
           <a class="btn btn-ghost" href="#contact">Discutons <span aria-hidden="true">→</span></a>
@@ -213,7 +249,7 @@
     <div class="shell">
       <div class="contact-hero" data-reveal>
         <p class="index">05 / Contact</p>
-        <h2 class="contact-title" id="contact-title">On construit<br>quelque chose<span class="accent-dot"> ?</span></h2>
+        <h2 class="contact-title" id="contact-title">On construit <br>quelque chose<span class="accent-dot"> ?</span></h2>
         <div class="contact-bottom">
           <p class="section-lede">Une idée de site, un outil à automatiser, un objet à imprimer ou simplement envie de comparer nos notes : le plus simple reste GitHub.</p>
           <div class="contact-actions">
@@ -223,13 +259,13 @@
         </div>
       </div>
 
-      <div class="accounts-panel" id="comptes" data-reveal>
+      <div class="accounts-panel" id="comptes" data-reveal data-tilt data-tilt-max="3">
         <div class="accounts-head">
           <div>
             <p class="kicker">En ligne</p>
             <h3>Mes comptes</h3>
           </div>
-          <label class="accounts-search" id="accounts-search" hidden>
+          <label class="accounts-search" id="accounts-search">
             <span class="visually-hidden">Rechercher un compte</span>
             <input id="account-filter" type="search" autocomplete="off" placeholder="Plateforme, pseudo ou catégorie">
           </label>

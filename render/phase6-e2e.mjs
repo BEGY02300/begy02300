@@ -162,7 +162,7 @@ try {
   }));
   check("site : une seule section projets, aucun doublon vitrine/jeux",
     sectionState.projets === 1 && sectionState.vitrine === 0 && sectionState.jeux === 0 &&
-    sectionState.competencesHidden === false && sectionState.competencesText.includes("cloudflare-pages"));
+    sectionState.competencesHidden === false && sectionState.competencesText.includes("Cloudflare Pages"));
   check("site : tags du projet semé visibles dans la vitrine",
     sectionState.firstCardTags.includes("TypeScript"));
   check("site : expérimentations + à propos alimentés",

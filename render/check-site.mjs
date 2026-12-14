@@ -14,17 +14,25 @@ const check = (name, ok, detail = "") => {
   console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? " — " + detail : ""}`);
 };
 
-const browser = await chromium.launch({ executablePath, args: ["--no-sandbox"] });
+const browser = await chromium.launch({ executablePath, args: ["--no-sandbox", "--enable-unsafe-swiftshader"] });
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  // Le test 3D force le mode complet : l'auto-détection « appareil modeste »
+  // dépendrait de la mémoire/CPU de la machine de test.
+  await context.addInitScript(() => {
+    try { localStorage.setItem("begy-motion", "full"); } catch { /* stockage indisponible */ }
+  });
   const page = await context.newPage();
   const errors = [];
+  const badResponses = [];
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
+  page.on("response", (r) => { if (r.status() >= 400) badResponses.push(r.status() + " " + r.url()); });
   await page.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
   await page.waitForTimeout(1800);
 
-  check("aucune erreur console", errors.length === 0, errors.slice(0, 4).join(" | "));
+  check("aucune erreur console", errors.length === 0,
+    [...errors, ...badResponses].slice(0, 4).join(" | "));
   const placeholders = await page.evaluate(() => ({
     count: document.getElementById("projects-count")?.textContent || "",
     time: document.getElementById("local-time")?.textContent || "",
@@ -35,6 +43,70 @@ try {
     placeholders.count !== "—" && /^\d{2}:\d{2}$/.test(placeholders.time)
       && !placeholders.hero.includes("Chargement") && !placeholders.presence.includes("Connexion au statut"),
     JSON.stringify(placeholders));
+  // Espaces collés corrigés : « Basé àFrance », « On construitquelque chose », « 01Présentation ».
+  const glued = await page.evaluate(() => {
+    const norm = (value) => (value || "").replace(/\s+/g, " ").trim();
+    return {
+      facts: norm(document.querySelector(".hero-facts")?.innerText),
+      contact: norm(document.getElementById("contact-title")?.innerText),
+      mobile: norm(document.querySelector(".mobile-menu nav a")?.innerText),
+      count: norm(document.querySelector("#projets .count-pill")?.innerText),
+      pieces: norm(document.querySelector("#experimentations .count-pill")?.innerText),
+    };
+  });
+  // innerText renvoie le texte transformé par `text-transform: uppercase`.
+  check("textes sans espaces collés",
+    /basé à\s+france/i.test(glued.facts)
+      && !/basé àfrance/i.test(glued.facts)
+      && /on construit\s+quelque chose/i.test(glued.contact)
+      && /^01\s+présentation$/i.test(glued.mobile),
+    JSON.stringify({ facts: glued.facts, contact: glued.contact, mobile: glued.mobile }));
+  check("compteurs par défaut sans tiret cadratin",
+    /^\d+ projets publiés$/i.test(glued.count) && /^\d+ pièces$/i.test(glued.pieces),
+    `${glued.count} | ${glued.pieces}`);
+
+  // Scène 3D Three.js : canvas réellement dimensionné, module vendor local chargé.
+  const sceneReady = await page.waitForFunction(() => {
+    const canvas = document.getElementById("hero-canvas");
+    return Boolean(canvas && !canvas.hidden && canvas.width > 100 && canvas.height > 100);
+  }, null, { timeout: 15000 }).then(() => true).catch(() => false);
+  const scene3d = await page.evaluate(() => {
+    const canvas = document.getElementById("hero-canvas");
+    return {
+      present: Boolean(canvas),
+      hidden: canvas?.hidden ?? true,
+      width: canvas?.width || 0,
+      height: canvas?.height || 0,
+      display: canvas ? getComputedStyle(canvas).display : "none",
+      motion: document.documentElement.dataset.motion,
+    };
+  });
+  check("scène 3D Three.js active dans le hero",
+    sceneReady && scene3d.display !== "none" && scene3d.motion === "full" && scene3d.width > 100,
+    JSON.stringify(scene3d));
+
+  // Mode léger : un clic coupe la scène 3D, un second la rétablit.
+  await page.click("#motion-toggle");
+  await page.waitForTimeout(400);
+  const liteMode = await page.evaluate(() => ({
+    motion: document.documentElement.dataset.motion,
+    pressed: document.getElementById("motion-toggle")?.getAttribute("aria-pressed"),
+    display: getComputedStyle(document.getElementById("hero-canvas")).display,
+  }));
+  check("mode léger : scène 3D masquée",
+    liteMode.motion === "lite" && liteMode.pressed === "true" && liteMode.display === "none",
+    JSON.stringify(liteMode));
+  await page.click("#motion-toggle");
+  await page.waitForTimeout(500);
+  const fullMode = await page.evaluate(() => ({
+    motion: document.documentElement.dataset.motion,
+    pressed: document.getElementById("motion-toggle")?.getAttribute("aria-pressed"),
+    display: getComputedStyle(document.getElementById("hero-canvas")).display,
+  }));
+  check("mode complet : scène 3D rétablie",
+    fullMode.motion === "full" && fullMode.pressed === "false" && fullMode.display !== "none",
+    JSON.stringify(fullMode));
+
   check("nom du profil affiché", (await page.textContent("#name") || "").includes("Auguste"));
   check("slogan affiché", (await page.textContent("#bio") || "").length > 5);
   const sections = await page.evaluate(() => ({
@@ -126,6 +198,30 @@ try {
     check("changement de catégorie de comptes", (await page.locator(".class-tab[aria-selected='true']").count()) === 1);
   }
 
+  // Recherche de comptes : toujours visible et filtrée dès la première frappe.
+  // On cherche la plateforme du premier compte affiché pour rester valable
+  // quelle que soit la base locale (snapshot public ou données de test).
+  const searchVisible = await page.locator("#accounts-search").isVisible();
+  check("recherche de comptes toujours visible", searchVisible);
+  const needle = await page.evaluate(() => (document.querySelector(".class-link-platform")?.textContent || "").trim());
+  const totalLinks = await page.locator(".class-link").count();
+  await page.fill("#account-filter", needle);
+  await page.waitForTimeout(250);
+  const filtered = await page.evaluate(() => ({
+    links: document.querySelectorAll(".class-link").length,
+    text: document.getElementById("class-links")?.innerText || "",
+  }));
+  check("recherche de comptes immédiate",
+    searchVisible && Boolean(needle) && filtered.links >= 1 && filtered.links <= totalLinks
+      && filtered.text.toLowerCase().includes(needle.toLowerCase()),
+    `filtre="${needle}" liens=${filtered.links}/${totalLinks}`);
+  await page.fill("#account-filter", "zzz-introuvable");
+  await page.waitForTimeout(250);
+  const emptySearch = await page.evaluate(() => document.querySelector("#class-preview .accounts-empty")?.textContent || "");
+  check("recherche de comptes sans résultat : message clair", emptySearch.includes("Aucun compte"), emptySearch);
+  await page.fill("#account-filter", "");
+  await page.waitForTimeout(250);
+
   // Lisibilité : plancher de 12 px, descriptions à 14 px.
   const typography = await page.evaluate(() => {
     const selectors = [".project-summary", ".about-pillars p", ".domain-desc", ".gallery-card figcaption", ".class-link-user", ".footer-meta", ".console-empty"];
@@ -204,9 +300,9 @@ try {
     }
   }
 
-  // Sections vides : liens de navigation masqués et numérotation resserrée.
-  // On bloque la vitrine (donc pas de compétences dérivées) et on renvoie une
-  // galerie réellement vide (pas une erreur : une erreur doit rester visible).
+  // Repli hors API : les tableaux de data.js prennent le relais. Toutes les
+  // sections restent visibles et numérotées, y compris « Expérimentations »
+  // quand la galerie D1 est vide.
   const fbContext = await browser.newContext({ viewport: { width: 360, height: 780 }, reducedMotion: "reduce" });
   const fbPage = await fbContext.newPage();
   await fbPage.route("**/api/public/showcase", (route) => route.abort());
@@ -216,18 +312,26 @@ try {
   const fallback = await fbPage.evaluate(() => ({
     cards: document.querySelectorAll(".project-card").length,
     titles: [...document.querySelectorAll(".project-title")].map((el) => el.textContent),
+    gallery: document.querySelectorAll(".gallery-card").length,
+    galleryHidden: document.getElementById("experimentations")?.hidden,
+    skills: document.querySelectorAll(".competence-col").length,
     hiddenNav: [...document.querySelectorAll(".main-nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
     hiddenMobile: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
     mobileNumbers: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => !a.hidden).map((a) => a.querySelector("span")?.textContent),
     indexes: [...document.querySelectorAll("main > section[id]:not([hidden]) .index")].map((el) => el.textContent),
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   }));
-  check("repli profile.js.repositories", fallback.cards >= 1 && fallback.titles.includes("GitHub-Desk"), `cartes=${fallback.cards}`);
-  check("liens des sections vides masqués",
-    fallback.hiddenNav.includes("#experimentations") && fallback.hiddenMobile.includes("#experimentations"),
+  check("repli data.js : projets complets hors API",
+    fallback.cards >= 5 && fallback.titles.includes("GitHub-Desk"), `cartes=${fallback.cards}`);
+  check("expérimentations visibles même sans galerie D1",
+    fallback.gallery >= 5 && fallback.galleryHidden === false, `pièces=${fallback.gallery}`);
+  check("compétences visibles en repli", fallback.skills > 0, `colonnes=${fallback.skills}`);
+  check("aucun lien de navigation masqué",
+    fallback.hiddenNav.length === 0 && fallback.hiddenMobile.length === 0,
     `desktop=${fallback.hiddenNav.join(",")} mobile=${fallback.hiddenMobile.join(",")}`);
   check("numérotation des sections sans trou",
-    fallback.mobileNumbers.join(",") === "01,02,03,04,05" && fallback.indexes.join("|").startsWith("01 / Sélection|02 / Savoir-faire"),
+    fallback.mobileNumbers.join(",") === "01,02,03,04,05,06"
+      && fallback.indexes.join("|").startsWith("01 / Sélection|02 / Savoir-faire|03 / Atelier|04 / Le contexte|05 / Contact"),
     `menu=${fallback.mobileNumbers.join(",")} index=${fallback.indexes.join("|")}`);
   check("repli sans débordement à 360", fallback.overflow <= 0, `overflow=${fallback.overflow}`);
   await fbPage.screenshot({ path: path.join(OUT, "fallback-360-dark.png"), fullPage: true });

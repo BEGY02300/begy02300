@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="t">
+  <title id="t">Planche 01 — volumes, arêtes et orbites</title>
+  <defs>
+    <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M60 0H0V60" fill="none" stroke="#22d3ee" stroke-opacity=".09" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#060a10"/>
+      <stop offset="1" stop-color="#0b1520"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg)"/>
+  <rect width="1200" height="900" fill="url(#grid)"/>
+  <circle cx="600" cy="450" r="380" fill="url(#halo)"/>
+  <!-- Orbites -->
+  <g fill="none" stroke="#22d3ee">
+    <ellipse cx="600" cy="450" rx="420" ry="150" transform="rotate(-18 600 450)" stroke-opacity=".28" stroke-width="1.5"/>
+    <ellipse cx="600" cy="450" rx="370" ry="120" transform="rotate(34 600 450)" stroke-opacity=".18" stroke-width="1"/>
+    <circle cx="600" cy="450" r="275" stroke-opacity=".14" stroke-dasharray="3 9"/>
+  </g>
+  <!-- Volume wireframe : octaèdre étiré -->
+  <g fill="none" stroke="#edf3f8" stroke-width="2.2" stroke-linejoin="round">
+    <path d="M600 150 L330 440 L600 750 L870 440 Z" stroke-opacity=".85"/>
+    <path d="M600 150 L505 360 L600 450 L695 360 Z" stroke-opacity=".45"/>
+    <path d="M600 750 L505 540 L600 450 L695 540 Z" stroke-opacity=".45"/>
+    <path d="M330 440 L505 360 M870 440 L695 360 M330 440 L505 540 M870 440 L695 540" stroke-opacity=".45"/>
+  </g>
+  <g fill="#22d3ee">
+    <circle cx="600" cy="150" r="7"/>
+    <circle cx="330" cy="440" r="6"/>
+    <circle cx="870" cy="440" r="6"/>
+    <circle cx="600" cy="750" r="7"/>
+    <circle cx="505" cy="360" r="3.5" fill-opacity=".7"/>
+    <circle cx="695" cy="360" r="3.5" fill-opacity=".7"/>
+    <circle cx="505" cy="540" r="3.5" fill-opacity=".7"/>
+    <circle cx="695" cy="540" r="3.5" fill-opacity=".7"/>
+  </g>
+  <!-- Repères -->
+  <g font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" fill="#93a4b6" font-size="15" letter-spacing="2.5">
+    <text x="56" y="70" fill="#22d3ee">PLANCHE 01</text>
+    <text x="56" y="98" fill="#edf3f8" font-size="22" letter-spacing="4">VOLUMES / ORBITES</text>
+    <text x="1144" y="70" text-anchor="end">ÉTUDE LOW POLY</text>
+    <text x="1144" y="98" text-anchor="end">BEGY02300 — 2026</text>
+    <text x="600" y="142" text-anchor="middle" fill="#73859a">A</text>
+    <text x="600" y="782" text-anchor="middle" fill="#73859a">B</text>
+    <text x="56" y="850">X 600 · Y 450 · Z 000</text>
+    <text x="1144" y="850" text-anchor="end">ARÊTES 12 / SOMMETS 8</text>
+  </g>
+  <g stroke="#22d3ee" stroke-opacity=".5" stroke-width="1">
+    <path d="M56 820 H240 M1144 820 H960"/>
+  </g>
+</svg>

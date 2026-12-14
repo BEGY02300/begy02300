@@ -1,12 +1,24 @@
 /* ==========================================================================
    Site public v2 — données réelles, interactions, accessibilité.
-   Aucune donnée inventée : tout vient des API publiques ou de profile.js.
+   Les API publiques restent la source de vérité ; les tableaux de `data.js`
+   fournissent un premier écran complet et un repli honnête hors réseau.
    ========================================================================== */
+
+import {
+  PROJECTS_FALLBACK,
+  GALLERY_FALLBACK,
+  ACCOUNTS_FALLBACK,
+  CLASSES_FALLBACK,
+  SKILL_CATEGORIES,
+  SKILL_LABELS,
+} from "./data.js";
 
 const CONFIG = window.PORTFOLIO_CONFIG || {};
 const $ = (id) => document.getElementById(id);
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const isDark = () => document.documentElement.getAttribute("data-theme") === "dark";
+const motionKey = "begy-motion";
+const motionLite = () => document.documentElement.dataset.motion === "lite";
 
 const TYPE_LABELS = { code: "Code", impression3d: "Impression 3D", simulation: "Simulation", autre: "Autre" };
 const STATUS_LABELS = { "en-cours": "En cours", termine: "Terminé", pause: "En pause" };
@@ -45,6 +57,9 @@ function httpsUrl(value) {
 function galleryUrl(value) {
   const src = String(value || "");
   if (/^\/api\/gallery\/[A-Za-z0-9_-]+$/.test(src)) return src;
+  // Les planches d'atelier du dépôt restent utilisables comme images locales.
+  if (/^\/assets\/lab\/[a-z0-9-]+\.svg$/.test(src)) return src;
+  if (/^\/assets\/profile\/[a-z0-9-]+\.(png|webp|jpg)$/.test(src)) return src;
   return "";
 }
 
@@ -171,8 +186,11 @@ function sanitizeClasses(input) {
 }
 
 function fallbackProjects() {
-  // Repli statique documenté dans profile.js : uniquement si l'API vitrine
-  // échoue ET qu'aucun cache navigateur n'est disponible.
+  // Repli statique : d'abord l'instantané éditorial de data.js, puis les
+  // dépôts documentés dans profile.js. Sert au premier écran, puis si l'API
+  // vitrine échoue et qu'aucun cache navigateur n'est disponible.
+  const complet = sanitizeProjects(PROJECTS_FALLBACK);
+  if (complet && complet.length) return complet;
   const repos = Array.isArray(CONFIG.repositories) ? CONFIG.repositories : [];
   const owner = CONFIG.githubUsername || "BEGY02300";
   return sanitizeProjects(repos.map((repo, index) => ({
@@ -242,6 +260,17 @@ function sanitizeGallery(input) {
   }).filter(Boolean);
 }
 
+function fallbackGallery() {
+  return sanitizeGallery(GALLERY_FALLBACK) || [];
+}
+
+function fallbackAccounts() {
+  return {
+    accounts: sanitizeAccounts(ACCOUNTS_FALLBACK) || [],
+    classes: sanitizeClasses(CLASSES_FALLBACK) || [],
+  };
+}
+
 /* -------------------------------------------------------------------------
    Chargement (une passe, repli cache)
    ------------------------------------------------------------------------- */
@@ -285,8 +314,9 @@ async function loadAll() {
       writeCache("begy-public-classes-v1", state.classes);
     }
   } else {
-    state.accounts = readCache("begy-public-accounts-v1", sanitizeAccounts) || [];
-    state.classes = readCache("begy-public-classes-v1", sanitizeClasses) || [];
+    const repli = fallbackAccounts();
+    state.accounts = readCache("begy-public-accounts-v1", sanitizeAccounts) || repli.accounts;
+    state.classes = readCache("begy-public-classes-v1", sanitizeClasses) || repli.classes;
   }
 
   if (!state.errors.showcase) {
@@ -301,12 +331,16 @@ async function loadAll() {
 
   if (!state.errors.gallery) {
     const next = sanitizeGallery(gallery.value.items);
-    if (next) {
+    if (next && next.length) {
       state.gallery = next;
       writeCache("begy-public-gallery-v1", state.gallery);
+    } else {
+      // Galerie publique vide : on montre les planches d'atelier du dépôt
+      // pour que la section « Expérimentations » ne soit jamais un trou.
+      state.gallery = fallbackGallery();
     }
   } else {
-    state.gallery = readCache("begy-public-gallery-v1", sanitizeGallery) || [];
+    state.gallery = readCache("begy-public-gallery-v1", sanitizeGallery) || fallbackGallery();
   }
 }
 
@@ -373,6 +407,8 @@ function applyProfile() {
     document.documentElement.setAttribute("data-theme", look.theme === "light" ? "light" : "dark");
   }
   syncThemeButton();
+  // Prévient la scène 3D que l'accent ou le thème vient de changer.
+  window.dispatchEvent(new CustomEvent("begy:look"));
 }
 
 function syncThemeButton() {
@@ -388,7 +424,115 @@ $("theme-toggle")?.addEventListener("click", () => {
   document.documentElement.setAttribute("data-theme", next);
   try { localStorage.setItem("begy-theme", next); } catch { /* choix non stocké */ }
   syncThemeButton();
+  window.dispatchEvent(new CustomEvent("begy:look"));
 });
+
+/* -------------------------------------------------------------------------
+   Mode léger : un seul bouton coupe la scène 3D et les reliefs. Le choix est
+   mémorisé ; au premier passage, un appareil modeste démarre en mode léger.
+   ------------------------------------------------------------------------- */
+
+function syncMotionButton() {
+  const button = $("motion-toggle");
+  if (!button) return;
+  const lite = motionLite();
+  button.setAttribute("aria-pressed", String(lite));
+  button.setAttribute("aria-label", lite ? "Réactiver les animations 3D" : "Réduire les animations 3D");
+  button.title = lite ? "Animations réduites — cliquer pour les réactiver" : "Réduire les animations 3D";
+}
+
+function setMotion(lite, memoriser = true) {
+  document.documentElement.dataset.motion = lite ? "lite" : "full";
+  if (memoriser) {
+    try { localStorage.setItem(motionKey, lite ? "lite" : "full"); } catch { /* choix non stocké */ }
+  }
+  syncMotionButton();
+  window.dispatchEvent(new CustomEvent("begy:motion", { detail: { lite } }));
+}
+
+function initMotionPreference() {
+  let choix = null;
+  try { choix = localStorage.getItem(motionKey); } catch { /* stockage indisponible */ }
+  if (choix === "lite" || choix === "full") {
+    document.documentElement.dataset.motion = choix;
+  } else {
+    const memoire = Number(navigator.deviceMemory) || 8;
+    const coeurs = Number(navigator.hardwareConcurrency) || 8;
+    const economie = Boolean(navigator.connection && navigator.connection.saveData);
+    const modeste = economie || memoire <= 4 || coeurs <= 4;
+    document.documentElement.dataset.motion = modeste ? "lite" : "full";
+  }
+  syncMotionButton();
+}
+
+$("motion-toggle")?.addEventListener("click", () => setMotion(!motionLite()));
+
+/* -------------------------------------------------------------------------
+   Relief 3D : inclinaison douce des cartes et badges sous le pointeur.
+   Délégation d'événements : les cartes recréées (filtres, recherche) sont
+   inclinées sans avoir à réattacher quoi que ce soit. Souris fine seulement.
+   ------------------------------------------------------------------------- */
+
+function initTilt() {
+  const pointeurFin = window.matchMedia("(hover: hover) and (pointer: fine)");
+  let actif = null;
+  let frame = 0;
+  let dernier = null;
+
+  const autorise = () => pointeurFin.matches && !reduceMotion.matches && !motionLite();
+
+  function reinitialiser(element) {
+    if (!element) return;
+    element.classList.remove("is-tilting");
+    element.style.removeProperty("--rx");
+    element.style.removeProperty("--ry");
+    element.style.removeProperty("--mx");
+    element.style.removeProperty("--my");
+  }
+
+  function appliquer() {
+    frame = 0;
+    const element = actif;
+    const evenement = dernier;
+    if (!element || !evenement) return;
+    const rect = element.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const px = Math.min(1, Math.max(0, (evenement.clientX - rect.left) / rect.width));
+    const py = Math.min(1, Math.max(0, (evenement.clientY - rect.top) / rect.height));
+    const max = Math.min(14, Math.max(2, Number(element.dataset.tiltMax) || 8));
+    element.style.setProperty("--rx", ((0.5 - py) * max * 2).toFixed(2) + "deg");
+    element.style.setProperty("--ry", ((px - 0.5) * max * 2).toFixed(2) + "deg");
+    element.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
+    element.style.setProperty("--my", (py * 100).toFixed(1) + "%");
+  }
+
+  function sortir() {
+    reinitialiser(actif);
+    actif = null;
+    dernier = null;
+  }
+
+  document.addEventListener("pointermove", (evenement) => {
+    if (!autorise()) return;
+    const cible = evenement.target instanceof Element ? evenement.target.closest("[data-tilt]") : null;
+    if (cible !== actif) {
+      reinitialiser(actif);
+      actif = cible;
+      if (actif) actif.classList.add("is-tilting");
+    }
+    if (!actif) return;
+    dernier = evenement;
+    if (!frame) frame = requestAnimationFrame(appliquer);
+  }, { passive: true });
+
+  document.documentElement.addEventListener("pointerleave", sortir, { passive: true });
+  window.addEventListener("blur", sortir);
+  document.addEventListener("pointerdown", (evenement) => {
+    if (evenement.pointerType !== "mouse") sortir();
+  }, { passive: true });
+  reduceMotion.addEventListener?.("change", sortir);
+  window.addEventListener("begy:motion", sortir);
+}
 
 /* -------------------------------------------------------------------------
    Navigation, progression, révélations
@@ -525,6 +669,8 @@ function projectCard(project, index) {
     class: "project-card",
     dataset: { projectId: project.id },
     "data-pinned": String(project.pinned),
+    "data-tilt": "",
+    "data-tilt-max": "7",
     style: `--k:${index}`,
   });
   const cover = h("div", { class: "project-cover-wrap" });
@@ -735,8 +881,19 @@ function openProjectFromHash() {
   return true;
 }
 
+function annulerFermeture(dialog) {
+  if (!dialog || !dialog._fermeture) return;
+  clearTimeout(dialog._fermeture.minuteur);
+  dialog.removeEventListener("animationend", dialog._fermeture.surFin);
+  dialog._fermeture = null;
+  dialog.classList.remove("is-closing");
+  delete dialog.dataset.closing;
+}
+
 function openDialog(dialog) {
   if (!dialog) return;
+  // Une réouverture pendant l'animation de sortie annule la fermeture.
+  annulerFermeture(dialog);
   document.body.classList.add("dialog-open");
   if (typeof dialog.showModal === "function") {
     if (!dialog.open) dialog.showModal();
@@ -746,20 +903,42 @@ function openDialog(dialog) {
 }
 
 function closeDialog(dialog) {
-  if (!dialog) return;
-  if (typeof dialog.close === "function") dialog.close();
-  else dialog.removeAttribute("open");
-  document.body.classList.remove("dialog-open");
-  if (dialog.id === "showcase-detail") {
-    if (location.hash.startsWith("#projet-")) history.replaceState(null, "", location.pathname + location.search);
-    if (lastDetailTrigger) {
-      lastDetailTrigger.focus();
-      lastDetailTrigger = null;
+  if (!dialog || !dialog.open) return;
+
+  const finaliser = () => {
+    if (typeof dialog.close === "function") dialog.close();
+    else dialog.removeAttribute("open");
+    document.body.classList.remove("dialog-open");
+    if (dialog.id === "showcase-detail") {
+      if (location.hash.startsWith("#projet-")) history.replaceState(null, "", location.pathname + location.search);
+      if (lastDetailTrigger) {
+        lastDetailTrigger.focus();
+        lastDetailTrigger = null;
+      }
+    } else if (dialog.id === "lightbox" && lastLightboxTrigger) {
+      lastLightboxTrigger.focus();
+      lastLightboxTrigger = null;
     }
-  } else if (dialog.id === "lightbox" && lastLightboxTrigger) {
-    lastLightboxTrigger.focus();
-    lastLightboxTrigger = null;
+  };
+
+  // Mouvement réduit ou mode léger : fermeture immédiate, sans animation.
+  if (reduceMotion.matches || motionLite() || dialog.dataset.closing) {
+    if (dialog.dataset.closing) return;
+    finaliser();
+    return;
   }
+
+  dialog.dataset.closing = "1";
+  dialog.classList.add("is-closing");
+  const surFin = (evenement) => {
+    if (evenement.target === dialog) terminer();
+  };
+  const terminer = () => {
+    annulerFermeture(dialog);
+    finaliser();
+  };
+  dialog._fermeture = { surFin, minuteur: setTimeout(terminer, 260) };
+  dialog.addEventListener("animationend", surFin);
 }
 
 function initDialogs() {
@@ -800,27 +979,48 @@ function renderSkills() {
   if (!section || !grid) return;
   // Chaque technologie est reliée aux projets réels qui l'utilisent : le nom
   // du projet ouvre son détail, aucune compétence n'est affichée sans preuve.
+  // data.js fournit seulement les libellés propres et le rangement par domaine.
   const techs = new Map();
   for (const project of state.projects) {
     for (const tag of project.tags) {
       // GitHub renvoie « JavaScript » en langage et « javascript » en topic :
       // on fusionne sans tenir compte de la casse pour ne pas compter deux fois.
       const key = tag.toLocaleLowerCase("fr");
-      if (!techs.has(key)) techs.set(key, { label: tag, projects: [] });
+      if (!techs.has(key)) techs.set(key, { label: SKILL_LABELS[key] || tag, projects: [] });
       const entry = techs.get(key);
       if (!entry.projects.includes(project)) entry.projects.push(project);
     }
   }
-  const entries = [...techs.values()]
-    .sort((a, b) => b.projects.length - a.projects.length || a.label.localeCompare(b.label, "fr"))
-    .slice(0, 10);
+
+  const trier = (a, b) => b.projects.length - a.projects.length || a.label.localeCompare(b.label, "fr");
+  const classesVues = new Set();
+  const groupes = SKILL_CATEGORIES.map((categorie) => {
+    const entries = [];
+    for (const [key, valeur] of techs) {
+      if (!categorie.tags.includes(key)) continue;
+      classesVues.add(key);
+      entries.push(valeur);
+    }
+    return { ...categorie, entries: entries.sort(trier) };
+  }).filter((groupe) => groupe.entries.length > 0);
+
+  // Les tags inconnus restent visibles, mais dans une colonne « Autres ».
+  const autres = [...techs.entries()]
+    .filter(([key]) => !classesVues.has(key))
+    .map(([, valeur]) => valeur)
+    .sort(trier);
+  if (autres.length) groupes.push({ id: "autres", name: "Autres outils", entries: autres });
 
   grid.textContent = "";
-  if (entries.length) {
-    grid.append(h("div", { class: "competence-col" },
-      h("h3", { text: "Technologies" }),
+  for (const groupe of groupes) {
+    grid.append(h("div", {
+      class: "competence-col",
+      "data-tilt": "",
+      "data-tilt-max": "5",
+    },
+      h("h3", { text: groupe.name }),
       h("ul", { class: "competence-list" },
-        entries.map(({ label, projects }) => h("li", {},
+        groupe.entries.map(({ label, projects }) => h("li", {},
           h("span", { text: label }),
           h("span", { class: "competence-count", text: String(projects.length) }),
           h("ul", { class: "competence-projects" },
@@ -837,7 +1037,7 @@ function renderSkills() {
       )
     ));
   }
-  section.hidden = entries.length === 0;
+  section.hidden = groupes.length === 0;
 }
 
 /* -------------------------------------------------------------------------
@@ -852,7 +1052,7 @@ function renderGallery() {
   const shell = grid.parentElement;
   clearNotice(shell);
   if (state.errors.gallery) {
-    showNotice(shell, "Impossible de charger les expérimentations pour le moment.", reload, grid);
+    showNotice(shell, "Expérimentations en direct indisponibles : planches d’atelier locales affichées.", reload, grid);
   }
   if (count) {
     count.textContent = state.gallery.length ? String(state.gallery.length) : (state.errors.gallery ? "n/d" : "0");
@@ -866,6 +1066,7 @@ function renderGallery() {
       class: "gallery-card", tabindex: "0", role: "button",
       "aria-haspopup": "dialog", "aria-controls": "lightbox",
       "aria-label": "Agrandir : " + (item.caption || "expérimentation"),
+      "data-tilt": "", "data-tilt-max": "4",
     });
     fig.append(h("img", { src: item.imageUrl, alt: item.caption || "Expérimentation de l’atelier", loading: "lazy", decoding: "async" }));
     fig.append(h("figcaption", { text: item.caption || "Sans légende" }));
@@ -1060,7 +1261,9 @@ function renderAccountsUi() {
   const search = $("accounts-search");
   const filter = $("account-filter");
 
-  if (search) search.hidden = state.accounts.length <= 8;
+  // La recherche reste visible quel que soit le nombre de comptes : elle
+  // filtre immédiatement le premier écran, même avec trois ou six liens.
+  if (search) search.hidden = false;
   if (filter && !filter.dataset.bound) {
     filter.dataset.bound = "1";
     filter.addEventListener("input", () => renderAccounts(filter.value));
@@ -1172,215 +1375,97 @@ async function loadPresence() {
 }
 
 /* -------------------------------------------------------------------------
-   Fond du hero : shader GLSL léger (aucune dépendance, reduced-motion géré)
+   Scène 3D du hero : Three.js n'est téléchargé qu'après le premier rendu.
    ------------------------------------------------------------------------- */
 
-function initHeroShader() {
+let sceneHero = null;
+let sceneDemandee = false;
+
+async function chargerScene3D() {
+  if (sceneDemandee || reduceMotion.matches || motionLite()) return;
   const canvas = $("hero-canvas");
   if (!canvas) return;
-  if (reduceMotion.matches) { canvas.remove(); return; }
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
-  if (!gl) { canvas.remove(); return; }
-
-  const vert = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }";
-  const frag = `
-    precision mediump float;
-    uniform vec2 u_res;
-    uniform float u_time;
-    uniform vec2 u_mouse;
-    uniform vec3 u_accent;
-
-    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 p){
-      vec2 i = floor(p); vec2 f = fract(p);
-      vec2 u = f * f * (3.0 - 2.0 * f);
-      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-                 mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-    }
-    float fbm(vec2 p){
-      float v = 0.0; float a = 0.5;
-      for (int i = 0; i < 4; i++){ v += a * noise(p); p *= 2.03; a *= 0.5; }
-      return v;
-    }
-    void main(){
-      vec2 uv = gl_FragCoord.xy / u_res.xy;
-      vec2 p = (gl_FragCoord.xy * 2.0 - u_res) / min(u_res.x, u_res.y);
-      p += (u_mouse - 0.5) * 0.18;
-      float t = u_time * 0.035;
-      float n1 = fbm(p * 1.35 + vec2(t, -t * 0.75));
-      float n2 = fbm(p * 2.9 - vec2(t * 0.6, t * 0.4) + n1);
-      float dust = smoothstep(0.48, 0.95, n2);
-      float halo = smoothstep(0.95, 0.0, length(p - vec2(-0.55, 0.25))) * 0.35;
-      float depth = smoothstep(0.0, 0.75, uv.y);
-      vec3 col = u_accent * (dust * 0.30 + halo * 0.22);
-      col += vec3(0.004, 0.007, 0.012) * depth;
-      float alpha = clamp(dust * 0.55 + halo * 0.4, 0.0, 0.8) * (0.35 + depth * 0.65);
-      gl_FragColor = vec4(col, alpha);
-    }
-  `;
-
-  function compile(type, source) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) || "shader");
-    return shader;
-  }
-
+  sceneDemandee = true;
   try {
-    const program = gl.createProgram();
-    gl.attachShader(program, compile(gl.VERTEX_SHADER, vert));
-    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, frag));
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("link");
-    gl.useProgram(program);
-
-    const buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(program, "p");
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-
-    const uRes = gl.getUniformLocation(program, "u_res");
-    const uTime = gl.getUniformLocation(program, "u_time");
-    const uMouse = gl.getUniformLocation(program, "u_mouse");
-    const uAccent = gl.getUniformLocation(program, "u_accent");
-
-    let width = 0;
-    let height = 0;
-    let time = 0;
-    let last = 0;
-    let raf = null;
-    let inView = true;
-    let tabVisible = !document.hidden;
-    const mouse = { x: 0.7, y: 0.3, tx: 0.7, ty: 0.3 };
-
-    function accentRgb() {
-      const raw = getComputedStyle(document.documentElement).getPropertyValue("--accent-raw").trim();
-      const match = /^#([0-9a-f]{6})$/i.exec(raw);
-      if (!match) return [0.13, 0.83, 0.93];
-      const n = parseInt(match[1], 16);
-      return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-    }
-    // La couleur d'accent ne change qu'aux réglages : inutile de recalculer le
-    // style à chaque image.
-    const accent = accentRgb();
-
-    function resize() {
-      const rect = canvas.getBoundingClientRect();
-      const cap = window.matchMedia("(max-width: 768px)").matches ? 1 : 1.4;
-      const dpr = Math.min(window.devicePixelRatio || 1, cap);
-      width = Math.max(1, Math.round(rect.width * dpr));
-      height = Math.max(1, Math.round(rect.height * dpr));
-      canvas.width = width;
-      canvas.height = height;
-      gl.viewport(0, 0, width, height);
-      gl.uniform2f(uRes, width, height);
-      draw(0);
-    }
-
-    function draw(dt) {
-      time += dt;
-      mouse.x += (mouse.tx - mouse.x) * 0.05;
-      mouse.y += (mouse.ty - mouse.y) * 0.05;
-      gl.uniform1f(uTime, time);
-      gl.uniform2f(uMouse, mouse.x, mouse.y);
-      gl.uniform3fv(uAccent, accent);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
-
-    function loop(ts) {
-      if (!inView || !tabVisible) return;
-      if (!last) last = ts;
-      const dt = Math.min(0.05, (ts - last) / 1000);
-      last = ts;
-      draw(dt);
-      raf = requestAnimationFrame(loop);
-    }
-
-    function start() {
-      if (raf || !inView || !tabVisible) return;
-      last = 0;
-      raf = requestAnimationFrame(loop);
-    }
-    function stop() {
-      if (raf) cancelAnimationFrame(raf);
-      raf = null;
-    }
-
-    resize();
-    start();
-    window.addEventListener("resize", resize, { passive: true });
-    document.addEventListener("visibilitychange", () => {
-      tabVisible = !document.hidden;
-      if (tabVisible) start();
-      else stop();
-    });
-    // Le shader s'arrête dès que le hero sort de l'écran : aucune image calculée
-    // pendant la lecture des sections suivantes.
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(([entry]) => {
-        inView = entry.isIntersecting;
-        if (inView) start();
-        else stop();
-      }, { threshold: 0 }).observe(canvas);
-    }
-    const hero = canvas.parentElement;
-    hero?.addEventListener("pointermove", (event) => {
-      const rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      mouse.tx = (event.clientX - rect.left) / rect.width;
-      mouse.ty = 1 - (event.clientY - rect.top) / rect.height;
-    }, { passive: true });
-    reduceMotion.addEventListener("change", (event) => {
-      if (event.matches) { stop(); canvas.remove(); }
-    });
-    canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); stop(); });
-  } catch (error) {
-    console.warn("Fond du hero désactivé :", error.message);
-    canvas.remove();
+    const module = await import("./scene3d.js");
+    sceneHero = module.initHeroScene(canvas);
+    if (!sceneHero) canvas.hidden = true;
+  } catch (erreur) {
+    console.warn("Scène 3D indisponible :", erreur.message);
+    canvas.hidden = true;
   }
 }
+
+function activerScene(actif) {
+  if (!actif) {
+    sceneHero?.setEnabled(false);
+    return;
+  }
+  if (sceneHero) sceneHero.setEnabled(true);
+  else chargerScene3D();
+}
+
+window.addEventListener("begy:motion", (evenement) => activerScene(!evenement.detail.lite));
+reduceMotion.addEventListener?.("change", (evenement) => {
+  if (evenement.matches) activerScene(false);
+  else if (!motionLite()) activerScene(true);
+});
 
 /* -------------------------------------------------------------------------
    Démarrage
    ------------------------------------------------------------------------- */
 
+initMotionPreference();
 initNavigation();
 initScrollUi();
 initClock();
 initDialogs();
+initTilt();
 
+function renderAll() {
+  applyProfile();
+  renderProjects();
+  renderSkills();
+  renderGallery();
+  renderAccountsUi();
+  renderAbout();
+  syncSectionLinks();
+}
+
+/* 1. Premier écran : les tableaux de data.js sont peints immédiatement.
+      Aucun « Chargement… », aucun compteur « — », même si le réseau traîne. */
+state.projects = fallbackProjects();
+const repliLocal = fallbackAccounts();
+state.accounts = repliLocal.accounts;
+state.classes = repliLocal.classes;
+state.gallery = fallbackGallery();
+renderAll();
+openProjectFromHash();
+
+/* 2. La scène 3D se charge après le premier rendu, quand le navigateur respire. */
+if ("requestIdleCallback" in window) {
+  requestIdleCallback(() => chargerScene3D(), { timeout: 1200 });
+} else {
+  setTimeout(() => chargerScene3D(), 500);
+}
+
+/* 3. Le statut Discord est indépendant du reste : il se met à jour tout seul. */
+loadPresence();
+setInterval(() => { if (!document.hidden) loadPresence(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadPresence(); });
+
+/* 4. Réseau : les API publiques remplacent le repli dès qu'elles répondent. */
 try {
   await loadAll();
 } catch (error) {
   console.warn("Chargement partiel :", error.message);
 }
-
-applyProfile();
-renderProjects();
-renderSkills();
-renderGallery();
-renderAccountsUi();
-renderAbout();
-syncSectionLinks();
+renderAll();
 openProjectFromHash();
+
 window.addEventListener("hashchange", () => {
   if (!openProjectFromHash()) {
     const dialog = $("showcase-detail");
     if (dialog?.open) closeDialog(dialog);
   }
 });
-
-loadPresence();
-setInterval(() => { if (!document.hidden) loadPresence(); }, 30000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) loadPresence(); });
-
-if ("requestIdleCallback" in window) {
-  requestIdleCallback(initHeroShader, { timeout: 1800 });
-} else {
-  setTimeout(initHeroShader, 600);
-}

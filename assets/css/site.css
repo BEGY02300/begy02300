@@ -25,6 +25,90 @@ body.dialog-open {
 }
 
 /* --------------------------------------------------------------------------
+   Relief 3D réutilisable
+   --------------------------------------------------------------------------
+   `initTilt()` écrit --rx/--ry (inclinaison) et --mx/--my (reflet) pendant
+   le survol. Sans JavaScript, les variables restent à zéro : aucune carte ne
+   se retrouve inclinée ou invisible.
+   -------------------------------------------------------------------------- */
+
+[data-tilt] {
+  --rx: 0deg;
+  --ry: 0deg;
+  --lift: 0px;
+  --mx: 50%;
+  --my: 50%;
+  position: relative;
+  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift));
+  transform-style: preserve-3d;
+  transition: transform var(--dur-2) var(--ease), border-color var(--dur-2), box-shadow var(--dur-2);
+}
+
+[data-tilt].is-tilting {
+  transition: border-color var(--dur-2), box-shadow var(--dur-2);
+  will-change: transform;
+}
+
+/* Reflet doux qui suit le pointeur (au-dessus du contenu, jamais cliquable). */
+[data-tilt]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--mx) var(--my),
+    color-mix(in srgb, var(--accent) 16%, transparent),
+    transparent 68%
+  );
+  mix-blend-mode: screen;
+  transition: opacity var(--dur-2) var(--ease);
+}
+
+[data-tilt]:hover::after,
+[data-tilt].is-tilting::after {
+  opacity: 0.55;
+}
+
+/* Un bloc révélé au défilement garde son relief : la règle `.is-in` de
+   tokens.css remet `transform: none`, on rétablit ici la transformation 3D
+   avec une spécificité supérieure. */
+[data-reveal].is-in[data-tilt] {
+  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift));
+}
+
+/* Sur écran tactile, l'inclinaison n'a pas de sens et resterait collée au doigt. */
+@media (hover: none), (pointer: coarse) {
+  [data-tilt] {
+    transform: none !important;
+  }
+  [data-tilt]::after {
+    display: none;
+  }
+}
+
+/* Mode léger : la scène et les reliefs disparaissent, le contenu reste intact. */
+:root[data-motion="lite"] #hero-canvas,
+:root[data-motion="lite"] .hero-3d-hint {
+  display: none;
+}
+
+:root[data-motion="lite"] [data-tilt] {
+  transform: none !important;
+}
+
+:root[data-motion="lite"] [data-tilt]::after,
+:root[data-motion="lite"] .scroll-cue span {
+  display: none;
+}
+
+:root[data-motion="lite"] [data-enter] {
+  animation: none;
+}
+
+/* --------------------------------------------------------------------------
    En-tête
    -------------------------------------------------------------------------- */
 
@@ -236,10 +320,12 @@ body.dialog-open {
 #hero-canvas {
   position: absolute;
   inset: 0;
+  z-index: 0;
   width: 100%;
   height: 100%;
-  opacity: 0.55;
+  opacity: 0.92;
   pointer-events: none;
+  filter: saturate(1.08);
 }
 
 .hero-spotlight {
@@ -266,6 +352,7 @@ body.dialog-open {
 .hero-grid {
   position: relative;
   z-index: 2;
+  perspective: 1400px;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
   align-items: center;
@@ -395,6 +482,12 @@ body.dialog-open {
   margin-top: clamp(18px, 2.6vw, 28px);
 }
 
+.hero-facts div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
 .hero-facts dt {
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
@@ -404,7 +497,7 @@ body.dialog-open {
 }
 
 .hero-facts dd {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: 0.9375rem;
   font-weight: 600;
 }
@@ -415,8 +508,17 @@ body.dialog-open {
   position: relative;
   min-width: 0;
   padding: clamp(18px, 2vw, 24px);
+  border: 1px solid var(--line);
   border-radius: var(--radius-xl);
   overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface-2) 84%, transparent),
+    color-mix(in srgb, var(--surface) 90%, transparent)
+  );
+  box-shadow: var(--shadow-1);
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
 }
 
 .hero-console::before {
@@ -652,6 +754,19 @@ body.dialog-open {
   transform-origin: 50% 0;
 }
 
+.hero-3d-hint {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 22px;
+  z-index: 3;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--faint);
+  pointer-events: none;
+}
+
 @keyframes cue {
   0% { transform: scaleY(0.2); opacity: 0; }
   40% { transform: scaleY(1); opacity: 1; }
@@ -659,7 +774,9 @@ body.dialog-open {
 }
 
 [data-enter] {
-  animation: enter var(--dur-4) var(--ease-out) both;
+  /* `backwards` (et non `both`) : une fois l'entrée terminée, l'animation
+     rend la main au transform 3D du bloc au lieu de le figer à « none ». */
+  animation: enter var(--dur-4) var(--ease-out) backwards;
   animation-delay: calc(var(--i, 0) * 90ms + 80ms);
 }
 
@@ -674,6 +791,19 @@ body.dialog-open {
 
 .accent-dot {
   color: var(--accent);
+}
+
+/* Relief typographique sobre au survol des titres de section. */
+.section-title {
+  transition: text-shadow var(--dur-3) var(--ease);
+}
+
+@media (hover: hover) {
+  .section-title:hover {
+    text-shadow:
+      3px 3px 0 var(--accent-soft),
+      7px 7px 0 color-mix(in srgb, var(--accent) 7%, transparent);
+  }
 }
 
 .filters {
@@ -727,7 +857,7 @@ body.dialog-open {
 }
 
 .project-card:hover {
-  transform: translateY(-4px);
+  --lift: -4px;
   border-color: var(--accent-line);
   box-shadow: var(--shadow-2);
 }
@@ -818,6 +948,20 @@ body.dialog-open {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  perspective: 420px;
+}
+
+/* Les badges se détachent légèrement de la carte au survol. */
+.project-badges .badge {
+  transition: transform var(--dur-2) var(--ease), border-color var(--dur-2), color var(--dur-2);
+}
+
+@media (hover: hover) {
+  .project-badges .badge:hover {
+    transform: translateZ(12px) rotateX(-10deg) rotateY(8deg);
+    border-color: var(--accent-line);
+    color: var(--accent);
+  }
 }
 
 .project-title {
@@ -920,7 +1064,7 @@ body.dialog-open {
 }
 
 .project-grid.is-filtering .project-card {
-  animation: card-in var(--dur-3) var(--ease-out) both;
+  animation: card-in var(--dur-3) var(--ease-out) backwards;
 }
 
 @keyframes card-in {
@@ -1000,6 +1144,17 @@ dialog::backdrop {
 
 @keyframes dialog-in {
   from { opacity: 0; transform: translateY(14px) scale(0.985); }
+}
+
+/* Fermeture : la classe `is-closing` est posée par closeDialog(), qui attend
+   `animationend` (ou 260 ms) avant de fermer réellement le <dialog>. */
+dialog[open].is-closing {
+  animation: dialog-out 200ms var(--ease) forwards;
+  pointer-events: none;
+}
+
+@keyframes dialog-out {
+  to { opacity: 0; transform: translateY(10px) scale(0.988); }
 }
 
 .dialog-bar {
@@ -1221,7 +1376,7 @@ dialog::backdrop {
 }
 
 .gallery-card:hover {
-  transform: translateY(-3px);
+  --lift: -3px;
   border-color: var(--accent-line);
   box-shadow: var(--shadow-1);
 }
@@ -1782,6 +1937,18 @@ dialog::backdrop {
   }
 }
 
+@media (max-width: 1024px) {
+  /* Hero sur une colonne : la scène 3D reste une bande décorative derrière
+     le titre au lieu de recouvrir les domaines et les boutons. */
+  #hero-canvas {
+    inset: 0 0 auto;
+    height: clamp(380px, 58vh, 560px);
+    opacity: 0.62;
+    -webkit-mask-image: linear-gradient(180deg, #000 56%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 56%, transparent 100%);
+  }
+}
+
 @media (max-width: 860px) {
   .header-status {
     display: none;
@@ -1867,7 +2034,8 @@ dialog::backdrop {
   }
   .hero-facts {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
   .gallery-grid {
     grid-template-columns: 1fr;

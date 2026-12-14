@@ -42,8 +42,16 @@ ne bloque pas les autres données.
 ```text
 .
 ├── index.html / 404.html / wrapped/       # pages statiques
-├── assets/                                # css, js/site.js, polices, images
-├── profile.js                             # config publique + repli projets
+├── assets/
+│   ├── css/                               # tokens.css + site.css
+│   ├── js/
+│   │   ├── data.js                        # données éditables + replis hors API
+│   │   ├── scene3d.js                     # scène Three.js du hero
+│   │   ├── site.js                        # rendu et interactions publiques
+│   │   └── vendor/                        # Three.js r187 servi localement
+│   ├── lab/                               # planches d'atelier (SVG)
+│   ├── fonts/ · profile/                  # polices et images du site
+├── profile.js                             # config publique
 ├── functions/
 │   ├── [[path]].js                        # dashboard sur ADMIN_PATH, sinon assets
 │   ├── _lib/                              # comptes, vitrine, présence, auth, admin…
@@ -177,13 +185,13 @@ doivent appeler les API.
 Ces variables sont lues à l’exécution dans `context.env.*`, jamais pendant le build,
 et les clés ne sont jamais renvoyées dans les réponses JSON.
 
-## À noter avant le premier push
+## Déploiement
 
-Le répertoire de travail utilisé pour préparer ces fichiers est distinct du dépôt
-GitHub `BEGY02300/begy02300` : lors de la vérification, celui-ci était vide et le
-dépôt Git local parent était `BEGY02300/web-radio-college` sur la branche `teste`.
-Vérifie le bon dossier, le dépôt et la branche `main` avant d’y copier ou pousser ce
-portfolio. Aucun commit ni déploiement distant n’a été réalisé depuis ce répertoire.
+Le dépôt `BEGY02300/begy02300` est déployé sur Cloudflare Pages
+(`https://begy02300-8dv.pages.dev/`). Un push sur `main` déclenche
+`.github/workflows/deploy.yml` : `npm test` puis publication Pages (sans build).
+Les migrations D1 se lancent à la main avec `wrangler d1 migrations apply
+begy-dashboard --remote`. Ne jamais pousser ni déployer sans validation explicite.
 
 ## Mission corrections (13/12/2026, branche `mission-corrections`)
 - Phases 1-3 traitées : polices latines, mobile, Wrapped, liens, repli projets, contrastes AA, tailles 12/14 px, cibles 40 px, onglets clavier, contenus dédoublonnés, statut réel, mouvement réduit, détail partageable, compétences reliées aux projets.
@@ -197,3 +205,13 @@ portfolio. Aucun commit ni déploiement distant n’a été réalisé depuis ce 
 - GitHub : cache edge de 15 min + repli sur la dernière liste connue si quota/panne.
 - En-têtes : HSTS. Vérifications : tests unitaires 87/87, `check-site` 52/52 de 360 à 2560 px, thèmes clair et sombre.
 - Reste : `userVerification: required` du dashboard (à valider avec la passkey de l'utilisateur), limitation de `/api/admin/auth/status`, suppression du code legacy après accord.
+
+## Mission refonte 3D (14/12/2026)
+- `assets/js/vendor/` : Three.js r187 (`three.module.js`, `three.core.js`, licence) copié hors de `node_modules`, donc servi par le site et autorisé par la CSP `script-src 'self'` (aucun CDN).
+- `assets/js/scene3d.js` : icosaèdre filaire, cœur facetté, anneaux, satellites, poussière instanciée et nuage de points ; parallaxe souris, rotation au défilement, pause hors vue/onglet caché, DPR plafonné et destruction propre.
+- `assets/js/data.js` : projets, pièces d'atelier, comptes et libellés de compétences de repli. Le premier écran est peint immédiatement, puis les API publiques remplacent ces valeurs sans trou ni « Chargement… ».
+- Relief : inclinaison `[data-tilt]` au pointeur fin (cartes projets, compétences, console, comptes, badges), reflet local, variables `--rx`/`--ry`/`--mx`/`--my` ; aucun relief sur tactile.
+- Mode léger : bouton d'en-tête, choix mémorisé, détection appareil modeste (`saveData`, mémoire/CPU) ; `prefers-reduced-motion` reste prioritaire. La scène 3D se charge en différé (`requestIdleCallback`).
+- Placeholders supprimés (heure Paris, compteurs, vitrine, présence), espaces collés corrigés, fermeture animée des modales, recherche de comptes toujours disponible.
+- Expérimentations toujours visibles : galerie vide ou API en erreur → planches locales `assets/lab/*.svg` et images `assets/profile/`.
+- Vérifications : 87/87 tests unitaires, `check-site` 60/60 (360 → 2560 px, 2 thèmes, 3D et repli), `phase6-e2e` 26/26 sur D1 locale fraîche. Rien n'a été poussé ni déployé.

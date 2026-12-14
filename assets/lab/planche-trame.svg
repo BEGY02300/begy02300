@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="t">
+  <title id="t">Planche 02 — trame isométrique et nœuds</title>
+  <defs>
+    <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M60 0H0V60" fill="none" stroke="#22d3ee" stroke-opacity=".08" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="halo" cx="50%" cy="46%" r="55%">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#060a10"/>
+      <stop offset="1" stop-color="#0b1520"/>
+    </linearGradient>
+    <!-- Cube isométrique unité : sommet haut en (0,0), largeur 100, hauteur de face 70 -->
+    <g id="cube">
+      <polygon points="0,0 100,50 0,100 -100,50" fill="#22d3ee" fill-opacity=".10" stroke="#22d3ee" stroke-opacity=".75" stroke-width="1.6"/>
+      <polygon points="-100,50 0,100 0,190 -100,140" fill="#0d151f" fill-opacity=".85" stroke="#edf3f8" stroke-opacity=".34" stroke-width="1.6"/>
+      <polygon points="100,50 0,100 0,190 100,140" fill="#111b26" fill-opacity=".85" stroke="#edf3f8" stroke-opacity=".26" stroke-width="1.6"/>
+    </g>
+    <g id="cube-hot">
+      <polygon points="0,0 100,50 0,100 -100,50" fill="#22d3ee" fill-opacity=".32" stroke="#22d3ee" stroke-width="2"/>
+      <polygon points="-100,50 0,100 0,190 -100,140" fill="#22d3ee" fill-opacity=".10" stroke="#22d3ee" stroke-opacity=".8" stroke-width="1.8"/>
+      <polygon points="100,50 0,100 0,190 100,140" fill="#22d3ee" fill-opacity=".05" stroke="#22d3ee" stroke-opacity=".65" stroke-width="1.8"/>
+      <circle cx="0" cy="0" r="6" fill="#22d3ee"/>
+      <circle cx="0" cy="100" r="4" fill="#edf3f8"/>
+    </g>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg)"/>
+  <rect width="1200" height="900" fill="url(#grid)"/>
+  <rect width="1200" height="900" fill="url(#halo)"/>
+  <!-- Liaisons entre nœuds -->
+  <g fill="none" stroke="#22d3ee" stroke-opacity=".35" stroke-width="1.4" stroke-dasharray="4 8">
+    <path d="M330 380 L470 450 L470 590"/>
+    <path d="M600 330 L600 450 L740 520"/>
+    <path d="M470 310 L600 240 L740 310"/>
+  </g>
+  <!-- Trame de cubes -->
+  <g transform="translate(0,40)">
+    <use href="#cube" x="600" y="280"/>
+    <use href="#cube" x="470" y="350"/>
+    <use href="#cube" x="730" y="350"/>
+    <use href="#cube-hot" x="600" y="420"/>
+    <use href="#cube" x="470" y="490"/>
+    <use href="#cube" x="730" y="490"/>
+    <use href="#cube" x="600" y="560" opacity=".55"/>
+  </g>
+  <!-- Repères -->
+  <g font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" fill="#93a4b6" font-size="15" letter-spacing="2.5">
+    <text x="56" y="70" fill="#22d3ee">PLANCHE 02</text>
+    <text x="56" y="98" fill="#edf3f8" font-size="22" letter-spacing="4">TRAME ISO / NŒUDS</text>
+    <text x="1144" y="70" text-anchor="end">GRILLE 2:1</text>
+    <text x="1144" y="98" text-anchor="end">BEGY02300 — 2026</text>
+    <text x="56" y="850">PAS 100 · PROFONDEUR 90</text>
+    <text x="1144" y="850" text-anchor="end">7 VOLUMES / 1 NŒUD ACTIF</text>
+  </g>
+  <g stroke="#22d3ee" stroke-opacity=".5" stroke-width="1">
+    <path d="M56 820 H240 M1144 820 H960"/>
+  </g>
+</svg>
