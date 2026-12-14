@@ -93,10 +93,15 @@ function mergeProjects(apiProjects) {
   const local = fallbackProjects();
   const cle = (p) => String(p.title || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
   const parCle = new Map(local.map(p => [cle(p), p]));
+  const parLien = new Map(local.filter(p => p.links?.github).map(p => [p.links.github, p]));
   const vus = new Set();
   const merged = (apiProjects || []).map((p) => {
-    const localMatch = parCle.get(cle(p));
-    if (localMatch) vus.add(cle(p));
+    // Correspondance par lien GitHub d'abord, puis par titre normalisé.
+    const localMatch = parLien.get(p.links?.github) || parCle.get(cle(p));
+    if (localMatch) {
+      vus.add(cle(localMatch));
+      parLien.delete(localMatch.links?.github);
+    }
     return {
       ...localMatch,
       ...p,
