@@ -1,669 +1,467 @@
 /* ==========================================================================
-   Site public v2 — données réelles, interactions, accessibilité.
-   Les API publiques restent la source de vérité ; les tableaux de `data.js`
-   fournissent un premier écran complet et un repli honnête hors réseau.
+   Site public — rendu, interactions, accès données
+   --------------------------------------------------------------------------
+   Architecture :
+   - data.js : TOUTES les données éditables (projets, compétences, comptes, presets 3D)
+   - scene3d.js : scènes Three.js modulaires (hero, cartes, modales)
+   - Ce fichier : rendu HTML, chargement API/repli, interactions UI
    ========================================================================== */
 
 import {
-  PROJECTS_FALLBACK,
-  GALLERY_FALLBACK,
-  ACCOUNTS_FALLBACK,
-  CLASSES_FALLBACK,
+  PROJECTS,
   SKILL_CATEGORIES,
   SKILL_LABELS,
+  CLASSES_FALLBACK,
+  ACCOUNTS_FALLBACK,
+  SITE_META,
 } from "./data.js";
 
+/* --------------------------------------------------------------------------
+   CONFIG & UTILITAIRES
+   -------------------------------------------------------------------------- */
 const CONFIG = window.PORTFOLIO_CONFIG || {};
 const $ = (id) => document.getElementById(id);
-const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const isDark = () => document.documentElement.getAttribute("data-theme") === "dark";
+const reduceMotionMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
 const motionKey = "begy-motion";
 const motionLite = () => document.documentElement.dataset.motion === "lite";
 
 const TYPE_LABELS = { code: "Code", impression3d: "Impression 3D", simulation: "Simulation", autre: "Autre" };
 const STATUS_LABELS = { "en-cours": "En cours", termine: "Terminé", pause: "En pause" };
 const LINK_LABELS = { github: "GitHub", site: "Site en ligne", makerworld: "MakerWorld", cults: "Cults", printables: "Printables", video: "Vidéo" };
-const FALLBACK_GROUPS = [["reseaux", "Réseaux"], ["jeux", "Jeux"], ["dev", "Dev"], ["autre", "Autre"]];
 
-/* -------------------------------------------------------------------------
-   Utilitaires
-   ------------------------------------------------------------------------- */
-
+/** Crée un élément DOM avec attributs, texte et enfants */
 function h(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
+  const el = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
     if (value == null || value === false) continue;
-    if (key === "class") node.className = value;
-    else if (key === "text") node.textContent = value;
-    else if (key === "dataset") Object.assign(node.dataset, value);
-    else node.setAttribute(key, value === true ? "" : String(value));
+    if (key === "class") el.className = value;
+    else if (key === "text") el.textContent = value;
+    else if (key === "dataset") Object.assign(el.dataset, value);
+    else if (key === "style" && typeof value === "object") Object.assign(el.style, value);
+    else el.setAttribute(key, value === true ? "" : String(value));
   }
   for (const child of children.flat()) {
     if (child == null || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    el.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
-  return node;
+  return el;
 }
 
+/** Valide et nettoie une URL HTTPS */
 function httpsUrl(value) {
   try {
-    const url = new URL(String(value || ""));
-    if (url.protocol !== "https:" || url.username || url.password) return "";
-    url.hash = "";
-    return url.href;
+    const u = new URL(String(value || ""));
+    if (u.protocol !== "https:" || u.username || u.password) return "";
+    u.hash = "";
+    return u.href;
   } catch { return ""; }
 }
 
-function galleryUrl(value) {
-  const src = String(value || "");
-  if (/^\/api\/gallery\/[A-Za-z0-9_-]+$/.test(src)) return src;
-  // Les planches d'atelier du dépôt restent utilisables comme images locales.
-  if (/^\/assets\/lab\/[a-z0-9-]+\.svg$/.test(src)) return src;
-  if (/^\/assets\/profile\/[a-z0-9-]+\.(png|webp|jpg)$/.test(src)) return src;
-  return "";
-}
-
-function coverUrl(value) {
-  const src = String(value || "");
-  if (galleryUrl(src)) return src;
-  if (/^https:\/\/opengraph\.githubassets\.com\//.test(src)) return src;
-  return "";
-}
-
+/** Extrait les initiales pour fallback visuel */
 function monogram(text) {
   return String(text || "Projet")
-    .trim().split(/\s+/).map((word) => word[0] || "").join("").slice(0, 2).toUpperCase() || "P";
+    .trim().split(/\s+/).map(w => w[0] || "").join("").slice(0, 2).toUpperCase() || "P";
 }
 
+/** Cache localStorage avec validation */
 function readCache(key, validate) {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
-    return validate(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    return validate ? validate(parsed) : parsed;
   } catch { return null; }
 }
-
 function writeCache(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* stockage indisponible */ }
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* quota */ }
 }
 
-// Délai maximal d'une requête publique : sans limite, un endpoint lent laisse
-// les placeholders (« Chargement… », « Connexion au statut… ») affichés pour toujours.
-const FETCH_TIMEOUT_MS = 8000;
+/* --------------------------------------------------------------------------
+   ÉTAT GLOBAL
+   -------------------------------------------------------------------------- */
+const state = {
+  projects: [],
+  accounts: [],
+  classes: [],
+  filter: "tous",
+  errors: { status: false, accounts: false, showcase: false, gallery: false },
+  reloading: false,
+  // Scènes 3D actives
+  sceneHero: null,
+  sceneCards: new Map(),    // projectId -> controller
+  sceneModal: null,
+};
 
-function timeoutSignal(ms) {
-  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
-  const controller = new AbortController();
-  setTimeout(() => controller.abort(), ms);
-  return controller.signal;
-}
-
-async function getJson(path) {
-  const res = await fetch(path, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-    signal: timeoutSignal(FETCH_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error("HTTP " + res.status);
-  return res.json();
-}
-
-// Bandeau d'erreur honnête : on n'affiche jamais une absence de données comme
-// un zéro ou une section vide. Le bouton relance réellement le chargement.
-function showNotice(container, message, onRetry, before = null) {
-  if (!container) return;
-  let notice = container.querySelector(":scope > .data-notice");
-  if (!notice) {
-    notice = h("p", { class: "data-notice", role: "status" });
-    if (before && before.parentElement === container) container.insertBefore(notice, before);
-    else container.prepend(notice);
-  }
-  notice.textContent = "";
-  notice.append(h("span", { text: message }));
-  if (onRetry) {
-    const button = h("button", { type: "button", class: "data-retry", text: "Réessayer" });
-    button.addEventListener("click", () => {
-      if (button.disabled) return;
-      button.disabled = true;
-      button.textContent = "Nouvelle tentative…";
-      onRetry();
-    });
-    notice.append(button);
-  }
-}
-
-function clearNotice(container) {
-  container?.querySelector(":scope > .data-notice")?.remove();
-}
-
-/* -------------------------------------------------------------------------
-   Normalisation des données publiques
-   ------------------------------------------------------------------------- */
-
-function sanitizeAccounts(input) {
-  if (!Array.isArray(input)) return null;
-  const clean = [];
-  input.forEach((item, index) => {
-    if (!item || typeof item !== "object") return;
-    const platform = String(item.platform || "").trim().slice(0, 40);
-    const username = String(item.username || "").trim().slice(0, 80);
-    const url = httpsUrl(item.url);
-    if (!platform || !username || !url) return;
-    const order = Number(item.order);
-    const category = /^[a-z0-9][a-z0-9-]{1,39}$/.test(String(item.category || "")) ? String(item.category) : "autre";
-    let image = { source: "mono", url: null, focusX: 50, focusY: 50 };
-    if (item.image && typeof item.image === "object") {
-      const focusX = Math.min(100, Math.max(0, Math.round(Number(item.image.focusX)) || 0));
-      const focusY = Math.min(100, Math.max(0, Math.round(Number(item.image.focusY)) || 0));
-      const src = String(item.image.url || "");
-      if (item.image.source === "gallery" && galleryUrl(src)) {
-        image = { source: "gallery", url: src, focusX, focusY };
-      } else if (item.image.source === "github" && /^https:\/\/github\.com\/[A-Za-z0-9-]+\.png$/.test(src)) {
-        image = { source: "github", url: src, focusX, focusY };
-      }
-    }
-    clean.push({ platform, username, url, category, order: Number.isFinite(order) ? order : index, image, _index: index });
-  });
-  clean.sort((a, b) => a.order - b.order || a._index - b._index);
-  clean.forEach((entry) => delete entry._index);
-  return clean;
-}
-
-function sanitizeClasses(input) {
-  if (!Array.isArray(input)) return null;
-  const clean = [];
-  input.forEach((item, index) => {
-    if (!item || typeof item !== "object") return;
-    const slug = String(item.slug || "").trim();
-    const name = String(item.name || "").trim().slice(0, 60);
-    if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug) || !name) return;
-    const order = Number(item.order);
-    clean.push({ slug, name, order: Number.isFinite(order) ? order : index, _index: index });
-  });
-  clean.sort((a, b) => a.order - b.order || a._index - b._index);
-  clean.forEach((entry) => delete entry._index);
-  return clean;
-}
-
+/* --------------------------------------------------------------------------
+   REPLIS LOCAUX (data.js) — Premier écran immédiat, sans attendre le réseau
+   -------------------------------------------------------------------------- */
 function fallbackProjects() {
-  // Repli statique : d'abord l'instantané éditorial de data.js, puis les
-  // dépôts documentés dans profile.js. Sert au premier écran, puis si l'API
-  // vitrine échoue et qu'aucun cache navigateur n'est disponible.
-  const complet = sanitizeProjects(PROJECTS_FALLBACK);
-  if (complet && complet.length) return complet;
-  const repos = Array.isArray(CONFIG.repositories) ? CONFIG.repositories : [];
-  const owner = CONFIG.githubUsername || "BEGY02300";
-  return sanitizeProjects(repos.map((repo, index) => ({
-    id: "repo:" + repo.name,
-    title: repo.name,
-    summary: repo.description || "",
-    description: "",
-    type: "code",
-    tags: repo.language ? [repo.language] : [],
-    status: "en-cours",
-    coverUrl: repo.name
-      ? "https://opengraph.githubassets.com/1/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo.name)
-      : "",
-    links: { github: repo.url, site: repo.homepageUrl },
-    pinned: false,
-    order: index,
-  }))) || [];
-}
-
-function sanitizeProjects(input) {
-  if (!Array.isArray(input)) return null;
-  return input.map((item, index) => {
-    if (!item || typeof item !== "object") return null;
-    const title = String(item.title || "").trim().slice(0, 120);
-    if (!title) return null;
-    const links = {};
-    if (item.links && typeof item.links === "object") {
-      for (const key of Object.keys(LINK_LABELS)) {
-        const url = httpsUrl(item.links[key]);
-        if (url) links[key] = url;
-      }
-    }
-    const images = Array.isArray(item.images) ? item.images.map(galleryUrl).filter(Boolean).slice(0, 30) : [];
-    const id = String(item.id || title);
-    // Couverture : l'image fournie (dashboard) d'abord, sinon l'aperçu GitHub
-    // du dépôt quand le projet vient de GitHub.
-    const repoName = id.startsWith("repo:") ? id.slice(5) : "";
-    const owner = CONFIG.githubUsername || "BEGY02300";
-    const cover = coverUrl(item.coverUrl)
-      || (repoName ? "https://opengraph.githubassets.com/1/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repoName) : "");
-    return {
-      id,
-      title,
-      summary: String(item.summary || "").trim().slice(0, 240),
-      description: String(item.description || "").trim().slice(0, 4000),
-      type: TYPE_LABELS[item.type] ? item.type : "autre",
-      tags: Array.isArray(item.tags)
-        ? item.tags.map((tag) => String(tag || "").trim().slice(0, 40)).filter(Boolean).slice(0, 20)
-        : [],
-      status: STATUS_LABELS[item.status] ? item.status : "en-cours",
-      coverUrl: cover,
-      images,
-      links,
-      pinned: Boolean(item.pinned),
-      order: Number.isFinite(Number(item.order)) ? Number(item.order) : index,
-    };
-  }).filter(Boolean);
-}
-
-function sanitizeGallery(input) {
-  if (!Array.isArray(input)) return null;
-  return input.map((item) => {
-    if (!item || typeof item !== "object") return null;
-    const src = galleryUrl(item.imageUrl);
-    if (!src) return null;
-    return { imageUrl: src, caption: String(item.caption || "").trim().slice(0, 200) };
-  }).filter(Boolean);
-}
-
-function fallbackGallery() {
-  return sanitizeGallery(GALLERY_FALLBACK) || [];
+  return PROJECTS.map((p, i) => ({
+    ...p,
+    id: p.id,
+    order: p.order ?? i,
+    pinned: p.pinned ?? false,
+  })).sort((a, b) => a.order - b.order);
 }
 
 function fallbackAccounts() {
   return {
-    accounts: sanitizeAccounts(ACCOUNTS_FALLBACK) || [],
-    classes: sanitizeClasses(CLASSES_FALLBACK) || [],
+    accounts: ACCOUNTS_FALLBACK.map(a => ({
+      platform: a.platform,
+      username: a.username,
+      url: httpsUrl(a.url),
+      category: a.category,
+      order: a.order ?? 0,
+      image: { source: "mono", url: null, focusX: 50, focusY: 50 },
+    })).filter(a => a.url),
+    classes: CLASSES_FALLBACK,
   };
 }
 
-/* -------------------------------------------------------------------------
-   Chargement (une passe, repli cache)
-   ------------------------------------------------------------------------- */
+/* --------------------------------------------------------------------------
+   CHARGEMENT API (remplace le repli quand dispo)
+   -------------------------------------------------------------------------- */
+const FETCH_TIMEOUT = 8000;
+function timeoutSignal(ms) {
+  const ctrl = new AbortController();
+  setTimeout(() => ctrl.abort(), ms);
+  return ctrl.signal;
+}
 
-const state = {
-  accounts: [],
-  classes: [],
-  projects: [],
-  gallery: [],
-  status: null,
-  filter: "tous",
-  // Une source en échec est signalée à l'écran, jamais transformée en « 0 ».
-  errors: { status: false, accounts: false, showcase: false, gallery: false },
-  reloading: false,
-};
+async function getJson(path) {
+  const resp = await fetch(path, { signal: timeoutSignal(FETCH_TIMEOUT), credentials: "same-origin" });
+  if (!resp.ok) throw new Error(`${resp.status} ${resp.statusText}`);
+  return resp.json();
+}
+
+function showNotice(container, message, onRetry, beforeEl = null) {
+  clearNotice(container);
+  const notice = h("div", { class: "data-notice" },
+    h("p", { text: message }),
+    h("button", { class: "data-retry", type: "button", text: "Réessayer", onclick: onRetry })
+  );
+  if (beforeEl) container.insertBefore(notice, beforeEl);
+  else container.append(notice);
+}
+function clearNotice(container) {
+  container.querySelectorAll(".data-notice").forEach(n => n.remove());
+}
 
 async function loadAll() {
-  const [status, accounts, showcase, gallery] = await Promise.allSettled([
+  const [status, accounts, showcase] = await Promise.allSettled([
     getJson("/api/public/status"),
     getJson("/api/public/accounts"),
     getJson("/api/public/showcase"),
-    getJson("/api/public/gallery"),
   ]);
 
   state.errors = {
     status: status.status !== "fulfilled" || !status.value,
     accounts: accounts.status !== "fulfilled" || !accounts.value,
     showcase: showcase.status !== "fulfilled" || !showcase.value,
-    gallery: gallery.status !== "fulfilled" || !gallery.value,
   };
 
-  if (!state.errors.status) state.status = status.value;
+  if (!state.errors.status) {
+    // Status Discord etc. géré à part par loadPresence()
+  }
 
   if (!state.errors.accounts) {
-    const nextAccounts = sanitizeAccounts(accounts.value.accounts);
-    const nextClasses = sanitizeClasses(accounts.value.classes);
-    if (nextAccounts) {
-      state.accounts = nextAccounts;
-      state.classes = nextClasses || [];
-      writeCache("begy-public-accounts-v1", state.accounts);
-      writeCache("begy-public-classes-v1", state.classes);
-    }
+    const acc = accounts.value.accounts || [];
+    const cls = accounts.value.classes || [];
+    state.accounts = acc.map(a => ({ ...a, url: httpsUrl(a.url) })).filter(a => a.url);
+    state.classes = cls;
+    writeCache("begy-accounts", state.accounts);
+    writeCache("begy-classes", state.classes);
   } else {
-    const repli = fallbackAccounts();
-    state.accounts = readCache("begy-public-accounts-v1", sanitizeAccounts) || repli.accounts;
-    state.classes = readCache("begy-public-classes-v1", sanitizeClasses) || repli.classes;
+    const cached = readCache("begy-accounts", v => Array.isArray(v) ? v : null);
+    const cachedCls = readCache("begy-classes", v => Array.isArray(v) ? v : null);
+    const fb = fallbackAccounts();
+    state.accounts = cached || fb.accounts;
+    state.classes = cachedCls || fb.classes;
   }
 
   if (!state.errors.showcase) {
-    const next = sanitizeProjects(showcase.value.projects);
-    if (next) {
-      state.projects = next;
-      writeCache("begy-public-showcase-v1", state.projects);
-    }
+    const next = showcase.value.projects || [];
+    state.projects = next.map(p => ({ ...p, id: p.id })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    writeCache("begy-showcase", state.projects);
   } else {
-    state.projects = readCache("begy-public-showcase-v1", sanitizeProjects) || fallbackProjects();
+    const cached = readCache("begy-showcase", v => Array.isArray(v) ? v : null);
+    state.projects = cached || fallbackProjects();
   }
 
-  if (!state.errors.gallery) {
-    const next = sanitizeGallery(gallery.value.items);
-    if (next && next.length) {
-      state.gallery = next;
-      writeCache("begy-public-gallery-v1", state.gallery);
-    } else {
-      // Galerie publique vide : on montre les planches d'atelier du dépôt
-      // pour que la section « Expérimentations » ne soit jamais un trou.
-      state.gallery = fallbackGallery();
-    }
-  } else {
-    state.gallery = readCache("begy-public-gallery-v1", sanitizeGallery) || fallbackGallery();
-  }
+  // Re-rendu complet
+  renderProjects();
+  renderSkills();
+  renderAccounts();
+  renderAbout();
+  syncSectionLinks();
 }
 
-// Relance complète (boutons « Réessayer ») : une seule à la fois.
+/* Rechargement manuel (boutons "Réessayer") */
 async function reload() {
   if (state.reloading) return;
   state.reloading = true;
+  try { await loadAll(); } finally { state.reloading = false; }
+}
+
+/* --------------------------------------------------------------------------
+   PRÉFÉRENCES MOUVEMENT (mode léger, reduced-motion)
+   -------------------------------------------------------------------------- */
+function initMotionPreference() {
   try {
-    await loadAll();
-    applyProfile();
-    renderProjects();
-    renderSkills();
-    renderGallery();
-    renderAccountsUi();
-    renderAbout();
-    syncSectionLinks();
-  } finally {
-    state.reloading = false;
+    const saved = localStorage.getItem(motionKey);
+    if (saved === "lite") document.documentElement.dataset.motion = "lite";
+  } catch { /* ignore */ }
+
+  // Auto-détection appareil modeste
+  const conn = navigator.connection;
+  if (conn?.saveData || navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4) {
+    if (!document.documentElement.dataset.motion) setMotionLite(true, false);
   }
+
+  const btn = $("#motion-toggle");
+  if (btn) {
+    btn.addEventListener("click", () => setMotionLite(!motionLite()));
+    syncMotionButton();
+  }
+  reduceMotionMQ.addEventListener?.("change", e => {
+    if (e.matches) setMotionLite(true);
+    else if (!motionLite()) setMotionLite(false);
+  });
 }
 
-/* -------------------------------------------------------------------------
-   Profil, apparence, thème
-   ------------------------------------------------------------------------- */
-
-function applyProfile() {
-  const profile = (state.status && state.status.profile) || {};
-  const look = (state.status && state.status.appearance) || {};
-  const name = profile.name || CONFIG.displayName || "Auguste";
-  const slogan = profile.slogan || CONFIG.bio || "Je crée, je teste, je recommence.";
-  const location = profile.location || CONFIG.location || "France";
-  const username = CONFIG.githubUsername || "BEGY02300";
-
-  const nameEl = $("name");
-  if (nameEl) nameEl.textContent = name;
-  const alias = $("alias");
-  if (alias) alias.textContent = username;
-  const bio = $("bio");
-  if (bio) bio.textContent = slogan;
-  const loc = $("loc");
-  if (loc) loc.textContent = location;
-  const aboutText = $("about-text");
-  if (aboutText) aboutText.textContent = slogan;
-  const footName = $("foot-name");
-  if (footName) footName.textContent = name;
-  const year = $("foot-year");
-  if (year) year.textContent = String(new Date().getFullYear());
-  const github = $("contact-github");
-  if (github) github.href = "https://github.com/" + encodeURIComponent(username);
-
-  const note = $("status-note");
-  if (note) {
-    const text = state.status && typeof state.status.text === "string" ? state.status.text.trim() : "";
-    note.textContent = text;
-    note.hidden = !text;
-  }
-
-  if (look.accent && /^#[0-9a-f]{6}$/i.test(look.accent)) {
-    document.documentElement.style.setProperty("--accent-raw", look.accent);
-  }
-  let storedTheme = null;
-  try { storedTheme = localStorage.getItem("begy-theme"); } catch { /* stockage indisponible */ }
-  if (look.theme && !storedTheme) {
-    document.documentElement.setAttribute("data-theme", look.theme === "light" ? "light" : "dark");
-  }
-  syncThemeButton();
-  // Prévient la scène 3D que l'accent ou le thème vient de changer.
-  window.dispatchEvent(new CustomEvent("begy:look"));
+function setMotionLite(lite, remember = true) {
+  document.documentElement.dataset.motion = lite ? "lite" : "full";
+  if (remember) localStorage.setItem(motionKey, lite ? "lite" : "full");
+  syncMotionButton();
+  // Scènes 3D
+  state.sceneHero?.setEnabled?.(!lite);
+  state.sceneCards.forEach(c => c.setEnabled?.(!lite));
+  state.sceneModal?.setEnabled?.(!lite);
+  document.dispatchEvent(new CustomEvent("begy:motion", { detail: { lite } }));
 }
-
-function syncThemeButton() {
-  const button = $("theme-toggle");
-  if (!button) return;
-  const dark = isDark();
-  button.setAttribute("aria-label", dark ? "Passer au thème clair" : "Passer au thème sombre");
-  button.setAttribute("aria-pressed", dark ? "true" : "false");
-}
-
-$("theme-toggle")?.addEventListener("click", () => {
-  const next = isDark() ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
-  try { localStorage.setItem("begy-theme", next); } catch { /* choix non stocké */ }
-  syncThemeButton();
-  window.dispatchEvent(new CustomEvent("begy:look"));
-});
-
-/* -------------------------------------------------------------------------
-   Mode léger : un seul bouton coupe la scène 3D et les reliefs. Le choix est
-   mémorisé ; au premier passage, un appareil modeste démarre en mode léger.
-   ------------------------------------------------------------------------- */
 
 function syncMotionButton() {
-  const button = $("motion-toggle");
-  if (!button) return;
+  const btn = $("#motion-toggle");
+  if (!btn) return;
   const lite = motionLite();
-  button.setAttribute("aria-pressed", String(lite));
-  button.setAttribute("aria-label", lite ? "Réactiver les animations 3D" : "Réduire les animations 3D");
-  button.title = lite ? "Animations réduites — cliquer pour les réactiver" : "Réduire les animations 3D";
+  btn.setAttribute("aria-pressed", String(lite));
+  btn.title = lite ? "Activer les animations 3D" : "Réduire les animations 3D";
+  btn.setAttribute("aria-label", lite ? "Activer les animations 3D" : "Réduire les animations 3D");
 }
 
-function setMotion(lite, memoriser = true) {
-  document.documentElement.dataset.motion = lite ? "lite" : "full";
-  if (memoriser) {
-    try { localStorage.setItem(motionKey, lite ? "lite" : "full"); } catch { /* choix non stocké */ }
-  }
-  syncMotionButton();
-  window.dispatchEvent(new CustomEvent("begy:motion", { detail: { lite } }));
-}
-
-function initMotionPreference() {
-  let choix = null;
-  try { choix = localStorage.getItem(motionKey); } catch { /* stockage indisponible */ }
-  if (choix === "lite" || choix === "full") {
-    document.documentElement.dataset.motion = choix;
-  } else {
-    const memoire = Number(navigator.deviceMemory) || 8;
-    const coeurs = Number(navigator.hardwareConcurrency) || 8;
-    const economie = Boolean(navigator.connection && navigator.connection.saveData);
-    const modeste = economie || memoire <= 4 || coeurs <= 4;
-    document.documentElement.dataset.motion = modeste ? "lite" : "full";
-  }
-  syncMotionButton();
-}
-
-$("motion-toggle")?.addEventListener("click", () => setMotion(!motionLite()));
-
-/* -------------------------------------------------------------------------
-   Relief 3D : inclinaison douce des cartes et badges sous le pointeur.
-   Délégation d'événements : les cartes recréées (filtres, recherche) sont
-   inclinées sans avoir à réattacher quoi que ce soit. Souris fine seulement.
-   ------------------------------------------------------------------------- */
-
-function initTilt() {
-  const pointeurFin = window.matchMedia("(hover: hover) and (pointer: fine)");
-  let actif = null;
-  let frame = 0;
-  let dernier = null;
-
-  const autorise = () => pointeurFin.matches && !reduceMotion.matches && !motionLite();
-
-  function reinitialiser(element) {
-    if (!element) return;
-    element.classList.remove("is-tilting");
-    element.style.removeProperty("--rx");
-    element.style.removeProperty("--ry");
-    element.style.removeProperty("--mx");
-    element.style.removeProperty("--my");
-  }
-
-  function appliquer() {
-    frame = 0;
-    const element = actif;
-    const evenement = dernier;
-    if (!element || !evenement) return;
-    const rect = element.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const px = Math.min(1, Math.max(0, (evenement.clientX - rect.left) / rect.width));
-    const py = Math.min(1, Math.max(0, (evenement.clientY - rect.top) / rect.height));
-    const max = Math.min(14, Math.max(2, Number(element.dataset.tiltMax) || 8));
-    element.style.setProperty("--rx", ((0.5 - py) * max * 2).toFixed(2) + "deg");
-    element.style.setProperty("--ry", ((px - 0.5) * max * 2).toFixed(2) + "deg");
-    element.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
-    element.style.setProperty("--my", (py * 100).toFixed(1) + "%");
-  }
-
-  function sortir() {
-    reinitialiser(actif);
-    actif = null;
-    dernier = null;
-  }
-
-  document.addEventListener("pointermove", (evenement) => {
-    if (!autorise()) return;
-    const cible = evenement.target instanceof Element ? evenement.target.closest("[data-tilt]") : null;
-    if (cible !== actif) {
-      reinitialiser(actif);
-      actif = cible;
-      if (actif) actif.classList.add("is-tilting");
-    }
-    if (!actif) return;
-    dernier = evenement;
-    if (!frame) frame = requestAnimationFrame(appliquer);
-  }, { passive: true });
-
-  document.documentElement.addEventListener("pointerleave", sortir, { passive: true });
-  window.addEventListener("blur", sortir);
-  document.addEventListener("pointerdown", (evenement) => {
-    if (evenement.pointerType !== "mouse") sortir();
-  }, { passive: true });
-  reduceMotion.addEventListener?.("change", sortir);
-  window.addEventListener("begy:motion", sortir);
-}
-
-/* -------------------------------------------------------------------------
-   Navigation, progression, révélations
-   ------------------------------------------------------------------------- */
-
-/* Les sections vides sont masquées (Compétences, Expérimentations) : leurs
-   liens de navigation et la numérotation doivent suivre ce qui est visible. */
-function syncSectionLinks() {
-  const sections = [...document.querySelectorAll("main > section[id]")];
-  for (const link of document.querySelectorAll(".main-nav a[href^='#'], .mobile-menu a[href^='#']")) {
-    const target = document.getElementById(link.getAttribute("href").slice(1));
-    link.hidden = Boolean(target && target.tagName === "SECTION" && target.hidden);
-  }
-  const mobileLinks = [...document.querySelectorAll(".mobile-menu nav a")].filter((link) => !link.hidden);
-  mobileLinks.forEach((link, index) => {
-    const number = link.querySelector("span");
-    if (number) number.textContent = String(index + 1).padStart(2, "0");
+/* --------------------------------------------------------------------------
+   THÈME (sombre/clair)
+   -------------------------------------------------------------------------- */
+function initTheme() {
+  const btn = $("#theme-toggle");
+  if (!btn) return;
+  btn.addEventListener("click", () => {
+    const dark = document.documentElement.getAttribute("data-theme") !== "light";
+    document.documentElement.setAttribute("data-theme", dark ? "light" : "dark");
+    localStorage.setItem("begy-theme", dark ? "light" : "dark");
+    syncThemeButton();
   });
-  let number = 0;
-  sections.filter((section) => !section.hidden).forEach((section) => {
-    const label = section.querySelector(".index");
-    const text = label?.textContent || "";
-    if (!label || !/^\s*\d+\s*\/\s*/.test(text)) return;
-    number += 1;
-    label.textContent = text.replace(/^\s*\d+\s*\/\s*/, String(number).padStart(2, "0") + " / ");
-  });
+  syncThemeButton();
+}
+function syncThemeButton() {
+  const btn = $("#theme-toggle");
+  if (!btn) return;
+  const dark = document.documentElement.getAttribute("data-theme") !== "light";
+  btn.setAttribute("aria-pressed", String(dark));
+  btn.title = dark ? "Thème clair" : "Thème sombre";
 }
 
+/* --------------------------------------------------------------------------
+   NAVIGATION, SCROLL, RÉVÉLATIONS
+   -------------------------------------------------------------------------- */
 function initNavigation() {
-  const button = $("menu-toggle");
-  const menu = $("mobile-menu");
-  const close = () => {
-    if (!menu || menu.hidden) return;
-    menu.hidden = true;
-    button?.setAttribute("aria-expanded", "false");
-    button?.setAttribute("aria-label", "Ouvrir le menu");
-  };
-  button?.addEventListener("click", () => {
-    const open = menu.hidden;
-    menu.hidden = !open;
-    button.setAttribute("aria-expanded", String(open));
-    button.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu");
-    if (open) menu.querySelector("a")?.focus();
-  });
-  menu?.querySelectorAll("a").forEach((link) => link.addEventListener("click", close));
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") close();
-  });
-  document.addEventListener("click", (event) => {
-    if (!menu || menu.hidden) return;
-    if (menu.contains(event.target) || button?.contains(event.target)) return;
-    close();
-  });
-  window.matchMedia("(min-width: 1025px)").addEventListener("change", (event) => {
-    if (event.matches) close();
-  });
+  const navLinks = document.querySelectorAll(".main-nav a, .mobile-menu a");
+  navLinks.forEach(a => a.addEventListener("click", () => closeMobileMenu()));
+
+  const menuBtn = $("#menu-toggle");
+  const mobileMenu = $("#mobile-menu");
+  if (menuBtn && mobileMenu) {
+    menuBtn.addEventListener("click", () => {
+      const open = mobileMenu.hidden;
+      mobileMenu.hidden = !open;
+      menuBtn.setAttribute("aria-expanded", String(open));
+    });
+  }
+}
+function closeMobileMenu() {
+  const mobileMenu = $("#mobile-menu");
+  const menuBtn = $("#menu-toggle");
+  if (mobileMenu && !mobileMenu.hidden) {
+    mobileMenu.hidden = true;
+    menuBtn?.setAttribute("aria-expanded", "false");
+  }
 }
 
 function initScrollUi() {
-  const bar = $("scroll-progress");
-  let pending = false;
-  const update = () => {
-    pending = false;
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    const value = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-    bar?.style.setProperty("--progress", value.toFixed(4));
-  };
-  window.addEventListener("scroll", () => {
-    if (pending) return;
-    pending = true;
-    requestAnimationFrame(update);
-  }, { passive: true });
-  update();
+  const progress = $("#scroll-progress");
+  const hero = document.querySelector(".hero");
+  const sections = document.querySelectorAll("section[id]");
+  const navLinks = document.querySelectorAll(".main-nav a");
 
-  const reveal = document.querySelectorAll("[data-reveal]");
-  if (!("IntersectionObserver" in window)) {
-    reveal.forEach((el) => el.classList.add("is-in"));
-    return;
+  function onScroll() {
+    const scrollTop = window.scrollY;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    if (progress) progress.style.width = docHeight > 0 ? (scrollTop / docHeight * 100) + "%" : "0%";
+
+    // Active link
+    let current = "";
+    sections.forEach(sec => {
+      const top = sec.offsetTop - 100;
+      const bottom = top + sec.offsetHeight;
+      if (scrollTop >= top && scrollTop < bottom) current = sec.id;
+    });
+    navLinks.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + current));
   }
-  const io = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) {
-        entry.target.classList.add("is-in");
-        io.unobserve(entry.target);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  // IntersectionObserver pour révélations
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add("is-in");
+        obs.unobserve(e.target);
       }
-    }
-  }, { rootMargin: "0px 0px -10% 0px", threshold: 0.08 });
-  reveal.forEach((el) => io.observe(el));
-
-  const links = [...document.querySelectorAll(".main-nav a[href^='#']")];
-  const byId = new Map();
-  for (const link of links) {
-    const section = document.getElementById(link.getAttribute("href").slice(1));
-    if (section) byId.set(section.id, { link, section });
-  }
-  if (!("IntersectionObserver" in window) || !byId.size) return;
-  const spy = new IntersectionObserver((entries) => {
-    const visible = entries.filter((entry) => entry.isIntersecting)
-      .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-    if (!visible) return;
-    for (const { link } of byId.values()) link.classList.remove("is-active");
-    byId.get(visible.target.id)?.link.classList.add("is-active");
-  }, { rootMargin: "-30% 0px -55% 0px", threshold: [0.01, 0.2] });
-  for (const { section } of byId.values()) spy.observe(section);
+    });
+  }, { threshold: 0.1, rootMargin: "0px 0px -50px 0px" });
+  document.querySelectorAll("[data-reveal]").forEach(el => obs.observe(el));
 }
 
+/* --------------------------------------------------------------------------
+   HORLOGE LOCALE (Europe/Paris)
+   -------------------------------------------------------------------------- */
 function initClock() {
-  const el = $("local-time");
-  if (!el) return;
-  const format = () => {
+  const target = $("#local-time");
+  function tick() {
+    if (!target) return;
     const now = new Date();
-    let text = "";
     try {
-      text = new Intl.DateTimeFormat("fr-FR", {
-        timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit",
+      target.textContent = new Intl.DateTimeFormat("fr-FR", {
+        timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit"
       }).format(now);
     } catch {
-      // Navigateur sans données de fuseau : heure locale plutôt qu'un « --:-- ».
-      text = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+      target.textContent = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
     }
-    el.textContent = text;
-    el.title = "Heure locale (Europe/Paris) : " + now.toLocaleString("fr-FR");
-  };
-  format();
-  setInterval(format, 15000);
+  }
+  tick();
+  setInterval(tick, 15000);
+  // Année dans le footer
+  const yearEl = $("#foot-year");
+  if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 }
 
-/* -------------------------------------------------------------------------
-   Projets
-   ------------------------------------------------------------------------- */
+/* --------------------------------------------------------------------------
+   RELIEF 3D (TILT) — Délégation unique sur [data-tilt]
+   -------------------------------------------------------------------------- */
+function initTilt() {
+  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+  let activeEl = null;
+  let raf = 0;
+  let lastEvent = null;
 
+  const enabled = () => finePointer.matches && !reduceMotionMQ.matches && !motionLite();
+
+  function reset(el) {
+    if (!el) return;
+    el.classList.remove("is-tilting");
+    el.style.removeProperty("--rx");
+    el.style.removeProperty("--ry");
+    el.style.removeProperty("--mx");
+    el.style.removeProperty("--my");
+  }
+
+  function apply() {
+    raf = 0;
+    if (!activeEl || !lastEvent) return;
+    const rect = activeEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const px = clamp((lastEvent.clientX - rect.left) / rect.width, 0, 1);
+    const py = clamp((lastEvent.clientY - rect.top) / rect.height, 0, 1);
+    const max = clamp(Number(activeEl.dataset.tiltMax) || 8, 2, 14);
+    activeEl.style.setProperty("--rx", ((0.5 - py) * max * 2).toFixed(2) + "deg");
+    activeEl.style.setProperty("--ry", ((px - 0.5) * max * 2).toFixed(2) + "deg");
+    activeEl.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
+    activeEl.style.setProperty("--my", (py * 100).toFixed(1) + "%");
+  }
+
+  document.addEventListener("pointermove", e => {
+    if (!enabled()) return;
+    const target = e.target.closest("[data-tilt]");
+    if (target !== activeEl) {
+      reset(activeEl);
+      activeEl = target;
+      if (activeEl) activeEl.classList.add("is-tilting");
+    }
+    if (!activeEl) return;
+    lastEvent = e;
+    if (!raf) raf = requestAnimationFrame(apply);
+  }, { passive: true });
+
+  document.addEventListener("pointerleave", () => { reset(activeEl); activeEl = null; lastEvent = null; });
+  document.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") { reset(activeEl); activeEl = null; } });
+  reduceMotionMQ.addEventListener?.("change", () => { reset(activeEl); activeEl = null; });
+  window.addEventListener("begy:motion", () => { if (motionLite()) { reset(activeEl); activeEl = null; } });
+}
+
+/* --------------------------------------------------------------------------
+   MODALES — Ouverture/Fermeture animée, focus trap, Échap, ancre URL
+   -------------------------------------------------------------------------- */
+let lastDetailTrigger = null;
+let lastLightboxTrigger = null;
+
+function annulerFermeture(dialog) {
+  if (!dialog || !dialog._closing) return;
+  clearTimeout(dialog._closing.timer);
+  dialog.removeEventListener("animationend", dialog._closing.onEnd);
+  dialog._closing = null;
+  dialog.classList.remove("is-closing");
+  delete dialog.dataset.closing;
+}
+
+function openDialog(dialog) {
+  if (!dialog) return;
+  annulerFermeture(dialog);
+  document.body.classList.add("dialog-open");
+  dialog.showModal();
+  dialog.querySelector("[autofocus]")?.focus();
+}
+
+function closeDialog(dialog) {
+  if (!dialog || !dialog.open) return;
+  annulerFermeture(dialog);
+  dialog.classList.add("is-closing");
+  dialog.dataset.closing = "true";
+  const onEnd = () => {
+    dialog.close();
+    document.body.classList.remove("dialog-open");
+    if (dialog.id === "showcase-detail" && location.hash.startsWith("#projet-")) {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+    if (dialog.id === "lightbox") lastLightboxTrigger?.focus();
+    if (dialog.id === "showcase-detail") lastDetailTrigger?.focus();
+  };
+  dialog._closing = { timer: setTimeout(onEnd, 260), onEnd };
+  dialog.addEventListener("animationend", onEnd, { once: true });
+}
+
+function initDialogs() {
+  for (const id of ["showcase-detail", "lightbox"]) {
+    const dialog = $(id);
+    if (!dialog) continue;
+    dialog.addEventListener("click", e => { if (e.target === dialog) closeDialog(dialog); });
+    dialog.addEventListener("cancel", e => { e.preventDefault(); closeDialog(dialog); }); // Échap
+    dialog.querySelector(".dialog-close")?.addEventListener("click", () => closeDialog(dialog));
+  }
+}
+
+/* --------------------------------------------------------------------------
+   PROJETS — Cartes avec scène 3D, filtres, modale détail (onglets Detail/Code)
+   -------------------------------------------------------------------------- */
 function projectCard(project, index) {
   const card = h("article", {
     class: "project-card",
@@ -673,23 +471,22 @@ function projectCard(project, index) {
     "data-tilt-max": "7",
     style: `--k:${index}`,
   });
+
+  // Couverture : scène 3D miniature (canvas) + fallback
   const cover = h("div", { class: "project-cover-wrap" });
-  if (project.coverUrl) {
-    const img = h("img", {
-      class: "project-cover", src: project.coverUrl,
-      alt: "Aperçu du projet " + project.title,
-      loading: "lazy", decoding: "async", fetchpriority: "low",
-    });
-    img.addEventListener("error", () => {
-      img.remove();
-      cover.prepend(h("span", { class: "project-cover-fallback", "aria-hidden": "true", text: monogram(project.title) }));
-    }, { once: true });
-    cover.append(img);
-  } else {
-    cover.append(h("span", { class: "project-cover-fallback", "aria-hidden": "true", text: monogram(project.title) }));
-  }
+  const canvas = h("canvas", {
+    class: "project-canvas",
+    "aria-hidden": "true",
+    "data-scene-preset": project.scene3d?.preset || "geometry-lab",
+  });
+  cover.append(canvas);
+
+  // Badge "À la une"
   if (project.pinned) cover.append(h("span", { class: "cover-flag", text: "À la une" }));
 
+  card.append(cover);
+
+  // Corps de la carte
   const body = h("div", { class: "project-body" });
   body.append(h("div", { class: "project-badges" },
     h("span", { class: "badge badge-accent", text: TYPE_LABELS[project.type] }),
@@ -697,41 +494,73 @@ function projectCard(project, index) {
   ));
   body.append(h("h3", { class: "project-title", text: project.title }));
   if (project.summary) body.append(h("p", { class: "project-summary", text: project.summary }));
-  if (project.tags.length) {
+  if (project.tags?.length) {
     const shown = project.tags.slice(0, 4);
     body.append(h("ul", { class: "project-tags" },
-      shown.map((tag) => h("li", { text: tag })),
-      project.tags.length > shown.length
-        ? h("li", { class: "tag-more", text: "+" + (project.tags.length - shown.length) })
-        : null
+      shown.map(tag => h("li", { text: tag })),
+      project.tags.length > shown.length ? h("li", { class: "tag-more", text: "+" + (project.tags.length - shown.length) }) : null
     ));
   }
 
+  // Pied : liens + bouton détail
   const foot = h("div", { class: "project-foot" });
   const links = h("div", { class: "project-links" });
-  for (const [key, url] of Object.entries(project.links)) {
+  for (const [key, url] of Object.entries(project.links || {})) {
     links.append(h("a", {
       href: url, target: "_blank", rel: "noopener noreferrer",
-      text: LINK_LABELS[key] + " ↗", "aria-label": project.title + " — " + LINK_LABELS[key],
+      text: LINK_LABELS[key] + " ↗",
+      "aria-label": project.title + " — " + LINK_LABELS[key],
     }));
   }
   foot.append(links);
-  const detail = h("button", { type: "button", class: "detail-btn", text: "Détails", "aria-haspopup": "dialog", "aria-controls": "showcase-detail" });
-  detail.addEventListener("click", () => openProject(project, detail));
-  foot.append(detail);
+
+  const detailBtn = h("button", {
+    type: "button", class: "detail-btn", text: "Détails",
+    "aria-haspopup": "dialog", "aria-controls": "showcase-detail",
+  });
+  detailBtn.addEventListener("click", () => openProject(project, detailBtn));
+  foot.append(detailBtn);
   body.append(foot);
-  card.append(cover, body);
+  card.append(body);
+
+  // Initialise la scène 3D de cette carte (après insertion dans le DOM)
+  setTimeout(() => initCardSceneForCard(card, project), 0);
+
   return card;
 }
 
+// Map projectId -> controller pour nettoyage
+const cardSceneControllers = new Map();
+
+async function initCardSceneForCard(card, project) {
+  if (motionLite() || reduceMotionMQ.matches) return;
+  const canvas = card.querySelector(".project-canvas");
+  if (!canvas) return;
+  try {
+    const { initCardScene } = await import("./scene3d.js");
+    const controller = initCardScene(canvas, project);
+    if (controller) cardSceneControllers.set(project.id, controller);
+  } catch (e) {
+    console.warn("Card scene init failed:", e.message);
+    canvas.hidden = true;
+  }
+}
+
+function destroyCardScene(projectId) {
+  const ctrl = cardSceneControllers.get(projectId);
+  if (ctrl) { ctrl.destroy?.(); cardSceneControllers.delete(projectId); }
+}
+
 function renderProjects() {
-  const grid = $("showcase-grid");
-  const filters = $("showcase-filters");
-  const count = $("projects-count");
-  const empty = $("projects-empty");
+  const grid = $("#showcase-grid");
+  const filters = $("#showcase-filters");
+  const count = $("#projects-count");
+  const empty = $("#projects-empty");
   if (!grid) return;
+
   const shell = grid.parentElement;
   clearNotice(shell);
+
   if (state.errors.showcase) {
     showNotice(shell,
       state.projects.length
@@ -739,6 +568,7 @@ function renderProjects() {
         : "Impossible de charger la vitrine pour le moment.",
       reload, grid);
   }
+
   if (count) {
     count.textContent = state.projects.length ? String(state.projects.length) : (state.errors.showcase ? "n/d" : "0");
     count.title = state.errors.showcase ? "Donnée en direct indisponible" : "";
@@ -757,234 +587,312 @@ function renderProjects() {
           : " La vitrine se remplit. Les projets arrivent bientôt."
       );
     }
-    renderHeroProjects();
     return;
   }
+
   grid.hidden = false;
   if (empty) empty.hidden = true;
 
-  const types = ["code", "impression3d", "simulation", "autre"].filter((type) => state.projects.some((p) => p.type === type));
+  // Filtres par type
+  const types = ["code", "impression3d", "simulation", "autre"]
+    .filter(t => state.projects.some(p => p.type === t));
   if (filters) {
     filters.textContent = "";
     const showFilters = types.length > 1;
     filters.hidden = !showFilters;
     if (showFilters) {
-      const options = [["tous", "Tout"], ...types.map((type) => [type, TYPE_LABELS[type]])];
+      const options = [["tous", "Tout"], ...types.map(t => [t, TYPE_LABELS[t]])];
       for (const [value, label] of options) {
-        const button = h("button", {
+        const btn = h("button", {
           type: "button", class: "showcase-filter", text: label,
           "aria-pressed": String(state.filter === value),
         });
-        button.addEventListener("click", () => {
+        btn.addEventListener("click", () => {
           state.filter = value;
-          filters.querySelectorAll(".showcase-filter").forEach((btn) => btn.setAttribute("aria-pressed", String(btn === button)));
+          filters.querySelectorAll(".showcase-filter")
+            .forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
           paintGrid();
         });
-        filters.append(button);
+        filters.append(btn);
       }
     }
   }
   if (!types.includes(state.filter) && state.filter !== "tous") state.filter = "tous";
+
   paintGrid();
 
   function paintGrid() {
-    const visible = state.projects.filter((p) => state.filter === "tous" || p.type === state.filter);
+    // Nettoie les scènes des cartes qui vont être retirées
+    const visible = state.projects.filter(p => state.filter === "tous" || p.type === state.filter);
+    const oldIds = new Set(Array.from(cardSceneControllers.keys()));
+    const newIds = new Set(visible.map(p => p.id));
+    for (const id of oldIds) if (!newIds.has(id)) destroyCardScene(id);
+
     grid.textContent = "";
     grid.classList.remove("is-filtering");
-    void grid.offsetWidth;
+    void grid.offsetWidth; // force reflow pour animation
     grid.classList.add("is-filtering");
-    visible.forEach((project, index) => grid.append(projectCard(project, index)));
+    visible.forEach((p, i) => grid.append(projectCard(p, i)));
   }
-  renderHeroProjects();
 }
 
-function renderHeroProjects() {
-  const list = $("hero-projects");
-  if (!list) return;
-  list.textContent = "";
-  if (!state.projects.length) {
-    list.append(h("li", {
-      class: "console-empty",
-      text: state.errors.showcase ? "Vitrine indisponible pour le moment." : "La vitrine arrive bientôt.",
-    }));
-    return;
-  }
-  state.projects.slice(0, 4).forEach((project, index) => {
-    const link = h("a", {
-      href: project.links.github || project.links.site || "#projets",
-      ...(project.links.github || project.links.site ? { target: "_blank", rel: "noopener noreferrer" } : {}),
-    },
-      h("span", { class: "row-index", text: String(index + 1).padStart(2, "0") }),
-      h("span", { class: "row-title", text: project.title }),
-      h("span", { class: "row-status " + project.status, "aria-hidden": "true" })
-    );
-    list.append(h("li", {}, link));
-  });
-}
-
-let lastDetailTrigger = null;
-let lastLightboxTrigger = null;
-
-function projectSlug(project) {
-  const base = String(project.title || project.id || "")
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return base || "projet";
-}
-
+/* --------------------------------------------------------------------------
+   MODALE DÉTAIL PROJET — Onglets: Détail | Code | Galerie
+   -------------------------------------------------------------------------- */
 function openProject(project, trigger) {
-  const dialog = $("showcase-detail");
-  const body = $("detail-body");
+  const dialog = $("#showcase-detail");
+  const body = $("#detail-body");
   if (!dialog || !body) return;
   lastDetailTrigger = trigger || null;
+
   body.textContent = "";
-  body.append(h("div", { class: "project-badges" },
-    h("span", { class: "badge badge-accent", text: TYPE_LABELS[project.type] }),
-    h("span", { class: "badge", text: STATUS_LABELS[project.status] })
-  ));
-  body.append(h("h3", { class: "detail-title", id: "detail-title", text: project.title }));
-  if (project.summary) body.append(h("p", { class: "detail-summary", text: project.summary }));
-  const text = project.description || project.summary;
-  if (text) {
-    text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
-      .forEach((paragraph) => body.append(h("p", { class: "detail-text", text: paragraph })));
-  }
-  if (project.images.length) {
-    body.append(h("div", { class: "detail-gallery" },
-      project.images.map((src) => h("img", { src, alt: "Image du projet " + project.title, loading: "lazy" }))
-    ));
-  }
-  if (project.tags.length) {
-    body.append(h("div", { class: "detail-meta" },
-      project.tags.map((tag) => h("span", { class: "chip", text: tag }))
-    ));
-  }
-  const links = Object.entries(project.links);
-  if (links.length) {
-    body.append(h("div", { class: "detail-links" },
-      links.map(([key, url]) => h("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: LINK_LABELS[key] + " ↗" }))
-    ));
-  }
+  body.setAttribute("data-project-id", project.id);
+
+  // Barre d'onglets
+  const tabs = h("div", { class: "detail-tabs", role: "tablist" });
+  const panels = h("div", { class: "detail-panels" });
+
+  const tabConfigs = [
+    { id: "detail", label: "Détail", icon: "📋", render: () => renderDetailPanel(project) },
+    { id: "code", label: "Code", icon: "💻", render: () => renderCodePanel(project) },
+    { id: "gallery", label: "Galerie", icon: "🖼️", render: () => renderGalleryPanel(project) },
+  ].filter(t => {
+    if (t.id === "code") return project.codeSnippets?.length > 0;
+    if (t.id === "gallery") return project.images?.length > 0;
+    return true;
+  });
+
+  tabConfigs.forEach((tab, i) => {
+    const btn = h("button", {
+      type: "button", role: "tab", class: "detail-tab" + (i === 0 ? " active" : ""),
+      id: "tab-" + tab.id, "aria-controls": "panel-" + tab.id,
+      "aria-selected": i === 0 ? "true" : "false", tabindex: i === 0 ? "0" : "-1",
+      dataset: { tab: tab.id },
+    }, h("span", { class: "tab-icon", "aria-hidden": "true", text: tab.icon }), tab.label);
+    btn.addEventListener("click", () => switchTab(tab.id));
+    tabs.append(btn);
+
+    const panel = h("div", {
+      role: "tabpanel", id: "panel-" + tab.id,
+      class: "detail-panel" + (i === 0 ? " active" : ""),
+      "aria-labelledby": "tab-" + tab.id,
+      hidden: i !== 0,
+    });
+    panel.append(tab.render());
+    panels.append(panel);
+  });
+
+  body.append(tabs, panels);
+
+  // Initialise la scène 3D plein écran dans la modale (onglet Détail)
+  setTimeout(() => initModalSceneForProject(project), 0);
+
   openDialog(dialog);
   const hash = "#projet-" + projectSlug(project);
   if (location.hash !== hash) history.replaceState(null, "", hash);
 }
 
+function switchTab(tabId) {
+  const dialog = $("#showcase-detail");
+  if (!dialog) return;
+  dialog.querySelectorAll(".detail-tab").forEach(btn => {
+    const active = btn.dataset.tab === tabId;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+    btn.tabIndex = active ? 0 : -1;
+  });
+  dialog.querySelectorAll(".detail-panel").forEach(panel => {
+    const active = panel.id === "panel-" + tabId;
+    panel.classList.toggle("active", active);
+    panel.hidden = !active;
+  });
+  // Lance la scène 3D si on passe sur l'onglet Détail
+  if (tabId === "detail") {
+    const projectId = dialog.querySelector(".detail-body")?.dataset.projectId;
+    const project = state.projects.find(p => p.id === projectId);
+    if (project) setTimeout(() => initModalSceneForProject(project), 0);
+  }
+}
+
+function renderDetailPanel(project) {
+  const wrap = h("div", { class: "detail-content" });
+  wrap.append(h("div", { class: "project-badges" },
+    h("span", { class: "badge badge-accent", text: TYPE_LABELS[project.type] }),
+    h("span", { class: "badge", text: STATUS_LABELS[project.status] })
+  ));
+  wrap.append(h("h3", { class: "detail-title", text: project.title }));
+  if (project.tagline) wrap.append(h("p", { class: "detail-tagline", text: project.tagline }));
+  if (project.summary) wrap.append(h("p", { class: "detail-summary", text: project.summary }));
+
+  const text = project.description || project.summary;
+  if (text) {
+    text.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+      .forEach(p => wrap.append(h("p", { class: "detail-text", text: p })));
+  }
+
+  if (project.tags?.length) {
+    wrap.append(h("div", { class: "detail-meta" },
+      project.tags.map(tag => h("span", { class: "chip", text: tag }))
+    ));
+  }
+
+  const links = Object.entries(project.links || {});
+  if (links.length) {
+    wrap.append(h("div", { class: "detail-links" },
+      links.map(([key, url]) => h("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: LINK_LABELS[key] + " ↗" }))
+    ));
+  }
+  return wrap;
+}
+
+function renderCodePanel(project) {
+  const wrap = h("div", { class: "detail-content code-panel" });
+  if (!project.codeSnippets?.length) {
+    wrap.append(h("p", { class: "empty-state", text: "Aucun extrait de code pour ce projet." }));
+    return wrap;
+  }
+
+  project.codeSnippets.forEach((snippet, idx) => {
+    const section = h("div", { class: "code-snippet" });
+    section.append(h("h4", { class: "snippet-label", text: snippet.label }));
+
+    const toolbar = h("div", { class: "snippet-toolbar" });
+    toolbar.append(h("span", { class: "snippet-lang", text: snippet.language }));
+    const copyBtn = h("button", {
+      type: "button", class: "btn-quiet copy-btn", text: "Copier",
+      "aria-label": "Copier l'extrait : " + snippet.label,
+      dataset: { snippet: idx },
+    });
+    copyBtn.addEventListener("click", () => copySnippet(snippet.code, copyBtn));
+    toolbar.append(copyBtn);
+    section.append(toolbar);
+
+    const pre = h("pre", { class: "snippet-code" });
+    const code = h("code", { class: "language-" + snippet.language, text: snippet.code });
+    pre.append(code);
+    section.append(pre);
+
+    wrap.append(section);
+  });
+
+  // Coloration syntaxique légère (Pas de dépendance externe)
+  setTimeout(highlightAll, 0);
+  return wrap;
+}
+
+function renderGalleryPanel(project) {
+  const wrap = h("div", { class: "detail-content gallery-panel" });
+  if (!project.images?.length) {
+    wrap.append(h("p", { class: "empty-state", text: "Aucune image pour ce projet." }));
+    return wrap;
+  }
+  const grid = h("div", { class: "detail-gallery" });
+  project.images.forEach(src => {
+    const img = h("img", { src, alt: "Image du projet " + project.title, loading: "lazy" });
+    img.addEventListener("click", () => openLightbox(src, project.title));
+    grid.append(img);
+  });
+  wrap.append(grid);
+  return wrap;
+}
+
+/** Coloration syntaxique minimaliste (sans dépendance) */
+function highlightAll() {
+  document.querySelectorAll(".snippet-code code").forEach(el => {
+    if (el.dataset.highlighted) return;
+    el.dataset.highlighted = "true";
+    const lang = el.className.match(/language-(\w+)/)?.[1] || "";
+    el.innerHTML = highlight(el.textContent, lang);
+  });
+}
+
+/** Highlighter ultra-léger pour JS/Python/CSS/HTML/JSON */
+function highlight(code, lang) {
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const kw = {
+    js: ["const","let","var","function","return","if","else","for","while","async","await","try","catch","import","export","from","class","extends","new","this","super","null","undefined","true","false"],
+    py: ["def","class","return","if","elif","else","for","while","try","except","finally","with","as","import","from","async","await","lambda","yield","raise","assert","pass","break","continue","in","is","not","and","or","None","True","False","self"],
+    css: ["color","background","border","margin","padding","display","flex","grid","position","top","left","width","height","font","text"],
+  }[lang] || [];
+  const kwRe = new RegExp("\\b(" + kw.join("|") + ")\\b", "g");
+  const strRe = /("([^"\\]|\\.)*"|'([^'\\]|\\.)*')/g;
+  const comRe = lang === "py" ? /#.*$/gm : /\/\/.*$|\/\*[\s\S]*?\*\//gm;
+  const numRe = /\b\d+(\.\d+)?\b/g;
+
+  let html = esc(code);
+  html = html.replace(comRe, m => `<span class="tok-comment">${esc(m)}</span>`);
+  html = html.replace(strRe, m => `<span class="tok-string">${esc(m)}</span>`);
+  html = html.replace(kwRe, m => `<span class="tok-keyword">${esc(m)}</span>`);
+  html = html.replace(numRe, m => `<span class="tok-number">${esc(m)}</span>`);
+  return html;
+}
+
+/** Copie dans le presse-papiers + feedback visuel */
+async function copySnippet(code, btn) {
+  try {
+    await navigator.clipboard.writeText(code);
+    const old = btn.textContent;
+    btn.textContent = "Copié !";
+    btn.classList.add("copied");
+    setTimeout(() => { btn.textContent = old; btn.classList.remove("copied"); }, 1500);
+  } catch {
+    btn.textContent = "Erreur";
+    setTimeout(() => btn.textContent = "Copier", 1500);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   SCÈNE 3D MODALE — Initialise/détruit selon le projet affiché
+   -------------------------------------------------------------------------- */
+let currentModalProjectId = null;
+
+async function initModalSceneForProject(project) {
+  if (motionLite() || reduceMotionMQ.matches) return;
+  const canvas = $("#modal-canvas");
+  if (!canvas) return;
+
+  // Détruit l'ancienne si projet différent
+  if (currentModalProjectId && currentModalProjectId !== project.id) {
+    state.sceneModal?.destroy?.();
+    state.sceneModal = null;
+  }
+  currentModalProjectId = project.id;
+
+  try {
+    const { initModalScene } = await import("./scene3d.js");
+    state.sceneModal = initModalScene(canvas, project);
+  } catch (e) {
+    console.warn("Modal scene init failed:", e.message);
+    canvas.hidden = true;
+  }
+}
+
+function projectSlug(project) {
+  return String(project.title || project.id || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "projet";
+}
+
 function openProjectFromHash() {
   const match = /^#projet-(.+)$/.exec(location.hash);
   if (!match) return false;
-  const project = state.projects.find((entry) => projectSlug(entry) === match[1]);
+  const project = state.projects.find(p => projectSlug(p) === match[1]);
   if (!project) return false;
   openProject(project, null);
   return true;
 }
 
-function annulerFermeture(dialog) {
-  if (!dialog || !dialog._fermeture) return;
-  clearTimeout(dialog._fermeture.minuteur);
-  dialog.removeEventListener("animationend", dialog._fermeture.surFin);
-  dialog._fermeture = null;
-  dialog.classList.remove("is-closing");
-  delete dialog.dataset.closing;
-}
-
-function openDialog(dialog) {
-  if (!dialog) return;
-  // Une réouverture pendant l'animation de sortie annule la fermeture.
-  annulerFermeture(dialog);
-  document.body.classList.add("dialog-open");
-  if (typeof dialog.showModal === "function") {
-    if (!dialog.open) dialog.showModal();
-  } else {
-    dialog.setAttribute("open", "");
-  }
-}
-
-function closeDialog(dialog) {
-  if (!dialog || !dialog.open) return;
-
-  const finaliser = () => {
-    if (typeof dialog.close === "function") dialog.close();
-    else dialog.removeAttribute("open");
-    document.body.classList.remove("dialog-open");
-    if (dialog.id === "showcase-detail") {
-      if (location.hash.startsWith("#projet-")) history.replaceState(null, "", location.pathname + location.search);
-      if (lastDetailTrigger) {
-        lastDetailTrigger.focus();
-        lastDetailTrigger = null;
-      }
-    } else if (dialog.id === "lightbox" && lastLightboxTrigger) {
-      lastLightboxTrigger.focus();
-      lastLightboxTrigger = null;
-    }
-  };
-
-  // Mouvement réduit ou mode léger : fermeture immédiate, sans animation.
-  if (reduceMotion.matches || motionLite() || dialog.dataset.closing) {
-    if (dialog.dataset.closing) return;
-    finaliser();
-    return;
-  }
-
-  dialog.dataset.closing = "1";
-  dialog.classList.add("is-closing");
-  const surFin = (evenement) => {
-    if (evenement.target === dialog) terminer();
-  };
-  const terminer = () => {
-    annulerFermeture(dialog);
-    finaliser();
-  };
-  dialog._fermeture = { surFin, minuteur: setTimeout(terminer, 260) };
-  dialog.addEventListener("animationend", surFin);
-}
-
-function initDialogs() {
-  for (const id of ["showcase-detail", "lightbox"]) {
-    const dialog = $(id);
-    if (!dialog) continue;
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog) closeDialog(dialog);
-    });
-    dialog.addEventListener("cancel", (event) => {
-      // Échap : passer par closeDialog pour rendre le focus et retirer l'ancre.
-      event.preventDefault();
-      closeDialog(dialog);
-    });
-    dialog.addEventListener("close", () => {
-      document.body.classList.remove("dialog-open");
-      if (dialog.id === "showcase-detail" && location.hash.startsWith("#projet-")) {
-        history.replaceState(null, "", location.pathname + location.search);
-      }
-    });
-    dialog.querySelector(".dialog-close")?.addEventListener("click", () => closeDialog(dialog));
-  }
-}
-
-/* -------------------------------------------------------------------------
-   Compétences
-   ------------------------------------------------------------------------- */
-
-function accountLabel(slug) {
-  return state.classes.find((entry) => entry.slug === slug)?.name
-    || FALLBACK_GROUPS.find(([value]) => value === slug)?.[1]
-    || "Autre";
-}
-
+/* --------------------------------------------------------------------------
+   COMPÉTENCES — Reliées aux projets réels (pas de barre décorative)
+   -------------------------------------------------------------------------- */
 function renderSkills() {
-  const section = $("competences");
-  const grid = $("competences-grid");
+  const section = $("#competences");
+  const grid = $("#competences-grid");
   if (!section || !grid) return;
-  // Chaque technologie est reliée aux projets réels qui l'utilisent : le nom
-  // du projet ouvre son détail, aucune compétence n'est affichée sans preuve.
-  // data.js fournit seulement les libellés propres et le rangement par domaine.
+
   const techs = new Map();
   for (const project of state.projects) {
-    for (const tag of project.tags) {
-      // GitHub renvoie « JavaScript » en langage et « javascript » en topic :
-      // on fusionne sans tenir compte de la casse pour ne pas compter deux fois.
+    for (const tag of project.tags || []) {
       const key = tag.toLocaleLowerCase("fr");
       if (!techs.has(key)) techs.set(key, { label: SKILL_LABELS[key] || tag, projects: [] });
       const entry = techs.get(key);
@@ -992,211 +900,139 @@ function renderSkills() {
     }
   }
 
-  const trier = (a, b) => b.projects.length - a.projects.length || a.label.localeCompare(b.label, "fr");
-  const classesVues = new Set();
-  const groupes = SKILL_CATEGORIES.map((categorie) => {
+  const sortEntries = (a, b) => b.projects.length - a.projects.length || a.label.localeCompare(b.label, "fr");
+  const seen = new Set();
+  const groups = SKILL_CATEGORIES.map(cat => {
     const entries = [];
-    for (const [key, valeur] of techs) {
-      if (!categorie.tags.includes(key)) continue;
-      classesVues.add(key);
-      entries.push(valeur);
+    for (const [key, val] of techs) {
+      if (!cat.tags.includes(key)) continue;
+      seen.add(key);
+      entries.push(val);
     }
-    return { ...categorie, entries: entries.sort(trier) };
-  }).filter((groupe) => groupe.entries.length > 0);
+    return { ...cat, entries: entries.sort(sortEntries) };
+  }).filter(g => g.entries.length > 0);
 
-  // Les tags inconnus restent visibles, mais dans une colonne « Autres ».
-  const autres = [...techs.entries()]
-    .filter(([key]) => !classesVues.has(key))
-    .map(([, valeur]) => valeur)
-    .sort(trier);
-  if (autres.length) groupes.push({ id: "autres", name: "Autres outils", entries: autres });
+  const others = [...techs.entries()]
+    .filter(([k]) => !seen.has(k))
+    .map(([, v]) => v)
+    .sort(sortEntries);
+  if (others.length) groups.push({ id: "autres", name: "Autres outils", entries: others });
 
   grid.textContent = "";
-  for (const groupe of groupes) {
+  for (const group of groups) {
     grid.append(h("div", {
       class: "competence-col",
-      "data-tilt": "",
-      "data-tilt-max": "5",
+      "data-tilt": "", "data-tilt-max": "5",
     },
-      h("h3", { text: groupe.name }),
+      h("h3", { text: group.name }),
       h("ul", { class: "competence-list" },
-        groupe.entries.map(({ label, projects }) => h("li", {},
+        group.entries.map(({ label, projects }) => h("li", {},
           h("span", { text: label }),
           h("span", { class: "competence-count", text: String(projects.length) }),
           h("ul", { class: "competence-projects" },
-            projects.map((project) => {
-              const button = h("button", {
+            projects.map(project => {
+              const btn = h("button", {
                 type: "button", class: "competence-project", text: project.title,
                 "aria-label": "Voir le projet " + project.title,
               });
-              button.addEventListener("click", () => openProject(project, button));
-              return h("li", {}, button);
+              btn.addEventListener("click", () => openProject(project, btn));
+              return h("li", {}, btn);
             })
           )
         ))
       )
     ));
   }
-  section.hidden = groupes.length === 0;
+  section.hidden = groups.length === 0;
 }
 
-/* -------------------------------------------------------------------------
-   Expérimentations
-   ------------------------------------------------------------------------- */
-
+/* --------------------------------------------------------------------------
+   EXPÉRIMENTATIONS — Galerie d'images réelles (API ou repli local)
+   -------------------------------------------------------------------------- */
 function renderGallery() {
-  const section = $("experimentations");
-  const grid = $("experiences-grid");
-  const count = $("experiences-count");
+  const section = $("#experimentations");
+  const grid = $("#experiences-grid");
+  const count = $("#experiences-count");
   if (!section || !grid) return;
-  const shell = grid.parentElement;
-  clearNotice(shell);
+
+  clearNotice(section);
   if (state.errors.gallery) {
-    showNotice(shell, "Expérimentations en direct indisponibles : planches d’atelier locales affichées.", reload, grid);
+    showNotice(section, "Galerie en direct indisponible : images locales affichées.", reload, grid);
   }
+
   if (count) {
-    count.textContent = state.gallery.length ? String(state.gallery.length) : (state.errors.gallery ? "n/d" : "0");
-    count.title = state.errors.gallery ? "Donnée en direct indisponible" : "";
+    count.textContent = state.gallery?.length ? String(state.gallery.length) : (state.errors.gallery ? "n/d" : "0");
   }
-  // Une erreur reste visible : on ne la cache pas en masquant la section.
-  section.hidden = state.gallery.length === 0 && !state.errors.gallery;
+
+  // La section reste visible même si vide (repli local dans loadAll)
   grid.textContent = "";
-  state.gallery.forEach((item) => {
+  (state.gallery || []).forEach(item => {
     const fig = h("figure", {
       class: "gallery-card", tabindex: "0", role: "button",
       "aria-haspopup": "dialog", "aria-controls": "lightbox",
       "aria-label": "Agrandir : " + (item.caption || "expérimentation"),
       "data-tilt": "", "data-tilt-max": "4",
     });
-    fig.append(h("img", { src: item.imageUrl, alt: item.caption || "Expérimentation de l’atelier", loading: "lazy", decoding: "async" }));
+    fig.append(h("img", { src: item.imageUrl, alt: item.caption || "Expérimentation", loading: "lazy", decoding: "async" }));
     fig.append(h("figcaption", { text: item.caption || "Sans légende" }));
-    const open = () => {
-      const lightbox = $("lightbox");
-      const img = $("lightbox-img");
-      const caption = $("lightbox-caption");
-      if (!lightbox || !img) return;
-      lastLightboxTrigger = fig;
-      img.src = item.imageUrl;
-      img.alt = item.caption || "Expérimentation";
-      if (caption) caption.textContent = item.caption || "";
-      openDialog(lightbox);
-    };
-    fig.addEventListener("click", open);
-    fig.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); }
-    });
+    fig.addEventListener("click", () => openLightbox(item.imageUrl, item.caption));
+    fig.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLightbox(item.imageUrl, item.caption); } });
     grid.append(fig);
   });
 }
 
-/* -------------------------------------------------------------------------
-   Comptes
-   ------------------------------------------------------------------------- */
+function openLightbox(src, caption) {
+  const dialog = $("#lightbox");
+  const img = $("#lightbox-img");
+  const cap = $("#lightbox-caption");
+  if (!dialog || !img) return;
+  lastLightboxTrigger = document.activeElement;
+  img.src = src;
+  img.alt = caption || "Expérimentation";
+  if (cap) cap.textContent = caption || "";
+  openDialog(dialog);
+}
 
+/* --------------------------------------------------------------------------
+   COMPTES — Onglets catégorie, recherche, preview
+   -------------------------------------------------------------------------- */
 const accountState = { slug: null, key: null, visible: [] };
 
-function accountKey(account) {
-  return account.platform + "\n" + account.username + "\n" + account.url;
+function accountLabel(slug) {
+  return state.classes.find(c => c.slug === slug)?.name
+    || (({ reseaux: "Réseaux", jeux: "Jeux", dev: "Dev" })[slug] || "Autre");
 }
 
-function renderAccountThumb(account) {
-  if (account.image?.url) {
-    return h("img", {
-      class: "mono-letter account-mono", src: account.image.url, alt: "",
-      loading: "lazy", "aria-hidden": "true",
-      style: `object-fit:cover;object-position:${account.image.focusX || 50}% ${account.image.focusY || 50}%`,
-    });
+function renderAccountsUi() {
+  const search = $("#accounts-search");
+  const filter = $("#account-filter");
+  if (filter) {
+    filter.addEventListener("input", e => renderAccounts(e.target.value));
   }
-  return h("span", { class: "mono-letter account-mono", "aria-hidden": "true", text: monogram(account.platform) });
+  renderAccounts("");
 }
 
-function renderPreview(account) {
-  const preview = $("class-preview");
-  if (!preview) return;
-  preview.textContent = "";
-  if (!account) {
-    preview.append(h("p", { class: "accounts-empty", text: "Choisis une catégorie puis un lien." }));
-    return;
+function orderedGroups(accounts) {
+  const order = ["reseaux", "jeux", "dev", "autre"];
+  const groups = new Map();
+  for (const acc of accounts) {
+    const g = groups.get(acc.category) || [];
+    g.push(acc);
+    groups.set(acc.category, g);
   }
-  const media = h("div", { class: "class-preview-media" }, renderAccountThumb(account));
-  preview.append(media);
-  const body = h("div", { class: "class-preview-body" },
-    h("p", { class: "eyebrow", text: accountLabel(account.category) }),
-    h("h3", { text: account.platform, title: account.platform }),
-    h("p", { class: "class-preview-user", text: account.username, title: account.username })
-  );
-  body.append(h("a", {
-    class: "btn btn-ghost", href: account.url, target: "_blank", rel: "noopener noreferrer",
-    text: "Ouvrir le lien ↗", "aria-label": "Ouvrir " + account.platform + " (" + account.username + ")",
-  }));
-  preview.append(body);
-}
-
-function selectAccount(account) {
-  accountState.key = account ? accountKey(account) : null;
-  document.querySelectorAll(".class-link").forEach((link) => {
-    if (link.dataset.accountKey === accountState.key) link.setAttribute("aria-current", "true");
-    else link.removeAttribute("aria-current");
-  });
-  renderPreview(account);
-}
-
-function renderClassLinks() {
-  const list = $("class-links");
-  if (!list) return;
-  list.textContent = "";
-  const inClass = accountState.visible.filter((account) => account.category === accountState.slug);
-  for (const account of inClass) {
-    const link = h("a", {
-      class: "class-link", href: account.url, target: "_blank", rel: "noopener noreferrer",
-      dataset: { accountKey: accountKey(account) },
-      "aria-label": account.platform + " — " + account.username,
-    },
-      h("span", { class: "class-link-platform", text: account.platform }),
-      h("span", { class: "class-link-user", text: account.username })
-    );
-    link.addEventListener("mouseenter", () => selectAccount(account));
-    link.addEventListener("focus", () => selectAccount(account));
-    list.append(h("li", {}, link));
-  }
-  const current = inClass.find((account) => accountKey(account) === accountState.key) || inClass[0] || null;
-  selectAccount(current);
-  const preview = $("class-preview");
-  if (preview && accountState.slug) preview.setAttribute("aria-labelledby", "class-tab-" + accountState.slug);
-}
-
-function selectClass(slug) {
-  accountState.slug = slug;
-  accountState.key = null;
-  document.querySelectorAll(".class-tab").forEach((tab) => {
-    const selected = tab.dataset.classSlug === slug;
-    tab.setAttribute("aria-selected", String(selected));
-    tab.tabIndex = selected ? 0 : -1;
-  });
-  const preview = $("class-preview");
-  if (preview && slug) preview.setAttribute("aria-labelledby", "class-tab-" + slug);
-  renderClassLinks();
-}
-
-function orderedGroups(visible) {
-  const groups = [];
-  for (const cls of state.classes) {
-    if (visible.some((account) => account.category === cls.slug)) groups.push([cls.slug, cls.name]);
-  }
-  for (const group of FALLBACK_GROUPS) {
-    if (!groups.some((entry) => entry[0] === group[0]) && visible.some((account) => account.category === group[0])) groups.push(group);
-  }
-  return groups;
+  return order.map(slug => [slug, groups.get(slug)]).filter(([, arr]) => arr?.length);
 }
 
 function renderAccounts(filter = "") {
-  const tabs = $("class-tabs");
-  const list = $("class-links");
-  const preview = $("class-preview");
+  const tabs = $("#class-tabs");
+  const list = $("#class-links");
+  const preview = $("#class-preview");
   if (!tabs || !list || !preview) return;
+
   const panel = tabs.closest(".accounts-panel");
   const body = tabs.parentElement.querySelector(".class-body");
   clearNotice(panel);
+
   if (state.errors.accounts) {
     showNotice(panel,
       state.accounts.length
@@ -1204,268 +1040,252 @@ function renderAccounts(filter = "") {
         : "Impossible de charger les comptes pour le moment.",
       reload, body);
   }
+
   const needle = String(filter || "").trim().toLowerCase();
-  accountState.visible = state.accounts.filter((account) => {
+  accountState.visible = state.accounts.filter(acc => {
     if (!needle) return true;
-    return (account.platform + " " + account.username + " " + accountLabel(account.category)).toLowerCase().includes(needle);
+    return (acc.platform + " " + acc.username + " " + accountLabel(acc.category)).toLowerCase().includes(needle);
   });
+
   tabs.textContent = "";
   list.textContent = "";
   preview.textContent = "";
+
   if (!accountState.visible.length) {
     accountState.slug = null;
-    preview.append(h("p", {
-      class: "accounts-empty",
-      text: state.errors.accounts
-        ? "Comptes indisponibles pour le moment."
-        : state.accounts.length
-          ? "Aucun compte ne correspond à la recherche."
-          : "Les comptes publics apparaîtront ici.",
+    preview.append(h("p", { class: "accounts-empty", text:
+      state.errors.accounts ? "Comptes indisponibles pour le moment."
+      : state.accounts.length ? "Aucun compte ne correspond à la recherche."
+      : "Les comptes publics apparaîtront ici."
     }));
     return;
   }
+
   const groups = orderedGroups(accountState.visible);
   if (!groups.some(([slug]) => slug === accountState.slug)) {
     accountState.slug = groups[0][0];
     accountState.key = null;
   }
-  groups.forEach(([slug, name], index) => {
-    const count = accountState.visible.filter((account) => account.category === slug).length;
+
+  groups.forEach(([slug, name], idx) => {
+    const count = accountState.visible.filter(a => a.category === slug).length;
     const tab = h("button", {
       type: "button", class: "class-tab", role: "tab",
-      id: "class-tab-" + slug,
-      "aria-controls": "class-preview",
+      id: "class-tab-" + slug, "aria-controls": "class-preview",
       dataset: { classSlug: slug },
       "aria-selected": String(slug === accountState.slug),
       tabindex: slug === accountState.slug ? "0" : "-1",
     }, name, h("span", { class: "class-count", text: String(count) }));
     tab.addEventListener("focus", () => selectClass(slug));
     tab.addEventListener("click", () => selectClass(slug));
-    tab.addEventListener("keydown", (event) => {
+    tab.addEventListener("keydown", e => {
       let next = null;
-      if (event.key === "ArrowRight") next = (index + 1) % groups.length;
-      else if (event.key === "ArrowLeft") next = (index - 1 + groups.length) % groups.length;
-      else if (event.key === "Home") next = 0;
-      else if (event.key === "End") next = groups.length - 1;
-      if (next == null) return;
-      event.preventDefault();
-      selectClass(groups[next][0]);
-      tabs.querySelectorAll(".class-tab")[next]?.focus();
+      if (e.key === "ArrowRight") next = (idx + 1) % groups.length;
+      else if (e.key === "ArrowLeft") next = (idx - 1 + groups.length) % groups.length;
+      if (next !== null) {
+        e.preventDefault();
+        selectClass(groups[next][0]);
+        tabs.querySelector("#class-tab-" + groups[next][0])?.focus();
+      }
     });
     tabs.append(tab);
   });
+
   renderClassLinks();
+  selectClass(accountState.slug);
 }
 
-function renderAccountsUi() {
-  const search = $("accounts-search");
-  const filter = $("account-filter");
-
-  // La recherche reste visible quel que soit le nombre de comptes : elle
-  // filtre immédiatement le premier écran, même avec trois ou six liens.
-  if (search) search.hidden = false;
-  if (filter && !filter.dataset.bound) {
-    filter.dataset.bound = "1";
-    filter.addEventListener("input", () => renderAccounts(filter.value));
-  }
-  renderAccounts(filter?.value || "");
+function selectClass(slug) {
+  if (!slug) return;
+  accountState.slug = slug;
+  document.querySelectorAll(".class-tab").forEach(btn => {
+    const active = btn.dataset.classSlug === slug;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+    btn.tabIndex = active ? 0 : -1;
+  });
+  renderClassLinks();
+  renderPreview();
 }
 
-/* -------------------------------------------------------------------------
-   À propos : fiche et texte dérivé (chiffres réels)
-   ------------------------------------------------------------------------- */
+function renderClassLinks() {
+  const list = $("#class-links");
+  if (!list) return;
+  list.textContent = "";
+  const accounts = accountState.visible.filter(a => a.category === accountState.slug);
+  accounts.forEach((acc, idx) => {
+    const link = h("a", {
+      class: "class-link", href: acc.url, target: "_blank", rel: "noopener noreferrer",
+      "aria-label": acc.platform + " — " + acc.username,
+      dataset: { accountKey: acc.platform + "\n" + acc.username + "\n" + acc.url },
+    },
+      h("span", { class: "class-link-icon", "aria-hidden": "true", text: acc.platform.charAt(0) }),
+      h("span", { class: "class-link-user", text: acc.username })
+    );
+    link.addEventListener("focus", () => selectAccount(acc));
+    link.addEventListener("click", () => selectAccount(acc));
+    list.append(link);
+  });
+}
 
+function selectAccount(acc) {
+  const key = acc.platform + "\n" + acc.username + "\n" + acc.url;
+  if (accountState.key === key) return;
+  accountState.key = key;
+  document.querySelectorAll(".class-link").forEach(l => l.classList.toggle("active", l.dataset.accountKey === key));
+  renderPreview(acc);
+}
+
+function renderPreview(acc) {
+  const preview = $("#class-preview");
+  if (!preview) return;
+  preview.textContent = "";
+  const target = acc || accountState.visible.find(a => a.category === accountState.slug);
+  if (!target) return;
+  preview.append(
+    h("p", { class: "preview-platform", text: target.platform }),
+    h("p", { class: "preview-username", text: target.username }),
+    h("a", { class: "btn-quiet preview-open", href: target.url, target: "_blank", rel: "noopener noreferrer", text: "Ouvrir le lien ↗" })
+  );
+}
+
+/* --------------------------------------------------------------------------
+   À PROPOS — Fiche technique dynamisée depuis data.js
+   -------------------------------------------------------------------------- */
 function renderAbout() {
-  const sheet = $("sheet");
-  const platforms = new Set(state.accounts.map((account) => account.platform.toLowerCase())).size;
-  if (sheet) {
-    sheet.textContent = "";
-    const rows = [
-      ["Pseudo", CONFIG.githubUsername || "BEGY02300"],
-      ["Lieu", $("loc")?.textContent || CONFIG.location || "France"],
-      ["Plateformes", String(platforms)],
-    ];
-    for (const [label, value] of rows) {
-      sheet.append(h("dt", { text: label }), h("dd", { text: value }));
-    }
+  const sheet = $("#sheet");
+  if (!sheet) return;
+  sheet.textContent = "";
+  const stats = [
+    ["Projets publiés", state.projects.length],
+    ["Technologies utilisées", new Set(state.projects.flatMap(p => p.tags || [])).size],
+    ["Comptes publics", state.accounts.length],
+    ["Années d'activité", new Date().getFullYear() - 2020],
+  ];
+  for (const [label, value] of stats) {
+    sheet.append(h("dt", { text: label }), h("dd", { text: String(value) }));
   }
+  const aboutText = $("#about-text");
+  if (aboutText) aboutText.textContent = SITE_META.tagline;
+  const aboutCopy = $("#about-copy");
+  if (aboutCopy) aboutCopy.textContent = "Je construis des projets qui vont du web au Python, et du modèle 3D à l'objet imprimé. Le fil conducteur : comprendre en fabriquant, mesurer, puis recommencer.";
 }
 
-/* -------------------------------------------------------------------------
-   Présence Discord (Lanyard via API publique, 30 s, pause onglet caché)
-   ------------------------------------------------------------------------- */
-
+/* --------------------------------------------------------------------------
+   PRÉSENCE DISCORD — Polling + visibilité
+   -------------------------------------------------------------------------- */
 const PRESENCE_STATUS = {
-  online: ["ok", "En ligne"],
-  idle: ["warn", "Absent"],
-  dnd: ["bad", "Ne pas déranger"],
-  offline: ["off", "Hors ligne"],
+  online: { label: "En ligne", class: "ok" },
+  idle: { label: "Absent", class: "warn" },
+  dnd: { label: "Ne pas déranger", class: "bad" },
+  offline: { label: "Hors ligne", class: "" },
+  streaming: { label: "En direct", class: "ok" },
 };
 
 function presenceData(payload) {
-  if (payload?.manual?.text) {
-    let sub = "";
-    if (payload.manual.until) {
-      const until = new Date(payload.manual.until);
-      if (!Number.isNaN(until.getTime())) {
-        sub = "jusqu’à " + until.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-      }
-    }
-    return { state: "off", label: "Statut manuel", main: payload.manual.text, sub };
-  }
-  const current = payload?.presence;
-  if (!current) return null;
-  const status = PRESENCE_STATUS[current.status];
-  if (!status) return null;
-  let main = status[1];
-  let sub = "Discord";
-  if (current.spotify && (current.spotify.title || current.spotify.artist)) {
-    sub = [current.spotify.title, current.spotify.artist].filter(Boolean).join(" · ");
-  }
-  if (current.game?.name) main = current.game.name;
-  return { state: status[0], label: status[1], main, sub };
+  if (!payload?.discord) return { text: "Discord non connecté", class: "", activity: null };
+  const d = payload.discord;
+  const status = PRESENCE_STATUS[d.status] || PRESENCE_STATUS.offline;
+  const activity = d.activities?.[0] ? `${d.activities[0].name}` : null;
+  return { text: status.label, class: status.class, activity };
 }
 
 function paintPresence(payload) {
-  const wrap = $("presence");
-  const text = $("presence-text");
-  const live = $("console-live");
-  const header = $("header-status");
+  const wrap = $("#presence");
+  const text = $("#presence-text");
+  const dot = $("#console-live-dot");
+  const live = $("#console-live");
   if (!wrap || !text) return;
   const data = presenceData(payload);
-  if (!data) {
-    wrap.dataset.state = "off";
-    wrap.removeAttribute("title");
-    text.textContent = "Statut indisponible pour le moment.";
-    if (live) live.hidden = true;
-    if (header) header.hidden = true;
-    return;
-  }
-  wrap.dataset.state = data.state;
-  wrap.title = data.label;
-  text.textContent = "";
-  text.append(h("span", { class: "main", text: data.main }));
-  if (data.sub) text.append(h("span", { class: "sub", text: data.sub }));
-  // Le point et le libellé suivent le statut réel : rien n'est affiché en vert
-  // quand l'API ne répond pas.
-  const dotClass = "status-dot" + (data.state === "off" ? "" : " " + data.state);
-  if (live) {
-    // « en direct » n'a de sens que pour un statut vivant (pas hors ligne/manuel).
-    live.hidden = data.state === "off";
-    const dot = $("console-live-dot");
-    if (dot) dot.className = dotClass;
-  }
-  if (header) {
-    header.hidden = false;
-    header.title = "Statut Discord : " + data.label;
-    const dot = $("header-status-dot");
-    if (dot) dot.className = dotClass;
-    const label = $("header-status-text");
-    if (label) label.textContent = data.label;
-  }
+  wrap.dataset.state = data.class || "offline";
+  text.textContent = data.activity ? data.activity : data.text;
+  if (dot) dot.className = "status-dot " + (data.class || "");
+  if (live) live.hidden = !data.activity;
 }
 
 async function loadPresence() {
-  if (document.hidden) return;
   try {
-    paintPresence(await getJson("/api/public/presence"));
-  } catch {
-    paintPresence(null);
-  }
+    const data = await getJson("/api/public/presence");
+    paintPresence(data);
+  } catch { paintPresence({}); }
 }
 
-/* -------------------------------------------------------------------------
-   Scène 3D du hero : Three.js n'est téléchargé qu'après le premier rendu.
-   ------------------------------------------------------------------------- */
-
-let sceneHero = null;
-let sceneDemandee = false;
-
-async function chargerScene3D() {
-  if (sceneDemandee || reduceMotion.matches || motionLite()) return;
-  const canvas = $("hero-canvas");
+/* --------------------------------------------------------------------------
+   SCÈNE 3D HERO — Chargement différé après premier rendu
+   -------------------------------------------------------------------------- */
+async function loadHeroScene() {
+  if (motionLite() || reduceMotionMQ.matches) return;
+  const canvas = $("#hero-canvas");
   if (!canvas) return;
-  sceneDemandee = true;
   try {
-    const module = await import("./scene3d.js");
-    sceneHero = module.initHeroScene(canvas);
-    if (!sceneHero) canvas.hidden = true;
-  } catch (erreur) {
-    console.warn("Scène 3D indisponible :", erreur.message);
+    const { initHeroScene } = await import("./scene3d.js");
+    state.sceneHero = initHeroScene(canvas);
+    if (!state.sceneHero) canvas.hidden = true;
+  } catch (e) {
+    console.warn("Hero scene failed:", e.message);
     canvas.hidden = true;
   }
 }
 
-function activerScene(actif) {
-  if (!actif) {
-    sceneHero?.setEnabled(false);
-    return;
-  }
-  if (sceneHero) sceneHero.setEnabled(true);
-  else chargerScene3D();
-}
+/* --------------------------------------------------------------------------
+   DÉMARRAGE
+   -------------------------------------------------------------------------- */
+function boot() {
+  // 1. Thème, horloge, mouvement — avant tout rendu
+  initTheme();
+  initClock();
+  initMotionPreference();
 
-window.addEventListener("begy:motion", (evenement) => activerScene(!evenement.detail.lite));
-reduceMotion.addEventListener?.("change", (evenement) => {
-  if (evenement.matches) activerScene(false);
-  else if (!motionLite()) activerScene(true);
-});
+  // 2. Repli local immédiat (data.js) — premier écran complet
+  state.projects = fallbackProjects();
+  const fbAcc = fallbackAccounts();
+  state.accounts = fbAcc.accounts;
+  state.classes = fbAcc.classes;
 
-/* -------------------------------------------------------------------------
-   Démarrage
-   ------------------------------------------------------------------------- */
-
-initMotionPreference();
-initNavigation();
-initScrollUi();
-initClock();
-initDialogs();
-initTilt();
-
-function renderAll() {
-  applyProfile();
+  // 3. Rendu initial (projets, compétences, comptes, à propos)
   renderProjects();
   renderSkills();
-  renderGallery();
   renderAccountsUi();
   renderAbout();
   syncSectionLinks();
-}
+  initDialogs();
+  initNavigation();
+  initScrollUi();
+  initTilt();
 
-/* 1. Premier écran : les tableaux de data.js sont peints immédiatement.
-      Aucun « Chargement… », aucun compteur « — », même si le réseau traîne. */
-state.projects = fallbackProjects();
-const repliLocal = fallbackAccounts();
-state.accounts = repliLocal.accounts;
-state.classes = repliLocal.classes;
-state.gallery = fallbackGallery();
-renderAll();
-openProjectFromHash();
-
-/* 2. La scène 3D se charge après le premier rendu, quand le navigateur respire. */
-if ("requestIdleCallback" in window) {
-  requestIdleCallback(() => chargerScene3D(), { timeout: 1200 });
-} else {
-  setTimeout(() => chargerScene3D(), 500);
-}
-
-/* 3. Le statut Discord est indépendant du reste : il se met à jour tout seul. */
-loadPresence();
-setInterval(() => { if (!document.hidden) loadPresence(); }, 30000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) loadPresence(); });
-
-/* 4. Réseau : les API publiques remplacent le repli dès qu'elles répondent. */
-try {
-  await loadAll();
-} catch (error) {
-  console.warn("Chargement partiel :", error.message);
-}
-renderAll();
-openProjectFromHash();
-
-window.addEventListener("hashchange", () => {
-  if (!openProjectFromHash()) {
-    const dialog = $("showcase-detail");
-    if (dialog?.open) closeDialog(dialog);
+  // 4. Scène 3D hero en différé (quand le navigateur respire)
+  if ("requestIdleCallback" in window) {
+    requestIdleCallback(loadHeroScene, { timeout: 1200 });
+  } else {
+    setTimeout(loadHeroScene, 500);
   }
-});
+
+  // 5. Présence Discord (indépendant)
+  loadPresence();
+  setInterval(() => { if (!document.hidden) loadPresence(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) loadPresence(); });
+
+  // 6. Réseau : APIs remplacent le repli
+  loadAll().catch(e => console.warn("Partial load:", e.message));
+
+  // 7. Ancre URL projet
+  openProjectFromHash();
+  window.addEventListener("hashchange", openProjectFromHash);
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", boot);
+} else {
+  boot();
+}
+
+/* --------------------------------------------------------------------------
+   UTILITAIRES PARTAGÉS
+   -------------------------------------------------------------------------- */
+function syncSectionLinks() {
+  // Met à jour les compteurs dans la navigation si présents
+  const projectsCount = $("#projects-count");
+  if (projectsCount) projectsCount.textContent = String(state.projects.length);
+}
+
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
