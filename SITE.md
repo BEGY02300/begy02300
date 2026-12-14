@@ -214,4 +214,5 @@ begy-dashboard --remote`. Ne jamais pousser ni déployer sans validation explici
 - Mode léger : bouton d'en-tête, choix mémorisé, détection appareil modeste (`saveData`, mémoire/CPU) ; `prefers-reduced-motion` reste prioritaire. La scène 3D se charge en différé (`requestIdleCallback`).
 - Placeholders supprimés (heure Paris, compteurs, vitrine, présence), espaces collés corrigés, fermeture animée des modales, recherche de comptes toujours disponible.
 - Expérimentations toujours visibles : galerie vide ou API en erreur → planches locales `assets/lab/*.svg` et images `assets/profile/`.
-- Vérifications : 87/87 tests unitaires, `check-site` 60/60 (360 → 2560 px, 2 thèmes, 3D et repli), `phase6-e2e` 26/26 sur D1 locale fraîche. Rien n'a été poussé ni déployé.
+- Vérifications : 87/87 tests unitaires, `check-site` 60/60 (360 → 2560 px, 2 thèmes, 3D et repli), `phase6-e2e` 26/26 sur D1 locale fraîche.
+- Déployé le 14/12/2026 sur `main` (commit `025dede`, run `49392223236`). Production `https://begy02300-8dv.pages.dev/` vérifiée : scène 3D active en 1440 et 390 px, comptes et recherche fonctionnels, modales ouvrables/fermables, 0 erreur console, 0 débordement.
