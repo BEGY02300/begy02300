@@ -137,7 +137,7 @@ try {
     display: document.fonts.check('16px "Big Shoulders Display"'),
     body: document.fonts.check('16px "Hanken Grotesk"'),
     mono: document.fonts.check('16px "JetBrains Mono"'),
-    aliasFont: getComputedStyle(document.getElementById("alias")).fontFamily,
+    aliasFont: getComputedStyle(document.querySelector(".hero-wordmark .wm-letter")).fontFamily,
   }));
   check("polices latines auto-hébergées chargées", fonts.loaded && fonts.display && fonts.body && fonts.mono, fonts.aliasFont);
 
@@ -145,16 +145,18 @@ try {
   check("page /wrapped/ accessible", wrapped.ok() && (await wrapped.text()).includes("Wrapped"));
 
   const hero = await page.evaluate(() => {
-    const alias = document.getElementById("alias");
-    const range = document.createRange();
-    range.selectNodeContents(alias);
+    const mark = document.querySelector(".hero-wordmark");
+    const rect = mark.getBoundingClientRect();
     return {
-      text: Math.round(range.getBoundingClientRect().width),
-      box: alias.clientWidth,
+      text: Math.round(rect.width),
+      box: Math.round(mark.parentElement.getBoundingClientRect().width),
+      height: Math.round(rect.height),
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
   });
-  check("titre BEGY02300 contenu", hero.text <= hero.box + 1 && hero.overflow <= 0, `texte=${hero.text}px boîte=${hero.box}px`);
+  check("wordmark BEGY02300 rendu et contenu",
+    hero.text > 100 && hero.text <= hero.box + 1 && hero.height > 40 && hero.overflow <= 0,
+    `largeur=${hero.text}px boîte=${hero.box}px hauteur=${hero.height}px`);
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check("pas de débordement horizontal", overflow <= 0, `overflow=${overflow}`);
@@ -242,7 +244,7 @@ try {
 
   // Zones tactiles : contrôles interactifs du site ≥ 40 px.
   const targets = await page.evaluate(() => {
-    const selectors = [".main-nav a", ".icon-btn", ".btn", ".class-tab", ".class-link", ".project-links a", ".detail-btn", ".showcase-filter", ".footer-row a", ".about-extra", ".console-links a"];
+    const selectors = [".main-nav a", ".icon-btn", ".btn", ".class-tab", ".class-link", ".project-links a", ".detail-btn", ".showcase-filter", ".footer-row a", ".about-extra"];
     const bad = [];
     for (const selector of selectors) {
       for (const el of document.querySelectorAll(selector)) {
@@ -289,12 +291,10 @@ try {
       check(`responsive ${w} ${theme} sans débordement`, of <= 0 && errs.length === 0, `overflow=${of}${errs.length ? " erreurs=" + errs[0] : ""}`);
       if (w === 360 && theme === "dark") {
         const fit = await p.evaluate(() => {
-          const alias = document.getElementById("alias");
-          const range = document.createRange();
-          range.selectNodeContents(alias);
-          return { text: Math.round(range.getBoundingClientRect().width), box: alias.clientWidth };
+          const mark = document.querySelector(".hero-wordmark");
+          return { text: Math.round(mark.getBoundingClientRect().width), box: Math.round(mark.parentElement.getBoundingClientRect().width) };
         });
-        check("titre BEGY02300 contenu à 360", fit.text <= fit.box + 1, `texte=${fit.text}px boîte=${fit.box}px`);
+        check("wordmark BEGY02300 contenu à 360", fit.text <= fit.box + 1 && fit.text > 50, `largeur=${fit.text}px boîte=${fit.box}px`);
       }
       await ctx.close();
     }
@@ -322,9 +322,9 @@ try {
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   }));
   check("repli data.js : projets complets hors API",
-    fallback.cards >= 5 && fallback.titles.includes("GitHub-Desk"), `cartes=${fallback.cards}`);
+    fallback.cards >= 4 && fallback.titles.includes("GitHub-Desk") && fallback.titles.includes("termux-data-widget"), `cartes=${fallback.cards}`);
   check("expérimentations visibles même sans galerie D1",
-    fallback.gallery >= 5 && fallback.galleryHidden === false, `pièces=${fallback.gallery}`);
+    fallback.gallery >= 4 && fallback.galleryHidden === false, `pièces=${fallback.gallery}`);
   check("compétences visibles en repli", fallback.skills > 0, `colonnes=${fallback.skills}`);
   check("aucun lien de navigation masqué",
     fallback.hiddenNav.length === 0 && fallback.hiddenMobile.length === 0,

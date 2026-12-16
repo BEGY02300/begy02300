@@ -1,26 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="t">
-  <title id="t">Planche 01 — volumes, arêtes et orbites</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="pv-title">
+  <title id="pv-title">Planche 01 — volumes, arêtes et orbites</title>
   <defs>
-    <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
+    <pattern id="pv-grid" width="60" height="60" patternUnits="userSpaceOnUse">
       <path d="M60 0H0V60" fill="none" stroke="#22d3ee" stroke-opacity=".09" stroke-width="1"/>
     </pattern>
-    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+    <radialGradient id="pv-halo" cx="50%" cy="50%" r="50%">
       <stop offset="0" stop-color="#22d3ee" stop-opacity=".22"/>
       <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="pv-bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#060a10"/>
       <stop offset="1" stop-color="#0b1520"/>
     </linearGradient>
   </defs>
-  <rect width="1200" height="900" fill="url(#bg)"/>
-  <rect width="1200" height="900" fill="url(#grid)"/>
-  <circle cx="600" cy="450" r="380" fill="url(#halo)"/>
+  <!-- Planche inlinée dans la page : classes et ids préfixés « pv- » pour ne
+       jamais entrer en collision avec le reste du site. -->
+  <style>
+    .pv-orbit-a { animation: pv-spin 90s linear infinite; transform-box: fill-box; transform-origin: center; }
+    .pv-orbit-b { animation: pv-spin 140s linear infinite reverse; transform-box: fill-box; transform-origin: center; }
+    .pv-dash { animation: pv-dash 26s linear infinite; }
+    .pv-glow { animation: pv-breath 8s ease-in-out infinite; }
+    .pv-node { animation: pv-node 4.2s ease-in-out infinite; }
+    .pv-node:nth-of-type(2n) { animation-delay: -1.4s; }
+    .pv-node:nth-of-type(3n) { animation-delay: -2.7s; }
+    @keyframes pv-spin { to { transform: rotate(360deg); } }
+    @keyframes pv-dash { to { stroke-dashoffset: -120; } }
+    @keyframes pv-breath { 50% { opacity: .55; } }
+    @keyframes pv-node { 50% { opacity: .4; } }
+    @media (prefers-reduced-motion: reduce) {
+      .pv-orbit-a, .pv-orbit-b, .pv-dash, .pv-glow, .pv-node { animation: none; }
+    }
+  </style>
+  <rect width="1200" height="900" fill="url(#pv-bg)"/>
+  <rect width="1200" height="900" fill="url(#pv-grid)"/>
+  <circle class="pv-glow" cx="600" cy="450" r="380" fill="url(#pv-halo)"/>
   <!-- Orbites -->
   <g fill="none" stroke="#22d3ee">
-    <ellipse cx="600" cy="450" rx="420" ry="150" transform="rotate(-18 600 450)" stroke-opacity=".28" stroke-width="1.5"/>
-    <ellipse cx="600" cy="450" rx="370" ry="120" transform="rotate(34 600 450)" stroke-opacity=".18" stroke-width="1"/>
-    <circle cx="600" cy="450" r="275" stroke-opacity=".14" stroke-dasharray="3 9"/>
+    <g class="pv-orbit-a"><ellipse cx="600" cy="450" rx="420" ry="150" transform="rotate(-18 600 450)" stroke-opacity=".28" stroke-width="1.5"/></g>
+    <g class="pv-orbit-b"><ellipse cx="600" cy="450" rx="370" ry="120" transform="rotate(34 600 450)" stroke-opacity=".18" stroke-width="1"/></g>
+    <circle class="pv-dash" cx="600" cy="450" r="275" stroke-opacity=".14" stroke-dasharray="3 9"/>
   </g>
   <!-- Volume wireframe : octaèdre étiré -->
   <g fill="none" stroke="#edf3f8" stroke-width="2.2" stroke-linejoin="round">
@@ -30,14 +48,14 @@
     <path d="M330 440 L505 360 M870 440 L695 360 M330 440 L505 540 M870 440 L695 540" stroke-opacity=".45"/>
   </g>
   <g fill="#22d3ee">
-    <circle cx="600" cy="150" r="7"/>
-    <circle cx="330" cy="440" r="6"/>
-    <circle cx="870" cy="440" r="6"/>
-    <circle cx="600" cy="750" r="7"/>
-    <circle cx="505" cy="360" r="3.5" fill-opacity=".7"/>
-    <circle cx="695" cy="360" r="3.5" fill-opacity=".7"/>
-    <circle cx="505" cy="540" r="3.5" fill-opacity=".7"/>
-    <circle cx="695" cy="540" r="3.5" fill-opacity=".7"/>
+    <circle class="pv-node" cx="600" cy="150" r="7"/>
+    <circle class="pv-node" cx="330" cy="440" r="6"/>
+    <circle class="pv-node" cx="870" cy="440" r="6"/>
+    <circle class="pv-node" cx="600" cy="750" r="7"/>
+    <circle class="pv-node" cx="505" cy="360" r="3.5" fill-opacity=".7"/>
+    <circle class="pv-node" cx="695" cy="360" r="3.5" fill-opacity=".7"/>
+    <circle class="pv-node" cx="505" cy="540" r="3.5" fill-opacity=".7"/>
+    <circle class="pv-node" cx="695" cy="540" r="3.5" fill-opacity=".7"/>
   </g>
   <!-- Repères -->
   <g font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" fill="#93a4b6" font-size="15" letter-spacing="2.5">

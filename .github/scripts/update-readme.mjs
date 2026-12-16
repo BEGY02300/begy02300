@@ -824,7 +824,7 @@ a { color:var(--accent); }
 <p class="kicker">GitHub Wrapped — ${stats.year}</p>
 <h1>« ${esc(stats.title)} »</h1>
 <p class="big">${nf.format(stats.totalContributions)}</p>
-<p class="sub">contributions cette année · dont ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${esc(scopeText)}</p>
+<p class="sub">contributions cette année · ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${esc(scopeText)}, comptés séparément</p>
 </section>
 
 <section class="slide">

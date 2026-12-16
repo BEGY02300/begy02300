@@ -14,58 +14,16 @@
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   1. Projets de repli — instantané des 5 dépôts publics (14/12/2026)
+   1. Projets de repli — instantané de la vitrine publique (16/12/2026)
+   --------------------------------------------------------------------------
+   Mêmes projets, même ordre que `/api/public/showcase` au jour de l'audit :
+   begy02300 (épinglé), termux-data-widget, adb-toolkit, GitHub-Desk.
+   pixel-lab-snt et deporte-motor sont masqués par des surcouches du dashboard :
+   si tu les réaffiches, l'API redevient prioritaire automatiquement et ce
+   repli ne sert plus qu'en cas de panne réseau.
    -------------------------------------------------------------------------- */
 
 export const PROJECTS_FALLBACK = [
-  {
-    id: "repo:GitHub-Desk",
-    title: "GitHub-Desk",
-    summary: "Application de bureau en français pour gérer les dépôts, branches, pull requests et issues GitHub sur Windows, macOS et Linux.",
-    description:
-      "GitHub-Desk rassemble les gestes quotidiens d'un dépôt dans une fenêtre unique : parcourir les branches, suivre les pull requests, lire les issues et vérifier l'état du dépôt sans ouvrir le navigateur.\n\nL'interface est écrite en Python avec Tkinter, les appels passent par l'API GitHub et les actions destructrices demandent toujours une confirmation. Le projet est testé sous Windows, macOS et Linux.",
-    type: "code",
-    tags: ["Python", "Tkinter", "GitHub API", "Desktop"],
-    status: "en-cours",
-    links: {
-      github: "https://github.com/BEGY02300/GitHub-Desk",
-      site: "https://github-desk.pages.dev/",
-    },
-    pinned: true,
-    order: 0,
-  },
-  {
-    id: "repo:adb-toolkit",
-    title: "adb-toolkit",
-    summary: "Menu interactif Python pour gérer un appareil Android via ADB : connexion Wi-Fi, fichiers, APK et sauvegardes.",
-    description:
-      "Un outil en ligne de commande qui rend ADB lisible : un menu interactif propose la connexion sans fil, le transfert de fichiers, l'installation d'APK et la sauvegarde des données.\n\nChaque action affiche la commande réellement exécutée et son résultat, pour apprendre l'outil autant que l'utiliser.",
-    type: "code",
-    tags: ["Python", "ADB", "Android", "CLI"],
-    status: "en-cours",
-    links: {
-      github: "https://github.com/BEGY02300/adb-toolkit",
-      site: "https://adb-toolkit.pages.dev/",
-    },
-    pinned: true,
-    order: 1,
-  },
-  {
-    id: "repo:pixel-lab-snt",
-    title: "pixel-lab-snt",
-    summary: "Site interactif SNT (2de GT) sur la photographie numérique : éditeur de pixels, inspecteur RVB, compression JPEG/PNG.",
-    description:
-      "Pixel Lab est un laboratoire de photographie numérique pensé pour la classe : on modifie un pixel, on lit ses composantes RVB, on compare une image compressée en JPEG et en PNG.\n\nLe site est entièrement statique, utilise Canvas pour les manipulations d'image et fonctionne sans compte ni serveur.",
-    type: "code",
-    tags: ["HTML", "CSS", "JavaScript", "Canvas", "Pédagogie"],
-    status: "termine",
-    links: {
-      github: "https://github.com/BEGY02300/pixel-lab-snt",
-      site: "https://pixel-lab-snt.pages.dev/",
-    },
-    pinned: false,
-    order: 2,
-  },
   {
     id: "repo:begy02300",
     title: "begy02300",
@@ -73,30 +31,61 @@ export const PROJECTS_FALLBACK = [
     description:
       "Ce dépôt contient le site que vous lisez : une page publique statique servie par Cloudflare Pages, des Pages Functions pour les données (D1 et KV), un dashboard privé protégé par passkey et un générateur de README pour le profil GitHub.\n\nAucune étape de build : le HTML, le CSS et les modules JavaScript partent tels quels, avec une CSP stricte et Three.js servi localement.",
     type: "code",
-    tags: ["JavaScript", "HTML", "CSS", "Cloudflare Pages", "Three.js", "D1"],
+    tags: ["JavaScript"],
     status: "en-cours",
     links: {
       github: "https://github.com/BEGY02300/begy02300",
       site: "https://begy02300-8dv.pages.dev/",
     },
-    pinned: false,
-    order: 3,
+    pinned: true,
+    order: 0,
   },
   {
-    id: "repo:deporte-motor",
-    title: "deporte-motor",
-    summary: "Présentation des sports mécaniques : Formule 1, WRC, DTM, Audi quattro et 24 Heures du Mans.",
+    id: "repo:termux-data-widget",
+    title: "termux-data-widget",
+    summary: "Widget Android de consommation de données mobiles via Termux, Python et Shizuku. Données réelles uniquement, aucune valeur inventée.",
     description:
-      "Un site éditorial consacré aux sports mécaniques : disciplines, voitures marquantes et repères historiques, avec une mise en page qui laisse la place aux images et aux chiffres.\n\nLe tout tient dans quelques pages statiques, sans dépendance externe.",
+      "Un widget KWGT alimenté par Termux et Python : il lit la consommation de données réelle de l'appareil via Shizuku et l'affiche telle quelle, sans inventer de valeurs.\n\nLe projet tourne côté téléphone, sans serveur.",
     type: "code",
-    tags: ["HTML", "CSS", "JavaScript", "Design"],
-    status: "termine",
+    tags: ["Python", "android", "data-usage", "kwgt", "shizuku", "termux", "widget"],
+    status: "en-cours",
     links: {
-      github: "https://github.com/BEGY02300/deporte-motor",
-      site: "https://deporte-motor.pages.dev/",
+      github: "https://github.com/BEGY02300/termux-data-widget",
     },
     pinned: false,
-    order: 4,
+    order: 1,
+  },
+  {
+    id: "repo:adb-toolkit",
+    title: "adb-toolkit",
+    summary: "Menu interactif Python pour gérer un appareil Android via ADB : connexion Wi-Fi, fichiers, APK et sauvegardes. Aucune dépendance.",
+    description:
+      "Un outil en ligne de commande qui rend ADB lisible : un menu interactif propose la connexion sans fil, le transfert de fichiers, l'installation d'APK et la sauvegarde des données.\n\nChaque action affiche la commande réellement exécutée et son résultat, pour apprendre l'outil autant que l'utiliser.",
+    type: "code",
+    tags: ["Python", "adb", "android", "automatisation", "cloudflare-pages", "windows"],
+    status: "en-cours",
+    links: {
+      github: "https://github.com/BEGY02300/adb-toolkit",
+      site: "https://adb-toolkit.pages.dev/",
+    },
+    pinned: false,
+    order: 2,
+  },
+  {
+    id: "repo:GitHub-Desk",
+    title: "GitHub-Desk",
+    summary: "Application de bureau en français pour gérer les dépôts, branches, pull requests et issues GitHub sur Windows, macOS et Linux.",
+    description:
+      "GitHub-Desk rassemble les gestes quotidiens d'un dépôt dans une fenêtre unique : parcourir les branches, suivre les pull requests, lire les issues et vérifier l'état du dépôt sans ouvrir le navigateur.\n\nL'interface est écrite en Python avec Tkinter, les appels passent par l'API GitHub et les actions destructrices demandent toujours une confirmation. Le projet est testé sous Windows, macOS et Linux.",
+    type: "code",
+    tags: ["Python", "application-de-bureau", "cloudflare-pages", "github", "linux", "macos", "windows"],
+    status: "en-cours",
+    links: {
+      github: "https://github.com/BEGY02300/GitHub-Desk",
+      site: "https://github-desk.pages.dev/",
+    },
+    pinned: false,
+    order: 3,
   },
 ];
 
@@ -125,10 +114,6 @@ export const GALLERY_FALLBACK = [
   {
     imageUrl: "/assets/lab/planche-trame.svg",
     caption: "Planche 02 — trame isométrique et nœuds",
-  },
-  {
-    imageUrl: "/assets/lab/planche-typo.svg",
-    caption: "Planche 03 — titrage en relief",
   },
 ];
 
@@ -170,12 +155,12 @@ export const SKILL_CATEGORIES = [
   {
     id: "python",
     name: "Python & outils",
-    tags: ["python", "tkinter", "pyside", "pyqt", "adb", "cli", "desktop", "bash", "powershell", "automatisation", "application-de-bureau", "android", "windows"],
+    tags: ["python", "tkinter", "pyside", "pyqt", "adb", "cli", "desktop", "bash", "powershell", "automatisation", "application-de-bureau", "android", "windows", "linux", "macos", "termux", "shizuku", "kwgt", "widget", "data-usage"],
   },
   {
     id: "data",
     name: "Données & IA locale",
-    tags: ["sql", "sqlite", "d1", "github api", "api", "json", "ollama", "numpy", "ia locale", "données"],
+    tags: ["sql", "sqlite", "d1", "github api", "api", "json", "ollama", "numpy", "ia locale", "données", "github"],
   },
   {
     id: "3d",
@@ -238,4 +223,11 @@ export const SKILL_LABELS = {
   "snt": "SNT",
   "wrc": "WRC",
   "24-heures-du-mans": "24 Heures du Mans",
+  "termux": "Termux",
+  "shizuku": "Shizuku",
+  "kwgt": "KWGT",
+  "widget": "Widget",
+  "data-usage": "Consommation de données",
+  "linux": "Linux",
+  "macos": "macOS",
 };

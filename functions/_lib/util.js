@@ -57,6 +57,8 @@ export function jsonResponse(body, status = 200, headers = {}) {
   const h = headers instanceof Headers ? headers : new Headers(headers);
   if (!h.has("Content-Type")) h.set("Content-Type", "application/json; charset=utf-8");
   if (!h.has("Cache-Control")) h.set("Cache-Control", "no-store");
+  // Les en-têtes de _headers ne couvrent pas les réponses des Functions.
+  if (!h.has("X-Content-Type-Options")) h.set("X-Content-Type-Options", "nosniff");
   return new Response(JSON.stringify(body), { status, headers: h });
 }
 

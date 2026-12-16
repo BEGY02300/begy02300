@@ -18,7 +18,7 @@ Les secrets ne sont utilisés que par les Pages Functions.
 | Steam | Officielle, Valve Web API | `IPlayerService/GetOwnedGames` via `/api/steam`. Nécessite une clé API et une bibliothèque publique. Cache Cloudflare de 15 minutes ; jeux manuels ou `games/steam/games.json` en repli. |
 | Roblox | Officielle, API publique | Profil et avatar publics par ID via `/api/roblox`. Cache Cloudflare de 30 minutes ; profil statique conservé en cas d’erreur. |
 | Discord | Officielle, Discord API v10 | `/users/{id}` via `/api/discord` avec un token de bot côté Function. La réponse dépend des droits et de l’accès du bot ; le profil manuel reste disponible si l’API refuse l’accès. |
-| GitHub | Officielle, API publique | Dépôts publics de `BEGY02300` via `/api/github` (Function Cloudflare, cache 1 h). Aucune clé requise. Repli : `repositories` de `profile.js`. |
+| GitHub | Officielle, API publique | Dépôts publics de `BEGY02300` via `/api/github` (Function Cloudflare, cache 1 h). Aucune clé requise. Repli : instantané `PROJECTS_FALLBACK` de `assets/js/data.js`. |
 | GitLab | Officielle, API publique | Recherche du profil public `BEGY02` via `gitlab.com/api/v4/users`. Cache du résultat dans `sessionStorage` ; profil manuel conservé en cas d’erreur ou de CORS. |
 | Fortnite Tracker | API Tracker.gg | Statistiques via `/api/tracker/fortnite`, avec `/api/fortnite` (`fortnite-api.com`) en second choix. Nécessite `TRACKER_API_KEY` et l’accès Fortnite pour cette clé. Les données d’exemple restent le repli final. |
 | BF6 Tracker | API Tracker.gg | Statistiques via `/api/tracker/bf6`. L’API doit autoriser Battlefield 6 et reconnaître le profil configuré ; sinon les statistiques manuelles restent affichées. |
@@ -216,3 +216,21 @@ begy-dashboard --remote`. Ne jamais pousser ni déployer sans validation explici
 - Expérimentations toujours visibles : galerie vide ou API en erreur → planches locales `assets/lab/*.svg` et images `assets/profile/`.
 - Vérifications : 87/87 tests unitaires, `check-site` 60/60 (360 → 2560 px, 2 thèmes, 3D et repli), `phase6-e2e` 26/26 sur D1 locale fraîche.
 - Déployé le 14/12/2026 sur `main` (commit `025dede`, run `49392223236`). Production `https://begy02300-8dv.pages.dev/` vérifiée : scène 3D active en 1440 et 390 px, comptes et recherche fonctionnels, modales ouvrables/fermables, 0 erreur console, 0 débordement.
+
+## Audit qualité 16/12/2026 (28 problèmes, corrections locales non déployées)
+- Hero : la phrase affichée est la signature fixe (`profile.js` bio) ; le slogan du dashboard alimente la citation « À propos » seule. Masque CSS du canvas sur écran large : les formes 3D ne passent plus sur les descriptions des domaines.
+- Modale projet : couverture affichée, résumé jamais dupliqué (la description ne s'ajoute que si elle diffère du résumé) ; tags dédupliqués sans tenir compte de la casse (client + endpoint showcase).
+- Mode léger auto : signal « pointeur grossier + écran ≤ 1024 px » ajouté pour Safari/Firefox (deviceMemory/hardwareConcurrency absents) ; le choix mémorisé reste prioritaire.
+- Sécurité : CSP `script-src` par hashes SHA-256 des scripts inline (plus d'`'unsafe-inline'` pour les scripts ; recalculer si un script inline change — fichiers CRLF, le navigateur hache le contenu normalisé en LF) ; `X-Content-Type-Options: nosniff` sur toutes les réponses JSON des Functions ; la racine `api/` et `assets/js/api-loader.js` (legacy, jamais exécutés par Pages) sont exclus de la publication (`.assetsignore` + staging du workflow).
+- Données : instantané de repli `data.js` resynchronisé sur la vitrine réelle du 16/12/2026 (4 projets visibles, termux-data-widget inclus) ; `profile.js` réduit aux champs lus ; libellés de compétences complétés (Termux, KWGT, Linux…) — plus de colonne « Autres outils » en slugs bruts pour ces tags.
+- Dégradation : sans JavaScript, les sections dynamiques vides sont masquées (`<noscript>`) et les textes statiques sont honnêtes ; ARIA des onglets comptes corrigée (panneau = liste + aperçu).
+- Wrapped : la phrase « dont N commits » (N > contributions) devient « N commits …, comptés séparément » (générateur + page).
+- Three.js : les deux fichiers vendor restent nécessaires (WebGLRenderer n'est pas dans `three.core.js` en r187) — import direct du cœur essayé puis retiré après test réel (canvas mort).
+- Restants assumés : suppression des endpoints legacy `functions/api/*` (accord requis), `userVerification: required` (test passkey utilisateur), preuves « IA locale » dans Compétences et description FR de termux-data-widget (contenu dashboard), localisation « France Paris » (dashboard).
+- Vérifications locales : `npm test` 87/87 ; `check-site` 59/60 sur Wrangler local (le 60e contrôle — titres du repli — revérifié séparément : 4 cartes exactes) ; audit navigateur mocké 18/18 ; CSP vérifiée sous Wrangler (thème/404/Wrapped exécutés, 0 violation).
+
+## Mission wordmark BEGY + planches animées (16/12/2026)
+- Héros : le grand `BEGY02300` en contour est remplacé par un wordmark SVG animé (extrusion 8 calques, contour tracé, `02300` cyan, orbites, halo). `#alias` reste dans le h1 en `visually-hidden` pour garder le nom accessible et la mise à jour depuis `profile.js`.
+- Galerie : la Planche 03 (titrage) est retirée et `assets/lab/planche-typo.svg` supprimé. Les planches 01/02 sont inlinées dans la page (fetch + cache) parce qu'une `<img>` SVG fige les animations CSS sous Chrome ; leurs classes/IDs sont préfixés (`pv-`, `pt-`) et leurs animations se coupent en `prefers-reduced-motion` comme en mode léger.
+- Cartes d'atelier : parallaxe au défilement (`--par`, rAF, coupée en mode léger/mouvement réduit).
+- Vérifications : `npm test` 87/87, `check-site` 62/62 (serveur statique + mock API), tests navigateur ciblés 16/16 et 8/8, 0 erreur console, 0 débordement 360/390/1440.

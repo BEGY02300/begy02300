@@ -5,6 +5,10 @@
 /MEMOIRE.md
 /profil.json
 /tests/
+# Racine api/ : handlers legacy (type Vercel) jamais exécutés par Pages,
+# publiés comme assets statiques s'ils ne sont pas exclus (source lisible).
+/api/
+/assets/js/api-loader.js
 /worker/
 /render/
 /migrations/

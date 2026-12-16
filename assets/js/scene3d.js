@@ -15,6 +15,8 @@
    par la CSP `script-src 'self'`.
    ========================================================================== */
 
+// three.module.js est indispensable : il définit WebGLRenderer (absent de
+// three.core.js en r187) et importe le cœur. Les deux fichiers sont donc chargés.
 import * as THREE from "./vendor/three.module.js";
 
 const ACCENT_DEFAUT = "#22d3ee";

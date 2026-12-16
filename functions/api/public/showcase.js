@@ -3,7 +3,7 @@
 // Seuls les projets visibles sont renvoyés, avec les champs publics uniquement.
 // Cache edge court (60 s) + ETag ; le dashboard invalide à chaque écriture.
 import { fetchPublicRepos } from "../../_lib/githubRepos.js";
-import { parseLinks, projectPublicView } from "../../_lib/showcase.js";
+import { parseLinks, parseTags, projectPublicView } from "../../_lib/showcase.js";
 import { jsonResponse, sha256Hex } from "../../_lib/util.js";
 
 const CACHE_CONTROL = "public, max-age=0, s-maxage=60, stale-while-revalidate=30";
@@ -37,7 +37,8 @@ function synthesizedProject(repo, index, override) {
     summary: repo.description || "",
     description: "",
     type: "code",
-    tags: repo.language ? [repo.language, ...(repo.topics || [])].filter(Boolean) : [...(repo.topics || [])],
+    // parseTags dédoublonne sans tenir compte de la casse (langage « Python » + topic « python »).
+    tags: parseTags(repo.language ? [repo.language, ...(repo.topics || [])] : [...(repo.topics || [])]),
     status: "en-cours",
     coverUrl: `https://opengraph.githubassets.com/1/BEGY02300/${encodeURIComponent(repo.name)}`,
     images: [],

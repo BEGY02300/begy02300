@@ -186,28 +186,9 @@ function sanitizeClasses(input) {
 }
 
 function fallbackProjects() {
-  // Repli statique : d'abord l'instantané éditorial de data.js, puis les
-  // dépôts documentés dans profile.js. Sert au premier écran, puis si l'API
-  // vitrine échoue et qu'aucun cache navigateur n'est disponible.
-  const complet = sanitizeProjects(PROJECTS_FALLBACK);
-  if (complet && complet.length) return complet;
-  const repos = Array.isArray(CONFIG.repositories) ? CONFIG.repositories : [];
-  const owner = CONFIG.githubUsername || "BEGY02300";
-  return sanitizeProjects(repos.map((repo, index) => ({
-    id: "repo:" + repo.name,
-    title: repo.name,
-    summary: repo.description || "",
-    description: "",
-    type: "code",
-    tags: repo.language ? [repo.language] : [],
-    status: "en-cours",
-    coverUrl: repo.name
-      ? "https://opengraph.githubassets.com/1/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo.name)
-      : "",
-    links: { github: repo.url, site: repo.homepageUrl },
-    pinned: false,
-    order: index,
-  }))) || [];
+  // Repli statique : l'instantané éditorial de data.js (source unique, resynchronisé
+  // sur la vitrine réelle). Sert au premier écran, puis si l'API échoue sans cache.
+  return sanitizeProjects(PROJECTS_FALLBACK) || [];
 }
 
 function sanitizeProjects(input) {
@@ -231,15 +212,27 @@ function sanitizeProjects(input) {
     const owner = CONFIG.githubUsername || "BEGY02300";
     const cover = coverUrl(item.coverUrl)
       || (repoName ? "https://opengraph.githubassets.com/1/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repoName) : "");
+    // GitHub renvoie le langage (« Python ») et les topics en minuscules
+    // (« python ») : mêmes tags affichés deux fois sinon.
+    const tagsVus = new Set();
+    const tags = [];
+    if (Array.isArray(item.tags)) {
+      for (const brut of item.tags) {
+        const tag = String(brut || "").trim().slice(0, 40);
+        const cle = tag.toLocaleLowerCase("fr");
+        if (!tag || tagsVus.has(cle)) continue;
+        tagsVus.add(cle);
+        tags.push(tag);
+        if (tags.length >= 20) break;
+      }
+    }
     return {
       id,
       title,
       summary: String(item.summary || "").trim().slice(0, 240),
       description: String(item.description || "").trim().slice(0, 4000),
       type: TYPE_LABELS[item.type] ? item.type : "autre",
-      tags: Array.isArray(item.tags)
-        ? item.tags.map((tag) => String(tag || "").trim().slice(0, 40)).filter(Boolean).slice(0, 20)
-        : [],
+      tags,
       status: STATUS_LABELS[item.status] ? item.status : "en-cours",
       coverUrl: cover,
       images,
@@ -379,7 +372,9 @@ function applyProfile() {
   const alias = $("alias");
   if (alias) alias.textContent = username;
   const bio = $("bio");
-  if (bio) bio.textContent = slogan;
+  // La phrase du hero est la signature fixe du portfolio (profile.js) ; le slogan
+  // du dashboard alimente la citation « À propos », pas le hero.
+  if (bio) bio.textContent = CONFIG.bio || "Je crée, je teste, je recommence.";
   const loc = $("loc");
   if (loc) loc.textContent = location;
   const aboutText = $("about-text");
@@ -459,7 +454,10 @@ function initMotionPreference() {
     const memoire = Number(navigator.deviceMemory) || 8;
     const coeurs = Number(navigator.hardwareConcurrency) || 8;
     const economie = Boolean(navigator.connection && navigator.connection.saveData);
-    const modeste = economie || memoire <= 4 || coeurs <= 4;
+    // Safari/Firefox ne donnent ni deviceMemory ni hardwareConcurrency fiables :
+    // un petit écran tactile démarre aussi en mode léger (choix mémorisé prioritaire).
+    const tactilePetitEcran = window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 1024;
+    const modeste = economie || memoire <= 4 || coeurs <= 4 || tactilePetitEcran;
     document.documentElement.dataset.motion = modeste ? "lite" : "full";
   }
   syncMotionButton();
@@ -589,6 +587,38 @@ function initNavigation() {
   window.matchMedia("(min-width: 1025px)").addEventListener("change", (event) => {
     if (event.matches) close();
   });
+}
+
+/* Parallaxe des cartes d'atelier : l'image glisse doucement dans son cadre
+   pendant la descente. Coupé si mouvement réduit ou mode léger. Les cartes
+   étant recréées à chaque rendu, on interroge le DOM à chaque passe. */
+function initGalleryParallax() {
+  let pending = false;
+  const update = () => {
+    pending = false;
+    const coupe = reduceMotion.matches || motionLite();
+    const vh = window.innerHeight || 1;
+    for (const carte of document.querySelectorAll(".gallery-card")) {
+      if (coupe) {
+        carte.style.setProperty("--par", "0px");
+        continue;
+      }
+      const rect = carte.getBoundingClientRect();
+      if (rect.bottom < -80 || rect.top > vh + 80) continue;
+      const p = (rect.top + rect.height / 2 - vh / 2) / (vh / 2 + rect.height / 2);
+      carte.style.setProperty("--par", (-Math.max(-1, Math.min(1, p)) * 9).toFixed(1) + "px");
+    }
+  };
+  const schedule = () => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(update);
+  };
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule, { passive: true });
+  window.addEventListener("begy:motion", schedule);
+  reduceMotion.addEventListener?.("change", schedule);
+  schedule();
 }
 
 function initScrollUi() {
@@ -845,9 +875,17 @@ function openProject(project, trigger) {
     h("span", { class: "badge", text: STATUS_LABELS[project.status] })
   ));
   body.append(h("h3", { class: "detail-title", id: "detail-title", text: project.title }));
+  if (project.coverUrl) {
+    body.append(h("img", {
+      class: "detail-cover", src: project.coverUrl,
+      alt: "Aperçu du projet " + project.title, loading: "lazy", decoding: "async",
+    }));
+  }
   if (project.summary) body.append(h("p", { class: "detail-summary", text: project.summary }));
-  const text = project.description || project.summary;
-  if (text) {
+  // Beaucoup de projets n'ont qu'un résumé côté API : la description vaut alors
+  // le même texte, et l'afficher deux fois serait un doublon visible.
+  const text = (project.description || "").trim();
+  if (text && text !== (project.summary || "").trim()) {
     text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
       .forEach((paragraph) => body.append(h("p", { class: "detail-text", text: paragraph })));
   }
@@ -1044,6 +1082,42 @@ function renderSkills() {
    Expérimentations
    ------------------------------------------------------------------------- */
 
+/* Les planches d'atelier sont des SVG locaux : inlinés, leurs animations
+   respectent le mode léger et prefers-reduced-motion (une <img> fige tout sous
+   Chrome). Échec réseau : repli sur l'image statique, jamais un trou. */
+const labSvgCache = new Map();
+const LAB_SVG_RE = /^\/assets\/lab\/[a-z0-9-]+\.svg$/;
+
+function loadLabSvg(url) {
+  // On mémorise la promesse : deux rendus rapprochés ne téléchargent qu'une fois.
+  if (!labSvgCache.has(url)) {
+    const job = (async () => {
+      const res = await fetch(url, { signal: timeoutSignal(FETCH_TIMEOUT_MS), headers: { Accept: "image/svg+xml" } });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.text();
+    })();
+    labSvgCache.set(url, job);
+    job.catch(() => labSvgCache.delete(url));
+  }
+  return labSvgCache.get(url);
+}
+
+async function inlineLabSvg(container, url, alt) {
+  try {
+    const text = await loadLabSvg(url);
+    // Pas de garde isConnected ici : au premier rendu la carte n'est pas encore
+    // ajoutée à la grille, et une carte périmée simplement remplie est inoffensive.
+    container.innerHTML = text;
+    const svg = container.querySelector("svg");
+    if (svg) {
+      svg.classList.add("gallery-svg");
+      svg.setAttribute("focusable", "false");
+    }
+  } catch {
+    container.replaceChildren(h("img", { src: url, alt, loading: "lazy", decoding: "async" }));
+  }
+}
+
 function renderGallery() {
   const section = $("experimentations");
   const grid = $("experiences-grid");
@@ -1068,7 +1142,11 @@ function renderGallery() {
       "aria-label": "Agrandir : " + (item.caption || "expérimentation"),
       "data-tilt": "", "data-tilt-max": "4",
     });
-    fig.append(h("img", { src: item.imageUrl, alt: item.caption || "Expérimentation de l’atelier", loading: "lazy", decoding: "async" }));
+    const media = h("div", { class: "gallery-media" });
+    const alt = item.caption || "Expérimentation de l’atelier";
+    if (LAB_SVG_RE.test(item.imageUrl)) inlineLabSvg(media, item.imageUrl, alt);
+    else media.append(h("img", { src: item.imageUrl, alt, loading: "lazy", decoding: "async" }));
+    fig.append(media);
     fig.append(h("figcaption", { text: item.caption || "Sans légende" }));
     const open = () => {
       const lightbox = $("lightbox");
@@ -1161,8 +1239,8 @@ function renderClassLinks() {
   }
   const current = inClass.find((account) => accountKey(account) === accountState.key) || inClass[0] || null;
   selectAccount(current);
-  const preview = $("class-preview");
-  if (preview && accountState.slug) preview.setAttribute("aria-labelledby", "class-tab-" + accountState.slug);
+  const panel = $("class-panel");
+  if (panel && accountState.slug) panel.setAttribute("aria-labelledby", "class-tab-" + accountState.slug);
 }
 
 function selectClass(slug) {
@@ -1173,8 +1251,8 @@ function selectClass(slug) {
     tab.setAttribute("aria-selected", String(selected));
     tab.tabIndex = selected ? 0 : -1;
   });
-  const preview = $("class-preview");
-  if (preview && slug) preview.setAttribute("aria-labelledby", "class-tab-" + slug);
+  const panel = $("class-panel");
+  if (panel && slug) panel.setAttribute("aria-labelledby", "class-tab-" + slug);
   renderClassLinks();
 }
 
@@ -1234,7 +1312,7 @@ function renderAccounts(filter = "") {
     const tab = h("button", {
       type: "button", class: "class-tab", role: "tab",
       id: "class-tab-" + slug,
-      "aria-controls": "class-preview",
+      "aria-controls": "class-panel",
       dataset: { classSlug: slug },
       "aria-selected": String(slug === accountState.slug),
       tabindex: slug === accountState.slug ? "0" : "-1",
@@ -1418,6 +1496,7 @@ reduceMotion.addEventListener?.("change", (evenement) => {
 initMotionPreference();
 initNavigation();
 initScrollUi();
+initGalleryParallax();
 initClock();
 initDialogs();
 initTilt();

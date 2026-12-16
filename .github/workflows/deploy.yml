@@ -74,6 +74,7 @@ jobs:
             --exclude=migrations --exclude=ETAT.md --exclude=MEMOIRE.md \
             --exclude=profil.json --exclude=package.json --exclude=package-lock.json \
             --exclude=wrangler.toml --exclude=README.md --exclude=SITE.md \
+            --exclude=/api/ --exclude=/assets/js/api-loader.js \
             --exclude=.dev.vars --exclude='.env*' \
             ./ _site/
 

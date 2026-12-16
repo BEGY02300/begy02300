@@ -1,3 +1,6 @@
+# Scripts inline autorisés par hash SHA-256 (thème + horloge accueil, JSON-LD,
+# 404, Wrapped) : si leur contenu change, recalculer les hashes sinon la CSP les bloque.
+# Attention : les fichiers sont en CRLF, le navigateur hache le contenu normalisé en LF.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -5,7 +8,7 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-XSS-Protection: 0
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://opengraph.githubassets.com https://avatars.githubusercontent.com https://github.com; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-rWvsNmcMHcaNYukArXhiM0lQJsKdowPKYGXcpsKaJCY=' 'sha256-YGjd2HbVurhhIJdNGJC8If2spJ0tXDqFsWcfDSMXy1Y=' 'sha256-1hoAjetSv2tNO+r8Mc5eVB3iYAMjwruMGfpEp1DPcbU=' 'sha256-pVoj8apSCyGjxKdD4bhc+URdn7h00I09H1FxiDog9O8=' 'sha256-VlBCHjEhmj+RAt/8/LAMCWUQysgP1iMH3rK7qIrjfpw=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://opengraph.githubassets.com https://avatars.githubusercontent.com https://github.com; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
 
 /assets/fonts/*
   Cache-Control: public, max-age=31536000, immutable
