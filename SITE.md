@@ -85,21 +85,17 @@ changements générés par ce workflow utilisent `GITHUB_TOKEN` et n'engendrent 
 Pour réagir **dès qu'un changement est détecté sur les dépôts reliés** (push sur la branche par
 défaut, étoile, description, release), GitHub envoie un webhook au Worker Cloudflare
 `begy-profile-sync` (`worker/`, déployé sur `begy-profile-sync.pixel-lab-snt.workers.dev/github`).
-Le Worker vérifie la signature HMAC-SHA256, ignore le bot d'automatisation et lance le workflow via
-l'API GitHub. Les cinq webhooks historiques sont actifs. `termux-data-widget` est ajouté à la
-liste autorisée dans le code local du Worker, mais n'a pas encore de webhook : il nécessite le
-secret dédié `GITHUB_WEBHOOK_SECRET_TERMUX`, identique côté Cloudflare et GitHub. Le Worker en
-production ne possède pas encore cette modification, donc les changements de termux sont repris
-au plus tard par le cron quotidien. Les secrets ne sont jamais dans le dépôt ; `GH_DISPATCH_TOKEN`
-est limité à ce dépôt et à la permission Actions en écriture.
+Le Worker vérifie les signatures HMAC-SHA256, ignore le bot d'automatisation et lance le workflow
+via l'API GitHub. Les cinq webhooks historiques sont actifs ; `termux-data-widget` a maintenant aussi
+un hook actif (`726027308`) avec un secret dédié `GITHUB_WEBHOOK_SECRET_TERMUX`, posé sans l'afficher.
+Le ping a reçu HTTP 200. Les secrets ne sont jamais dans le dépôt.
 
-Pour brancher le sixième dépôt (`termux-data-widget`) en direct, le code local accepte un secret
-séparé afin de ne pas remplacer celui des cinq hooks historiques. À faire lors du prochain déploiement
-Worker : poser un secret choisi par toi avec `npx wrangler secret put GITHUB_WEBHOOK_SECRET_TERMUX
--c worker/wrangler.toml`, ajouter dans les réglages GitHub du dépôt un webhook vers
-`https://begy-profile-sync.pixel-lab-snt.workers.dev/github` avec le même secret et les événements
-push/release/repository/star, puis redéployer le Worker. Ne m'envoie pas le secret. Sans ce hook,
-le cron quotidien reste le filet de sécurité pour ce dépôt.
+**À terminer pour que ces hooks dispatchent Actions** : le Worker a répondu `503 dispatch-token-missing`
+à un push signé de test. Crée un fine-grained PAT limité au dépôt `begy02300` avec la permission Actions
+`Read and write`, puis pose-le directement avec `npx wrangler secret put GH_DISPATCH_TOKEN -c
+worker/wrangler.toml`. Ne m'envoie pas le jeton. Tant qu'il manque, les webhooks ne peuvent pas lancer
+le workflow ; le cron quotidien reste le filet de sécurité. Les pushes sur `main` du dépôt portfolio
+lancent déjà le workflow directement.
 
 Redéployer le Worker après modification de `worker/` :
 
@@ -243,7 +239,7 @@ begy-dashboard --remote`. Ne jamais pousser ni déployer sans validation explici
 - Site et README : textes raccourcis et passés à la première personne, depuis le profil personnel déjà fourni ; aucune expérience nouvelle inventée. Le slogan D1 est conservé comme texte éditorial de l'utilisateur.
 - Wrapped : titres de « badges » calculés retirés ; le récit emploie des intitulés directs (« Mon année sur GitHub », « Quelques repères », « Langages des dépôts publics ») et garde les chiffres/source distincts (contributions calendrier vs commits).
 - `update-profile.yml` : push sans filtre de chemins sur `main` + cron quotidien + `workflow_dispatch`. Un push humain lance le recalcul ; les sorties bot utilisent `GITHUB_TOKEN`, pas de boucle.
-- Cinq webhooks historiques actifs. `termux-data-widget` manque encore de webhook : `worker/index.js` et `worker/wrangler.toml` locaux le supportent via `GITHUB_WEBHOOK_SECRET_TERMUX` dédié, mais le Worker prod n'est pas déployé et le secret/hook ne sont pas configurés. Activation manuelle documentée plus haut.
+- Cinq webhooks historiques + le webhook `termux-data-widget` actifs. Le Worker a `GITHUB_WEBHOOK_SECRET_TERMUX`, mais un push signé de test retourne `503 dispatch-token-missing`. Il reste à poser un fine-grained PAT limité à `begy02300` (Actions read/write) comme `GH_DISPATCH_TOKEN` via Wrangler pour activer le dispatch. Activation documentée plus haut.
 - Vérifié localement : tests 90/90, `check-site` 62/62, Wrapped 6 slides navigables sans erreur.
 
 ## Mission wordmark BEGY + planches animées (16/12/2026)
