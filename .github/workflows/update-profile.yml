@@ -1,9 +1,9 @@
 name: Update profile README
 
 on:
-  # Déclenché en quelques secondes par le Worker Cloudflare begy-profile-sync
-  # dès qu'un événement arrive sur l'un des 5 dépôts publics (push, étoile,
-  # description modifiée, release). Voir worker/index.js dans ce dépôt.
+  # Déclenché en quelques secondes par les webhooks du Worker sur les dépôts reliés
+  # (push, étoile, description, release). Cinq hooks sont actifs; termux-data-widget
+  # attend encore son secret webhook dédié. Voir worker/ et SITE.md.
   workflow_dispatch:
     inputs:
       source_repo:
@@ -18,15 +18,12 @@ on:
         description: "Utilisateur à l'origine de l'événement"
         required: false
         type: string
-  # Changements directs sur ce dépôt (README, générateur, workflow).
+  # Chaque push réel sur main recalcule les stats et le Wrapped : un changement
+  # peut venir du site, d'un projet ou des données générées. Les pushes de ce
+  # workflow utilisent GITHUB_TOKEN et ne relancent pas un nouveau run.
   push:
     branches:
       - main
-    paths:
-      - "README.md"
-      - ".github/scripts/update-readme.mjs"
-      - ".github/workflows/update-profile.yml"
-      - "assets/profile/**"
   # Filet de sécurité quotidien : si un webhook est manqué, le profil se
   # resynchronise quand même sous 24 h.
   schedule:

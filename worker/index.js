@@ -3,9 +3,10 @@
 // (.github/workflows/update-profile.yml), au lieu d'attendre le cron quotidien.
 //
 // Secrets (jamais dans le code, posés via `wrangler secret put`) :
-//   GITHUB_WEBHOOK_SECRET : secret partagé avec les webhooks des 5 dépôts.
-//   GH_DISPATCH_TOKEN     : jeton GitHub limité au dépôt begy02300,
-//                           permission Actions en lecture/écriture.
+//   GITHUB_WEBHOOK_SECRET        : secret partagé des 5 webhooks historiques.
+//   GITHUB_WEBHOOK_SECRET_TERMUX : secret dédié au webhook termux-data-widget.
+//   GH_DISPATCH_TOKEN            : jeton GitHub limité au dépôt begy02300,
+//                                  permission Actions en lecture/écriture.
 
 const DEFAULT_ALLOWED_REPOS = [
   "begy02300/begy02300",
@@ -13,6 +14,7 @@ const DEFAULT_ALLOWED_REPOS = [
   "begy02300/deporte-motor",
   "begy02300/github-desk",
   "begy02300/adb-toolkit",
+  "begy02300/termux-data-widget",
 ];
 
 function allowedRepos(env) {
@@ -154,11 +156,6 @@ export default {
     }
 
     const rawBody = await request.text();
-    const signature = request.headers.get("X-Hub-Signature-256") || "";
-    if (!(await verifySignature(rawBody, signature, env.GITHUB_WEBHOOK_SECRET))) {
-      return json({ error: "Invalid signature" }, 401);
-    }
-
     let payload;
     try {
       payload = JSON.parse(rawBody);
@@ -166,8 +163,20 @@ export default {
       return json({ error: "Invalid JSON" }, 400);
     }
 
-    const eventType = request.headers.get("X-GitHub-Event") || "";
+    const signature = request.headers.get("X-Hub-Signature-256") || "";
     const fullName = (payload?.repository?.full_name || "").toLowerCase();
+    // Le dépôt ajouté après l'installation initiale utilise un secret dédié :
+    // son webhook peut être branché sans remplacer le secret partagé des autres.
+    const secrets = fullName === "begy02300/termux-data-widget"
+      ? [env.GITHUB_WEBHOOK_SECRET_TERMUX].filter(Boolean)
+      : [env.GITHUB_WEBHOOK_SECRET].filter(Boolean);
+    let validSignature = false;
+    for (const secret of secrets) {
+      if (await verifySignature(rawBody, signature, secret)) { validSignature = true; break; }
+    }
+    if (!validSignature) return json({ error: "Invalid signature" }, 401);
+
+    const eventType = request.headers.get("X-GitHub-Event") || "";
     if (!fullName || !allowedRepos(env).has(fullName)) {
       return json({ dispatched: false, reason: "repo-not-allowed" }, 200);
     }

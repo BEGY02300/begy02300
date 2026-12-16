@@ -417,14 +417,6 @@ export function computeHourStats(commits, { now = new Date(), scope = "public" }
   };
 }
 
-// Titre amusant : calculé uniquement depuis les chiffres affichés à côté de lui.
-export function computeTitle({ busiestWeekday, nightShare = 0, morningShare = 0, weekendShare = 0, sampleTotal = 0 }) {
-  if (sampleTotal >= 20 && nightShare >= 0.5) return "Oiseau de nuit";
-  if (sampleTotal >= 20 && morningShare >= 0.4) return "Lève-tôt";
-  if (sampleTotal >= 20 && weekendShare >= 0.6) return "Esprit du week-end";
-  return `Fidèle du ${busiestWeekday}`;
-}
-
 // ---------- Langages (pourcentages, fichiers générés exclus) ----------
 
 export const LANGUAGE_BY_EXTENSION = {
@@ -490,9 +482,9 @@ export const PERSONAL_DEFAULTS = {
   prenom: "Auguste",
   localisation: "Paris, France",
   intro:
-    "Je m'appelle Auguste, je vis en France et j'apprends le développement en construisant des choses : des sites statiques, des scripts, des outils, et de l'IA qui tourne sur ma propre machine. Le reste du temps, j'imprime en 3D, je regarde la F1 ou je vole sur Flight Simulator.",
+    "Je m'appelle Auguste. J'apprends le développement en faisant des sites, des scripts et des outils. Je teste aussi l'IA en local et la modélisation 3D. Quand je ne code pas, je regarde la F1 ou je vole sur Flight Simulator.",
   siteLibelle: "mon site",
-  siteDescription: "projets, plateformes de jeu et comptes, hébergé en direct sur Cloudflare",
+  siteDescription: "mes projets, mes comptes et les choses que je construis, sur Cloudflare Pages",
   siteUrl: "https://begy02300-8dv.pages.dev/",
   horsEcran: {
     sport: { titre: "Sport automobile", sousTitre: "F1 · WRC · Le Mans" },
@@ -679,11 +671,11 @@ export function buildWrappedSvg(stats, theme = "dark") {
     cursorX += w;
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="248" viewBox="0 0 1000 248" role="img" aria-label="GitHub Wrapped ${stats.year} : ${nf.format(stats.totalContributions)} contributions, titre ${esc(stats.title)}, ${nf.format(stats.activeDays)} jours actifs, record de série ${nf.format(stats.streakLongest)} jours, jour le plus actif ${esc(stats.busiestWeekday)}, heure la plus active ${stats.busiestHour} h, ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${esc(scopeLabel(stats.scope))}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="248" viewBox="0 0 1000 248" role="img" aria-label="Mon activité GitHub en ${stats.year} : ${nf.format(stats.totalContributions)} contributions, ${nf.format(stats.activeDays)} jours actifs, une série de ${nf.format(stats.streakLongest)} jours, jour le plus actif ${esc(stats.busiestWeekday)}, heure la plus active ${stats.busiestHour} h, ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${esc(scopeLabel(stats.scope))}">
 <rect x="0.5" y="0.5" width="999" height="247" rx="12" fill="${c.bg}" stroke="${c.border}"/>
 <g><animate attributeName="opacity" values="0;1" dur="0.6s" fill="freeze"/>
-<text x="36" y="52" font-family="${MONO}" font-size="15" letter-spacing="3" fill="${c.accent}">GITHUB WRAPPED — ${stats.year}</text>
-<text x="964" y="52" text-anchor="end" font-family="${SANS}" font-size="21" font-weight="700" font-style="italic" fill="${c.accent}">« ${esc(stats.title)} »</text>
+<text x="36" y="52" font-family="${MONO}" font-size="15" letter-spacing="3" fill="${c.accent}">MON ANNÉE SUR GITHUB — ${stats.year}</text>
+<text x="964" y="52" text-anchor="end" font-family="${SANS}" font-size="18" font-weight="600" fill="${c.accent}">Jour le plus actif : ${esc(stats.busiestWeekday)}</text>
 <text x="36" y="126" font-family="${SANS}" font-size="76" font-weight="800" fill="${c.ink}">${nf.format(stats.totalContributions)}</text>
 <text x="36" y="152" font-family="${MONO}" font-size="12.5" letter-spacing="1.5" fill="${c.muted}">CONTRIBUTIONS — 12 DERNIERS MOIS</text>
 <text x="36" y="174" font-family="${MONO}" font-size="12.5" fill="${c.muted}">dont ${nf.format(commitsYear)} commits ${esc(scopeText)}</text>
@@ -698,7 +690,7 @@ ${langBar}
 }
 
 function wrappedPictureBlock(stats) {
-  const alt = `GitHub Wrapped ${stats.year} : ${nf.format(stats.totalContributions)} contributions, ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${scopeLabel(stats.scope)}, titre ${stats.title}, ${nf.format(stats.activeDays)} jours actifs, record de série ${nf.format(stats.streakLongest)} jours, jour le plus actif ${stats.busiestWeekday} et heure la plus active ${stats.busiestHour} h`;
+  const alt = `Mon activité GitHub en ${stats.year} : ${nf.format(stats.totalContributions)} contributions, ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${scopeLabel(stats.scope)}, ${nf.format(stats.activeDays)} jours actifs, série la plus longue de ${nf.format(stats.streakLongest)} jours, jour le plus actif ${stats.busiestWeekday} et heure la plus active ${stats.busiestHour} h`;
   return `<a href="https://begy02300-8dv.pages.dev/wrapped/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/wrapped-dark.svg"><img alt="${esc(alt)}" src="assets/profile/wrapped-light.svg" width="100%"></picture></a>`;
 }
 
@@ -768,7 +760,7 @@ export function buildWrappedStoryHtml(stats) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GitHub Wrapped ${stats.year} — Auguste BEGY02300</title>
-<meta name="description" content="Le bilan ${stats.year} de BEGY02300 en mode histoire : ${nf.format(stats.totalContributions)} contributions, ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${esc(scopeText)}, ${nf.format(stats.activeDays)} jours actifs, titre : ${esc(stats.title)}.">
+<meta name="description" content="Mon activité GitHub en ${stats.year} : ${nf.format(stats.totalContributions)} contributions et ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${esc(scopeText)}, comptés séparément.">
 <meta name="theme-color" content="#0d1117">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1117'/%3E%3Ctext x='32' y='44' font-family='sans-serif' font-weight='800' font-size='30' fill='%2358a6ff' text-anchor='middle'%3EW%3C/text%3E%3C/svg%3E">
 <style>
@@ -821,51 +813,51 @@ a { color:var(--accent); }
 <div class="progress" id="progress" role="tablist" aria-label="Slides du Wrapped"></div>
 
 <section class="slide on">
-<p class="kicker">GitHub Wrapped — ${stats.year}</p>
-<h1>« ${esc(stats.title)} »</h1>
+<p class="kicker">GitHub · ${stats.year}</p>
+<h1>Mon année sur GitHub</h1>
 <p class="big">${nf.format(stats.totalContributions)}</p>
 <p class="sub">contributions cette année · ${nf.format(stats.commitsYear ?? stats.totalCommitsYear ?? 0)} commits ${esc(scopeText)}, comptés séparément</p>
 </section>
 
 <section class="slide">
 <p class="kicker">Activité</p>
-<h2>Tu as tenu le rythme</h2>
+<h2>Quelques repères</h2>
 <div class="stats">
 <div class="stat"><span class="v">${nf.format(stats.activeDays)}</span><span class="l">jours actifs</span></div>
 <div class="stat"><span class="v">${nf.format(stats.streakLongest)} j</span><span class="l">record de série</span></div>
 <div class="stat"><span class="v">${esc(stats.bestDayDate ? `${Number(stats.bestDayDate.slice(8, 10))} ${MONTH_NAMES[Number(stats.bestDayDate.slice(5, 7)) - 1]}` : "—")}</span><span class="l">plus gros jour · ${nf.format(stats.bestDayCount)} contributions</span></div>
 </div>
-<p class="note">Source : calendrier de contributions GitHub (12 derniers mois). « Contributions » compte aussi les issues et pull requests ; « commits » ne compte que les commits.</p>
+<p class="note">Les contributions viennent du calendrier GitHub (12 derniers mois). Les commits sont comptés à part : les deux totaux ne mesurent pas la même chose.</p>
 </section>
 
 <section class="slide">
 <p class="kicker">Rythme</p>
-<h2>${esc(stats.busiestWeekday)} · ${stats.busiestHour} h</h2>
+<h2>Mes jours d’activité</h2>
 <div class="chart-wrap">
 <div class="chart" aria-label="Contributions par jour de semaine">${weekdayBars}</div>
 <div class="chart chart-hours" aria-label="Commits par heure, heure de Paris">${hourBars}</div>
 </div>
-<p class="note">Jours de semaine : contributions du calendrier GitHub. Heures : commits de tes dépôts, heure de Paris — plus active à <b>${stats.busiestHour} h</b> (${nf.format(stats.busiestHourCount)} commits). Part de nuit (22 h – 5 h) : ${nightPct} % · week-ends : ${weekendPct} % des contributions.</p>
+<p class="note">Les barres du haut montrent les contributions par jour. Celles du bas montrent les commits par heure, en heure de Paris : le plus souvent vers <b>${stats.busiestHour} h</b> (${nf.format(stats.busiestHourCount)} commits). ${nightPct} % des commits sont entre 22 h et 5 h ; ${weekendPct} % des contributions tombent le week-end.</p>
 </section>
 
 <section class="slide">
 <p class="kicker">Top dépôts</p>
-<h2>Tes scènes de l'année</h2>
+<h2>Les dépôts où j’ai le plus contribué</h2>
 <ol class="top">${topRepos}</ol>
-<p class="note">Commits comptés par dépôt public, bots exclus, doublons retirés. Seuls les dépôts publics sont nommés ici.</p>
+<p class="note">Classement par nombre de commits. Les noms affichés sont ceux des dépôts publics ; les dépôts privés restent anonymes.</p>
 </section>
 
 <section class="slide">
 <p class="kicker">Genres</p>
-<h2>Tes langages de l'année</h2>
+<h2>Langages des dépôts publics</h2>
 <ol class="top">${topLangs}</ol>
-<p class="note">Répartition en octets de code, fichiers générés exclus (SVG, JSON, dossiers wrapped/ et dist/).</p>
+<p class="note">Répartition calculée à partir des fichiers de code suivis par GitHub ; les fichiers générés sont écartés.</p>
 </section>
 
 <section class="slide">
 <p class="kicker">Bilan ${stats.year}</p>
-<h2>${esc(stats.busiestMonth)} a tout emporté</h2>
-<p class="sub">${nf.format(stats.busiestMonthCount)} contributions — ton mois le plus actif, porté par ${esc(stats.busiestWeekday)} vers ${stats.busiestHour} h.</p>
+<h2>Le mois le plus actif : ${esc(stats.busiestMonth)}</h2>
+<p class="sub">${nf.format(stats.busiestMonthCount)} contributions ce mois-là. Jour le plus actif : ${esc(stats.busiestWeekday)}. Les commits sont surtout vers ${stats.busiestHour} h.</p>
 <p class="note">Méthode : contributions du calendrier GitHub sur 12 mois glissants ; commits comptés sur tes dépôts (${esc(scopeText)}, bots exclus, doublons retirés), heures en Europe/Paris. Les noms de dépôts privés ne sont jamais affichés.<br><a href="../">Retour au site</a> · <a href="https://github.com/BEGY02300">Profil GitHub</a></p>
 </section>
 
@@ -915,7 +907,7 @@ export function updatedLine(date = new Date()) {
     timeStyle: "short",
     timeZone: "Europe/Paris",
   }).format(date);
-  return `<sub>Mis à jour automatiquement à chaque changement — dernière génération le ${esc(when)}.</sub>`;
+  return `<sub>Stats GitHub actualisées le ${esc(when)}.</sub>`;
 }
 
 // ---------- Hors écran : scène animée ----------
@@ -1072,14 +1064,6 @@ async function main() {
     topRepos: hourStats.topRepos,
     topLanguages: languages,
   };
-  stats.title = computeTitle({
-    busiestWeekday: stats.busiestWeekday,
-    nightShare: stats.nightShare,
-    morningShare: stats.morningShare,
-    weekendShare: stats.weekendShare,
-    sampleTotal: stats.commitsYear,
-  });
-
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.writeFileSync(path.join(OUT_DIR, "banner-dark.svg"), buildBannerSvg(calendar.days, "dark", personal));
   fs.writeFileSync(path.join(OUT_DIR, "banner-light.svg"), buildBannerSvg(calendar.days, "light", personal));

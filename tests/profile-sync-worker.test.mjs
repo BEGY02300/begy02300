@@ -116,6 +116,25 @@ test("handler : 404 hors webhook, 401 sans signature, 204 repo non autorisé", a
   assert.equal(ignored.status, 200);
 });
 
+test("handler : termux-data-widget accepté avec son secret dédié", async () => {
+  let captured = null;
+  globalThis.fetch = async (url, init) => { captured = { url: String(url), init }; return new Response(null, { status: 204 }); };
+  const termuxSecret = "secret-termux-de-test";
+  const env = { GITHUB_WEBHOOK_SECRET: SECRET, GITHUB_WEBHOOK_SECRET_TERMUX: termuxSecret, GH_DISPATCH_TOKEN: "token-test" };
+  const body = JSON.stringify(pushPayload({ repository: { full_name: "BEGY02300/termux-data-widget", default_branch: "main" } }));
+  const response = await worker.fetch(webhookRequest(body, { signature: await sign(body, termuxSecret) }), env);
+  assert.equal(response.status, 202);
+  const sent = JSON.parse(captured.init.body);
+  assert.equal(sent.inputs.source_repo, "BEGY02300/termux-data-widget");
+});
+
+test("handler : le secret du webhook historique ne valide pas termux", async () => {
+  const env = { GITHUB_WEBHOOK_SECRET: SECRET, GH_DISPATCH_TOKEN: "token-test" };
+  const body = JSON.stringify(pushPayload({ repository: { full_name: "BEGY02300/termux-data-widget", default_branch: "main" } }));
+  const response = await worker.fetch(webhookRequest(body, { signature: await sign(body, SECRET) }), env);
+  assert.equal(response.status, 401);
+});
+
 test("handler : push valide → dispatch workflow avec les entrées source", async () => {
   let captured = null;
   globalThis.fetch = async (url, init) => {

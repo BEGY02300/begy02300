@@ -162,7 +162,6 @@ test("page Wrapped : aucun texte sous 12 px (générateur et page publiée)", as
     busiestMonthCount: 63,
     topRepos: [{ name: "demo", count: 29 }],
     topLanguages: [{ name: "HTML", pct: 40, size: 400 }],
-    title: "Fidèle du dimanche",
   };
   const pages = new Map([
     ["générateur", buildWrappedStoryHtml(stats)],

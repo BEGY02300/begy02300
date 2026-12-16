@@ -78,18 +78,28 @@ Tous les visuels sont générés depuis l'API GitHub : bannière clair/sombre av
 contributions réelle, cartes projets avec activité de commits par dépôt (16 semaines),
 bandeau « GitHub Wrapped » de l'année (commits, jours actifs, jour le plus actif, langage n°1)
 et scène « Hors écran » animée (voiture, avion, drapeau, jauge), en variantes clair/sombre.
-Le workflow `update-profile.yml` se déclenche sur push dans ce dépôt, chaque jour à 06:00 UTC
-(filet de sécurité) et sur `workflow_dispatch`.
+Le workflow `update-profile.yml` se déclenche sur chaque push dans `main`, chaque jour à 06:00 UTC
+(filet de sécurité) et sur `workflow_dispatch`. Un push humain lance le calcul du Wrapped ; les
+changements générés par ce workflow utilisent `GITHUB_TOKEN` et n'engendrent pas une boucle.
 
-Pour réagir **dès qu'un changement est détecté sur l'un des 5 dépôts publics**
-(push, étoile, description, release), chaque dépôt envoie un webhook au Worker
-Cloudflare `begy-profile-sync` (`worker/`, déployé sur
-`begy-profile-sync.pixel-lab-snt.workers.dev/github`). Le Worker vérifie la signature
-HMAC-SHA256, ignore les événements du bot d'automatisation (anti-boucle) et lance le
-workflow via l'API GitHub. Secrets du Worker (jamais dans le code) :
-`GITHUB_WEBHOOK_SECRET` (partagé avec les 5 webhooks) et `GH_DISPATCH_TOKEN`
-(jeton GitHub limité à ce dépôt, permission Actions en écriture). Sans ce dernier,
-le Worker répond 503 et le cron quotidien reste le seul déclencheur.
+Pour réagir **dès qu'un changement est détecté sur les dépôts reliés** (push sur la branche par
+défaut, étoile, description, release), GitHub envoie un webhook au Worker Cloudflare
+`begy-profile-sync` (`worker/`, déployé sur `begy-profile-sync.pixel-lab-snt.workers.dev/github`).
+Le Worker vérifie la signature HMAC-SHA256, ignore le bot d'automatisation et lance le workflow via
+l'API GitHub. Les cinq webhooks historiques sont actifs. `termux-data-widget` est ajouté à la
+liste autorisée dans le code local du Worker, mais n'a pas encore de webhook : il nécessite le
+secret dédié `GITHUB_WEBHOOK_SECRET_TERMUX`, identique côté Cloudflare et GitHub. Le Worker en
+production ne possède pas encore cette modification, donc les changements de termux sont repris
+au plus tard par le cron quotidien. Les secrets ne sont jamais dans le dépôt ; `GH_DISPATCH_TOKEN`
+est limité à ce dépôt et à la permission Actions en écriture.
+
+Pour brancher le sixième dépôt (`termux-data-widget`) en direct, le code local accepte un secret
+séparé afin de ne pas remplacer celui des cinq hooks historiques. À faire lors du prochain déploiement
+Worker : poser un secret choisi par toi avec `npx wrangler secret put GITHUB_WEBHOOK_SECRET_TERMUX
+-c worker/wrangler.toml`, ajouter dans les réglages GitHub du dépôt un webhook vers
+`https://begy-profile-sync.pixel-lab-snt.workers.dev/github` avec le même secret et les événements
+push/release/repository/star, puis redéployer le Worker. Ne m'envoie pas le secret. Sans ce hook,
+le cron quotidien reste le filet de sécurité pour ce dépôt.
 
 Redéployer le Worker après modification de `worker/` :
 
@@ -228,6 +238,13 @@ begy-dashboard --remote`. Ne jamais pousser ni déployer sans validation explici
 - Three.js : les deux fichiers vendor restent nécessaires (WebGLRenderer n'est pas dans `three.core.js` en r187) — import direct du cœur essayé puis retiré après test réel (canvas mort).
 - Restants assumés : suppression des endpoints legacy `functions/api/*` (accord requis), `userVerification: required` (test passkey utilisateur), preuves « IA locale » dans Compétences et description FR de termux-data-widget (contenu dashboard), localisation « France Paris » (dashboard).
 - Vérifications locales : `npm test` 87/87 ; `check-site` 59/60 sur Wrangler local (le 60e contrôle — titres du repli — revérifié séparément : 4 cartes exactes) ; audit navigateur mocké 18/18 ; CSP vérifiée sous Wrangler (thème/404/Wrapped exécutés, 0 violation).
+
+## Voix éditoriale + Wrapped auto (16/12/2026)
+- Site et README : textes raccourcis et passés à la première personne, depuis le profil personnel déjà fourni ; aucune expérience nouvelle inventée. Le slogan D1 est conservé comme texte éditorial de l'utilisateur.
+- Wrapped : titres de « badges » calculés retirés ; le récit emploie des intitulés directs (« Mon année sur GitHub », « Quelques repères », « Langages des dépôts publics ») et garde les chiffres/source distincts (contributions calendrier vs commits).
+- `update-profile.yml` : push sans filtre de chemins sur `main` + cron quotidien + `workflow_dispatch`. Un push humain lance le recalcul ; les sorties bot utilisent `GITHUB_TOKEN`, pas de boucle.
+- Cinq webhooks historiques actifs. `termux-data-widget` manque encore de webhook : `worker/index.js` et `worker/wrangler.toml` locaux le supportent via `GITHUB_WEBHOOK_SECRET_TERMUX` dédié, mais le Worker prod n'est pas déployé et le secret/hook ne sont pas configurés. Activation manuelle documentée plus haut.
+- Vérifié localement : tests 90/90, `check-site` 62/62, Wrapped 6 slides navigables sans erreur.
 
 ## Mission wordmark BEGY + planches animées (16/12/2026)
 - Héros : le grand `BEGY02300` en contour est remplacé par un wordmark SVG animé (extrusion 8 calques, contour tracé, `02300` cyan, orbites, halo). `#alias` reste dans le h1 en `visually-hidden` pour garder le nom accessible et la mise à jour depuis `profile.js`.

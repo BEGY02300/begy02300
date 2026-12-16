@@ -15,7 +15,6 @@ const {
   computeCalendarStats,
   computeHourStats,
   computeLanguagePercentages,
-  computeTitle,
   filterUserCommits,
   loadPersonalProfile,
   parisParts,
@@ -104,24 +103,11 @@ test("buildBannerSvg : exactement les points actifs du calendrier, aucun slogan"
   assert.doesNotMatch(svg, /linearGradient/);
 });
 
-test("computeTitle : cohérent avec les chiffres affichés à côté", () => {
-  const calendarStats = computeCalendarStats(CALENDAR_DAYS, new Date("2026-12-13T12:00:00Z"));
-  const title = computeTitle({
-    busiestWeekday: calendarStats.busiestWeekday,
-    nightShare: 0.1,
-    morningShare: 0.1,
-    weekendShare: calendarStats.weekendShare,
-    sampleTotal: 30,
-  });
-  assert.equal(title, `Fidèle du ${calendarStats.busiestWeekday}`);
-  assert.equal(
-    computeTitle({ busiestWeekday: "mardi", nightShare: 0.9, morningShare: 0, weekendShare: 0, sampleTotal: 30 }),
-    "Oiseau de nuit"
-  );
-  assert.equal(
-    computeTitle({ busiaryWeekday: "x", busiestWeekday: "lundi", nightShare: 0.9, morningShare: 0, weekendShare: 0, sampleTotal: 3 }),
-    "Fidèle du lundi" // échantillon trop petit : pas de titre « nuit » inventé
-  );
+test("computeCalendarStats : reste factuel, sans badge de personnalité inventé", () => {
+  const stats = computeCalendarStats(CALENDAR_DAYS, new Date("2026-12-13T12:00:00Z"));
+  assert.equal(stats.busiestWeekday, "vendredi");
+  assert.equal(stats.busiestWeekdayCount, 16);
+  assert.equal("title" in stats, false);
 });
 
 test("filterUserCommits : bots exclus, e-mails reconnus, SHA dédoublonnés, privés anonymisés", () => {
@@ -205,13 +191,15 @@ test("buildWrappedSvg : chiffre principal = contributions du calendrier, scope e
         { name: "HTML", pct: 40, size: 400 },
         { name: "Python", pct: 27, size: 270 },
       ],
-      title: "Fidèle du dimanche",
     },
     "dark"
   );
   assert.match(svg, /138/);
   assert.match(svg, /COMMITS PUBLICS \(PRIVÉS NON COMPTÉS\)|72 commits publics/);
   assert.match(svg, /HTML 40 %/);
+  assert.match(svg, /MON ANNÉE SUR GITHUB/);
+  assert.match(svg, /Jour le plus actif : dimanche/);
+  assert.doesNotMatch(svg, /Fidèle du|Oiseau de nuit/);
   assert.doesNotMatch(svg, /linearGradient/);
 });
 
@@ -241,10 +229,11 @@ test("buildWrappedStoryHtml : slide langages top 5, jours de semaine du calendri
       { name: "HTML", pct: 40, size: 400 },
       { name: "Python", pct: 27, size: 270 },
     ],
-    title: "Fidèle du dimanche",
   });
   assert.match(html, /class="slide on"/);
-  assert.match(html, /Tes langages de l'année/);
+  assert.match(html, /Mon année sur GitHub/);
+  assert.match(html, /Langages des dépôts publics/);
+  assert.doesNotMatch(html, /Fidèle du|Oiseau de nuit|Tes scènes de l'année/);
   assert.match(html, /<span>dim<\/span><b>37<\/b>/);
   assert.match(html, /commits publics/);
   assert.doesNotMatch(html, /<script src=/);
@@ -301,8 +290,14 @@ test("buildLowPolyPanel : le porteur a ses 4 réacteurs à fan", () => {
   assert.match(buildLowPolyPanel("sport", "dark"), /<circle r="26"/);
 });
 
-test("updatedLine : mention discrète avec date en français", () => {
+test("update-profile : les pushes main sans filtre de chemins relancent le calcul du Wrapped", () => {
+  const workflow = fs.readFileSync(path.join(process.cwd(), ".github/workflows/update-profile.yml"), "utf8");
+  assert.match(workflow, /push:\s*\n\s+branches:\s*\n\s+- main/);
+  assert.doesNotMatch(workflow, /push:[\s\S]{0,180}?paths:/);
+});
+
+test("updatedLine : formule simple avec date en français", () => {
   const line = updatedLine(new Date("2026-12-11T13:32:00Z"));
-  assert.match(line, /Mis à jour automatiquement à chaque changement/);
+  assert.match(line, /Stats GitHub actualisées le/);
   assert.match(line, /11 décembre 2026/);
 });
