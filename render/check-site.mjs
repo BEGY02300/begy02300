@@ -107,6 +107,36 @@ try {
     fullMode.motion === "full" && fullMode.pressed === "false" && fullMode.display !== "none",
     JSON.stringify(fullMode));
 
+  // Immersion (18/12/2026) : curseur d'accent, anneau réactif, aimant.
+  await page.mouse.move(700, 420);
+  await page.waitForTimeout(120);
+  const curseur = await page.evaluate(() => ({
+    actif: document.documentElement.classList.contains("cursor-on"),
+    dot: Boolean(document.querySelector(".cursor-dot")),
+    ring: Boolean(document.querySelector(".cursor-ring")),
+    transform: document.querySelector(".cursor-ring")?.style.transform || "",
+  }));
+  check("curseur d'accent actif au pointeur fin",
+    curseur.actif && curseur.dot && curseur.ring && curseur.transform.includes("translate3d"),
+    JSON.stringify(curseur));
+  const lien = await page.locator(".main-nav a").first().boundingBox();
+  await page.mouse.move(lien.x + lien.width / 2, lien.y + lien.height / 2);
+  await page.waitForTimeout(120);
+  check("anneau élargi sur un élément interactif",
+    await page.evaluate(() => document.documentElement.classList.contains("cursor-hot")));
+  const aimant = await page.locator(".hero-actions .btn-primary").first().boundingBox();
+  await page.mouse.move(aimant.x + aimant.width / 2 + 3, aimant.y + aimant.height / 2 + 2);
+  await page.waitForTimeout(120);
+  check("bouton aimanté par le pointeur",
+    await page.evaluate(() => Boolean(document.querySelector(".hero-actions .btn-primary")?.style.transform)));
+  await page.mouse.move(700, 420);
+  await page.click("#motion-toggle");
+  await page.waitForTimeout(300);
+  check("mode léger : curseur d'accent coupé",
+    await page.evaluate(() => !document.documentElement.classList.contains("cursor-on")));
+  await page.click("#motion-toggle");
+  await page.waitForTimeout(300);
+
   check("nom du profil affiché", (await page.textContent("#name") || "").includes("Auguste"));
   check("slogan affiché", (await page.textContent("#bio") || "").length > 5);
   const sections = await page.evaluate(() => ({
@@ -157,6 +187,15 @@ try {
   check("wordmark BEGY02300 rendu et contenu",
     hero.text > 100 && hero.text <= hero.box + 1 && hero.height > 40 && hero.overflow <= 0,
     `largeur=${hero.text}px boîte=${hero.box}px hauteur=${hero.height}px`);
+  // Les <use> clonent le lettrage : sans propriétés héritées sur le SVG,
+  // le BEGY retombait à 16 px (bug vu en production le 18/12/2026).
+  const glyph = await page.evaluate(() => {
+    const box = document.querySelector(".wm-front use").getBBox();
+    return { w: Math.round(box.width), h: Math.round(box.height), font: getComputedStyle(document.querySelector(".wm-front use")).fontSize };
+  });
+  check("wordmark : lettrage dimensionné (pas la taille par défaut)",
+    glyph.w > 200 && glyph.h > 100 && parseFloat(glyph.font) > 100,
+    `glyphe=${glyph.w}×${glyph.h} police=${glyph.font}`);
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check("pas de débordement horizontal", overflow <= 0, `overflow=${overflow}`);
@@ -299,6 +338,90 @@ try {
       await ctx.close();
     }
   }
+
+  // Immersion v2 (18/12/2026) : profondeur du hero, texte progressif, terminal
+  // honnête, balayage des cartes. Contexte neuf pour observer l'état initial
+  // avant révélation.
+  const imContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await imContext.addInitScript(() => {
+    try { localStorage.setItem("begy-motion", "full"); } catch { /* stockage indisponible */ }
+  });
+  const imPage = await imContext.newPage();
+  await imPage.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
+  await imPage.waitForTimeout(1200);
+
+  const splitAvant = await imPage.evaluate(() => {
+    const el = document.querySelector("#projets .section-lede");
+    const mot = el?.querySelector(".split-word");
+    return {
+      count: el?.querySelectorAll(".split-word").length || 0,
+      opacity: mot ? getComputedStyle(mot).opacity : "",
+      texte: (el?.textContent || "").replace(/\s+/g, " ").trim(),
+    };
+  });
+  check("texte progressif : mots découpés sans perte",
+    splitAvant.count > 8 && splitAvant.opacity === "0" && splitAvant.texte.startsWith("Voici les projets"),
+    `mots=${splitAvant.count} opacité=${splitAvant.opacity}`);
+  // scrollIntoViewIfNeeded peut laisser l'en-tête hors vue sur une section
+  // plus haute que l'écran : viser explicitement le haut de la section.
+  await imPage.evaluate(() => document.querySelector("#projets").scrollIntoView({ behavior: "instant", block: "start" }));
+  await imPage.waitForTimeout(1800);
+  const splitApres = await imPage.evaluate(() => {
+    const mots = [...document.querySelectorAll("#projets .split-word")];
+    return {
+      visible: mots.filter((m) => Number(getComputedStyle(m).opacity) > 0.9).length,
+      total: mots.length,
+    };
+  });
+  check("texte progressif révélé à l'apparition",
+    splitApres.total > 8 && splitApres.visible === splitApres.total,
+    `${splitApres.visible}/${splitApres.total}`);
+
+  const profondeur = await imPage.evaluate(() => {
+    window.scrollTo({ top: 320, behavior: "instant" });
+    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const hero = document.querySelector(".hero");
+      resolve({
+        p: Number(getComputedStyle(hero).getPropertyValue("--hero-p")),
+        console: getComputedStyle(document.querySelector(".hero-console")).translate,
+      });
+    })));
+  });
+  check("profondeur du hero au défilement",
+    profondeur.p > 0.2 && profondeur.console !== "none" && profondeur.console.includes("px"),
+    JSON.stringify(profondeur));
+  await imPage.evaluate(() => window.scrollTo(0, 0));
+
+  const bootPret = await imPage.waitForFunction(
+    () => /3D/.test(document.getElementById("boot-line")?.textContent || ""),
+    null, { timeout: 12000 },
+  ).then(() => true).catch(() => false);
+  check("terminal de la console : état réel de la scène",
+    bootPret && /active/.test(await imPage.textContent("#boot-line")),
+    await imPage.textContent("#boot-line"));
+  await imPage.click("#motion-toggle");
+  await imPage.waitForTimeout(900);
+  check("terminal : scène en pause en mode léger",
+    /pause/.test(await imPage.textContent("#boot-line")),
+    await imPage.textContent("#boot-line"));
+  await imPage.click("#motion-toggle");
+  await imPage.waitForTimeout(400);
+
+  await imPage.locator(".project-card").first().hover();
+  await imPage.waitForTimeout(400);
+  const carteFx = await imPage.evaluate(() => {
+    const card = document.querySelector(".project-card");
+    const wrap = card.querySelector(".project-cover-wrap");
+    return {
+      coins: getComputedStyle(card, "::before").opacity,
+      scan: getComputedStyle(wrap, "::before").animationName,
+    };
+  });
+  check("carte projet : coins techniques et bande de scan au survol",
+    Number(carteFx.coins) > 0.5 && carteFx.scan === "cover-scan",
+    JSON.stringify(carteFx));
+  await imPage.mouse.move(20, 20);
+  await imContext.close();
 
   // Repli hors API : les tableaux de data.js prennent le relais. Toutes les
   // sections restent visibles et numérotées, y compris « Expérimentations »

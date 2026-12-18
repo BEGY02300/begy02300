@@ -407,16 +407,24 @@ body.dialog-open {
   width: 100%;
   max-width: 880px;
   height: auto;
-  margin-top: 6px;
+  margin-top: 14px;
   overflow: visible;
   color: var(--accent);
-}
-
-.hero-wordmark .wm-letter {
+  /* Les <use> clonent #wm-word dans un arbre d'ombre : les sélecteurs CSS
+     n'atteignent pas le clone, seules les propriétés héritées comptent.
+     Tout le style du lettrage doit donc vivre ici, pas sur .wm-letter. */
   font-family: var(--font-display);
   font-size: 264px;
   font-weight: 800;
   letter-spacing: -4px;
+}
+
+.hero-wordmark .wm-letter {
+  fill: none;
+}
+
+.wm-front,
+.wm-ext {
   fill: none;
   stroke-width: 2.4;
   stroke-linejoin: round;
@@ -425,6 +433,7 @@ body.dialog-open {
 .wm-ext {
   opacity: var(--o);
   stroke: url(#wm-ext);
+  stroke-width: 1.2;
   transform: translate(var(--dx), var(--dy));
 }
 
@@ -516,7 +525,7 @@ body.dialog-open {
     animation: wm-ext-in var(--dur-4) var(--ease-out) backwards;
     animation-delay: calc(320ms + var(--j) * 70ms);
   }
-  :root:not([data-motion="lite"]) .wm-front .wm-letter {
+  :root:not([data-motion="lite"]) .wm-front use {
     stroke-dasharray: 1;
     animation: wm-draw 1.6s var(--ease-out) 220ms backwards;
   }
@@ -2166,3 +2175,322 @@ dialog[open].is-closing {
 
 /* Le bloc `prefers-reduced-motion` général vit dans tokens.css (partagé avec
    le dashboard) : pas de doublon ici. */
+
+/* -------------------------------------------------------------------------
+   Immersion (18/12/2026) : curseur d'accent, boutons aimantés.
+   Créés par site.js (initCursor / initMagnetic) uniquement au pointeur fin,
+   en mouvement complet ; rien n'existe en mode léger ou mouvement réduit.
+   ------------------------------------------------------------------------- */
+
+.cursor-dot,
+.cursor-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9999;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform;
+}
+
+.cursor-dot {
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  background: var(--accent);
+  transition: opacity 180ms var(--ease);
+}
+
+.cursor-ring {
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 1px solid var(--accent-line);
+  transition:
+    width 220ms var(--ease),
+    height 220ms var(--ease),
+    margin 220ms var(--ease),
+    border-color 220ms var(--ease),
+    background 220ms var(--ease),
+    opacity 180ms var(--ease);
+}
+
+html.cursor-on .cursor-dot,
+html.cursor-on .cursor-ring {
+  opacity: 1;
+}
+
+/* Pointeur sur un élément interactif : l'anneau s'ouvre. */
+html.cursor-on.cursor-hot .cursor-ring {
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+/* Le curseur natif reste sur les champs de saisie (caret de texte). */
+html.cursor-on,
+html.cursor-on a,
+html.cursor-on button,
+html.cursor-on summary,
+html.cursor-on [role="button"] {
+  cursor: none;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .cursor-dot,
+  .cursor-ring {
+    display: none;
+  }
+}
+
+.magnet {
+  will-change: transform;
+  transition: transform 240ms var(--ease);
+}
+
+/* -------------------------------------------------------------------------
+   Immersion v2 (18/12/2026) : profondeur du hero, texte progressif, terminal
+   de la console, balayage des cartes. Mêmes garde-fous que la scène 3D :
+   rien ne bouge en mouvement réduit ni en mode léger, et tout est coupé si
+   le navigateur ne suit pas.
+   ------------------------------------------------------------------------- */
+
+/* 1. Profondeur : --hero-p (0 → 1 sur une hauteur d'écran) est écrit par
+   initHeroDepth(). Les éléments lents retardent sur le défilement, sans
+   jamais changer la mise en page (translate ne réserve pas d'espace). */
+.hero {
+  --hero-p: 0;
+}
+
+.hero-main {
+  translate: 0 calc(var(--hero-p) * 10px);
+}
+
+.hero-console {
+  translate: 0 calc(var(--hero-p) * 18px);
+}
+
+.hero-wordmark {
+  translate: 0 calc(var(--hero-p) * 26px);
+}
+
+.scroll-cue,
+.hero-3d-hint {
+  opacity: max(0, calc(1 - var(--hero-p) * 2));
+}
+
+/* 2. Texte progressif : mots enveloppés par initTextSplit(), révélés quand
+   le bloc [data-reveal] parent entre dans la vue. Les spans gardent le texte
+   lisible pour les lecteurs d'écran et pour le copier-coller. */
+.split-word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.55em);
+  transition:
+    opacity 620ms var(--ease-out),
+    transform 620ms var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 22ms);
+}
+
+[data-reveal].is-in .split-word {
+  opacity: 1;
+  transform: none;
+}
+
+/* 3. Citation : un tracé qui se révèle de gauche à droite, comme une ligne
+   d'encre qui s'écrit. */
+.about-story .about-quote {
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 900ms var(--ease-out) 120ms;
+}
+
+.about-story.is-in .about-quote {
+  clip-path: inset(0 0 0 0);
+}
+
+/* 4. Terminal de la console : état réel du système, curseur clignotant. */
+.console-boot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 2.2em;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
+  color: var(--faint);
+}
+
+.console-boot .boot-arrow {
+  color: var(--accent);
+}
+
+.boot-line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.boot-caret {
+  flex: none;
+  width: 6px;
+  height: 12px;
+  background: var(--accent);
+  animation: caret 1.1s steps(1) infinite;
+}
+
+@keyframes caret {
+  50% { opacity: 0; }
+}
+
+/* 5. Projets : bande de scan sur la couverture et coins techniques au survol. */
+.project-cover-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  height: 42%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--accent) 20%, transparent) 50%,
+    transparent
+  );
+  transform: translateY(-120%);
+}
+
+.project-card:hover .project-cover-wrap::before {
+  opacity: 1;
+  animation: cover-scan 1.5s var(--ease) 80ms;
+}
+
+@keyframes cover-scan {
+  from { transform: translateY(-120%); }
+  to { transform: translateY(340%); }
+}
+
+.project-card::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(var(--accent), var(--accent)) left top / 14px 1px,
+    linear-gradient(var(--accent), var(--accent)) left top / 1px 14px,
+    linear-gradient(var(--accent), var(--accent)) right top / 14px 1px,
+    linear-gradient(var(--accent), var(--accent)) right top / 1px 14px,
+    linear-gradient(var(--accent), var(--accent)) left bottom / 14px 1px,
+    linear-gradient(var(--accent), var(--accent)) left bottom / 1px 14px,
+    linear-gradient(var(--accent), var(--accent)) right bottom / 14px 1px,
+    linear-gradient(var(--accent), var(--accent)) right bottom / 1px 14px;
+  background-repeat: no-repeat;
+  transition: opacity var(--dur-2) var(--ease);
+}
+
+.project-card:hover::before {
+  opacity: 0.85;
+}
+
+/* 6. Micro-interactions : pression des boutons, légende de galerie, tags. */
+.btn:active,
+.showcase-filter:active,
+.detail-btn:active,
+.icon-btn:active {
+  transform: translateY(1px) scale(0.97);
+}
+
+.project-tags li {
+  transition: border-color var(--dur-2), color var(--dur-2);
+}
+
+.project-card:hover .project-tags li {
+  border-color: var(--line-strong);
+  color: var(--muted);
+}
+
+.gallery-card figcaption {
+  transition: color var(--dur-2);
+}
+
+.gallery-card:hover figcaption {
+  color: var(--ink);
+}
+
+.gallery-card figcaption::before {
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.gallery-card:hover figcaption::before {
+  transform: translate(2px, -2px);
+}
+
+/* 7. Barre de défilement discrète, aux couleurs de l'atelier. */
+html {
+  scrollbar-color: var(--accent-line) transparent;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid var(--bg);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 30%, var(--line-strong));
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-line);
+}
+
+/* 8. États statiques : mode léger, mouvement réduit, pointeur grossier. */
+:root[data-motion="lite"] .split-word {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+:root[data-motion="lite"] .about-story .about-quote {
+  clip-path: none;
+  transition: none;
+}
+
+:root[data-motion="lite"] .boot-caret {
+  animation: none;
+}
+
+:root[data-motion="lite"] .project-card:hover .project-cover-wrap::before {
+  opacity: 0;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .split-word {
+    opacity: 1;
+    transform: none;
+  }
+  .about-story .about-quote {
+    clip-path: none;
+  }
+  .project-card:hover .project-cover-wrap::before {
+    animation: none;
+  }
+}
+

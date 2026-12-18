@@ -638,6 +638,7 @@ function initScrollUi() {
   update();
 
   const reveal = document.querySelectorAll("[data-reveal]");
+  const decodeTitles = initTitleDecode();
   if (!("IntersectionObserver" in window)) {
     reveal.forEach((el) => el.classList.add("is-in"));
     return;
@@ -646,6 +647,7 @@ function initScrollUi() {
     for (const entry of entries) {
       if (entry.isIntersecting) {
         entry.target.classList.add("is-in");
+        decodeTitles(entry.target);
         io.unobserve(entry.target);
       }
     }
@@ -667,6 +669,181 @@ function initScrollUi() {
     byId.get(visible.target.id)?.link.classList.add("is-active");
   }, { rootMargin: "-30% 0px -55% 0px", threshold: [0.01, 0.2] });
   for (const { section } of byId.values()) spy.observe(section);
+}
+
+/* -------------------------------------------------------------------------
+   Immersion (18/12/2026) : curseur d'accent, boutons aimantés, décodage des
+   titres. Trois effets légers, coupés en mouvement réduit et en mode léger
+   (même garde que la scène 3D), sans impact sur le HTML ni la CSP.
+   ------------------------------------------------------------------------- */
+
+function initTitleDecode() {
+  const alphabet = "01<>[]{}/\\#%&*+=?ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  function decode(node) {
+    const texte = node.data;
+    if (!texte.trim()) return;
+    const etapes = 24;
+    let etape = 0;
+    function tic() {
+      etape += 1;
+      const fixe = Math.floor((etape / etapes) * texte.length);
+      let sortie = "";
+      for (let i = 0; i < texte.length; i += 1) {
+        const caractere = texte[i];
+        if (i < fixe || caractere === " ") sortie += caractere;
+        else sortie += alphabet[(Math.random() * alphabet.length) | 0];
+      }
+      node.data = sortie;
+      if (etape < etapes) requestAnimationFrame(tic);
+      else node.data = texte;
+    }
+    requestAnimationFrame(tic);
+  }
+  // Rendue par initScrollUi à l'apparition d'un bloc [data-reveal].
+  return function (element) {
+    if (reduceMotion.matches || motionLite()) return;
+    element.querySelectorAll("h2.section-title").forEach((titre) => {
+      if (titre.dataset.decode) return;
+      titre.dataset.decode = "1";
+      titre.childNodes.forEach((noeud) => {
+        if (noeud.nodeType === Node.TEXT_NODE) decode(noeud);
+      });
+    });
+  };
+}
+
+function initCursor() {
+  const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
+  const root = document.documentElement;
+  let dot = null;
+  let ring = null;
+  let frame = 0;
+  let visible = false;
+  let x = -100;
+  let y = -100;
+  let rx = -100;
+  let ry = -100;
+
+  const disponible = () => fine.matches && !reduceMotion.matches && !motionLite();
+
+  function boucle() {
+    rx += (x - rx) * 0.16;
+    ry += (y - ry) * 0.16;
+    ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
+    dot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    frame = disponible() ? requestAnimationFrame(boucle) : 0;
+  }
+
+  function cacher() {
+    visible = false;
+    root.classList.remove("cursor-on", "cursor-hot");
+  }
+
+  function arreter() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    cacher();
+  }
+
+  function demarrer() {
+    if (!disponible()) return arreter();
+    if (!dot) {
+      dot = document.createElement("div");
+      ring = document.createElement("div");
+      dot.className = "cursor-dot";
+      ring.className = "cursor-ring";
+      dot.setAttribute("aria-hidden", "true");
+      ring.setAttribute("aria-hidden", "true");
+      document.body.append(dot, ring);
+      const chaud = "a, button, [role='button'], summary, input, select, textarea, label, .project-card";
+      window.addEventListener("pointermove", (event) => {
+        if (event.pointerType !== "mouse" || !disponible()) return;
+        x = event.clientX;
+        y = event.clientY;
+        if (!visible) {
+          visible = true;
+          root.classList.add("cursor-on");
+        }
+        const cible = event.target instanceof Element ? event.target.closest(chaud) : null;
+        root.classList.toggle("cursor-hot", Boolean(cible));
+        if (!frame) frame = requestAnimationFrame(boucle);
+      }, { passive: true });
+      document.addEventListener("pointerleave", cacher);
+      window.addEventListener("blur", cacher);
+    }
+    return undefined;
+  }
+
+  demarrer();
+  window.addEventListener("begy:motion", demarrer);
+  reduceMotion.addEventListener?.("change", demarrer);
+  fine.addEventListener?.("change", demarrer);
+}
+
+function initMagnetic() {
+  const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
+  const force = 7;
+  document.querySelectorAll(".hero-actions .btn, .contact-hero .btn, .about-card .btn, .icon-btn").forEach((element) => {
+    element.classList.add("magnet");
+    element.addEventListener("pointermove", (event) => {
+      if (event.pointerType !== "mouse" || !fine.matches || reduceMotion.matches || motionLite()) return;
+      const rect = element.getBoundingClientRect();
+      const dx = (event.clientX - (rect.left + rect.width / 2)) * 0.24;
+      const dy = (event.clientY - (rect.top + rect.height / 2)) * 0.24;
+      element.style.transform = `translate(${Math.max(-force, Math.min(force, dx)).toFixed(1)}px, ${Math.max(-force, Math.min(force, dy)).toFixed(1)}px)`;
+    });
+    element.addEventListener("pointerleave", () => {
+      element.style.transform = "";
+    });
+  });
+}
+
+/* Profondeur du hero : le contenu glisse plus lentement que la page pendant
+   la descente (--hero-p va de 0 à 1 sur une hauteur d'écran). Purement
+   décoratif : les positions finales restent celles de la mise en page. */
+function initHeroDepth() {
+  const hero = document.querySelector(".hero");
+  if (!hero) return;
+  let pending = false;
+  const update = () => {
+    pending = false;
+    const coupe = reduceMotion.matches || motionLite();
+    const vh = window.innerHeight || 1;
+    const p = coupe ? 0 : Math.max(0, Math.min(1, window.scrollY / vh));
+    hero.style.setProperty("--hero-p", p.toFixed(3));
+  };
+  const schedule = () => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(update);
+  };
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule, { passive: true });
+  window.addEventListener("begy:motion", schedule);
+  reduceMotion.addEventListener?.("change", schedule);
+  schedule();
+}
+
+/* Révélation mot à mot des paragraphes marqués [data-split] : chaque mot est
+   enveloppé dans un span (le texte lisible ne change pas), l'animation CSS
+   part quand le bloc [data-reveal] parent reçoit .is-in. Pas de découpage en
+   mouvement réduit : le texte reste d'un seul tenant. */
+function initTextSplit() {
+  if (reduceMotion.matches) return;
+  for (const element of document.querySelectorAll("[data-split]")) {
+    const mots = element.textContent.trim().split(/\s+/);
+    if (mots.length < 2) continue;
+    element.textContent = "";
+    element.classList.add("is-split");
+    mots.forEach((mot, index) => {
+      const span = document.createElement("span");
+      span.className = "split-word";
+      span.style.setProperty("--i", String(Math.min(index, 32)));
+      span.textContent = mot;
+      element.append(span);
+      if (index < mots.length - 1) element.append(document.createTextNode(" "));
+    });
+  }
 }
 
 function initClock() {
@@ -1458,6 +1635,34 @@ async function loadPresence() {
 
 let sceneHero = null;
 let sceneDemandee = false;
+let bootWriter = null;
+
+/* Ligne du terminal de la console : elle ne dit que l'état réel du système. */
+function bootLine(texte) {
+  bootWriter?.(texte);
+}
+
+function initBootLine() {
+  const line = $("boot-line");
+  if (!line) return;
+  let timer = 0;
+  bootWriter = (texte) => {
+    clearTimeout(timer);
+    if (reduceMotion.matches || motionLite()) {
+      line.textContent = texte;
+      return;
+    }
+    let index = 0;
+    line.textContent = "";
+    const pas = () => {
+      index += 1;
+      line.textContent = texte.slice(0, index);
+      if (index < texte.length) timer = setTimeout(pas, 24);
+    };
+    pas();
+  };
+  bootWriter("atelier prêt");
+}
 
 async function chargerScene3D() {
   if (sceneDemandee || reduceMotion.matches || motionLite()) return;
@@ -1467,20 +1672,42 @@ async function chargerScene3D() {
   try {
     const module = await import("./scene3d.js");
     sceneHero = module.initHeroScene(canvas);
-    if (!sceneHero) canvas.hidden = true;
+    if (!sceneHero) {
+      canvas.hidden = true;
+      bootLine("scène 3D indisponible");
+      return;
+    }
+    // Un basculement en mode léger pendant le chargement doit aussi couper
+    // la boucle de rendu, pas seulement masquer le canvas en CSS.
+    if (motionLite() || reduceMotion.matches) {
+      sceneHero.setEnabled(false);
+      bootLine("scène 3D en pause");
+    } else {
+      bootLine("scène 3D active");
+    }
   } catch (erreur) {
     console.warn("Scène 3D indisponible :", erreur.message);
     canvas.hidden = true;
+    bootLine("scène 3D indisponible");
   }
 }
 
 function activerScene(actif) {
   if (!actif) {
     sceneHero?.setEnabled(false);
+    const raison = reduceMotion.matches ? "mouvement réduit" : "mode léger";
+    bootLine(sceneHero ? "scène 3D en pause" : `animations coupées · ${raison}`);
     return;
   }
-  if (sceneHero) sceneHero.setEnabled(true);
-  else chargerScene3D();
+  if (sceneHero) {
+    sceneHero.setEnabled(true);
+    bootLine("scène 3D active");
+  } else if (sceneDemandee) {
+    bootLine("scène 3D indisponible");
+  } else {
+    bootLine("chargement de la scène 3D");
+    chargerScene3D();
+  }
 }
 
 window.addEventListener("begy:motion", (evenement) => activerScene(!evenement.detail.lite));
@@ -1500,6 +1727,11 @@ initGalleryParallax();
 initClock();
 initDialogs();
 initTilt();
+initCursor();
+initMagnetic();
+initHeroDepth();
+initTextSplit();
+initBootLine();
 
 function renderAll() {
   applyProfile();

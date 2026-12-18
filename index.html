@@ -173,6 +173,14 @@
             <li><a href="https://github.com/BEGY02300/GitHub-Desk" target="_blank" rel="noopener noreferrer"><span class="row-index">04</span><span class="row-title">GitHub-Desk</span><span class="row-status en-cours" aria-hidden="true"></span></a></li>
           </ol>
         </div>
+        <!-- Terminal décoratif : site.js n'y écrit que l'état réel (scène 3D
+             active, en pause, indisponible). Sans JavaScript, il ne reste
+             qu'un invité et son curseur. -->
+        <p class="console-boot" aria-hidden="true">
+          <span class="boot-arrow">&gt;</span>
+          <span class="boot-line" id="boot-line"></span>
+          <span class="boot-caret"></span>
+        </p>
       </aside>
     </div>
     <a class="scroll-cue" href="#projets" aria-label="Faire défiler vers les projets"><span></span>Scroll</a>
@@ -211,7 +219,7 @@
           <h2 class="section-title" id="projets-title">Projets<span class="accent-dot">.</span></h2>
         </div>
         <div class="section-head-side">
-          <p class="section-lede">Voici les projets sur lesquels je travaille ou que j’ai terminés. Chaque carte mène au dépôt, à la démo ou aux détails.</p>
+          <p class="section-lede" data-split>Voici les projets sur lesquels je travaille ou que j’ai terminés. Chaque carte mène au dépôt, à la démo ou aux détails.</p>
           <span class="count-pill"><b id="projects-count">4</b> projets publiés</span>
         </div>
       </header>
@@ -231,7 +239,7 @@
           <h2 class="section-title" id="competences-title">Compétences<span class="accent-dot">.</span></h2>
         </div>
         <div class="section-head-side">
-          <p class="section-lede">Les langages viennent des dépôts affichés ici. Je les relie aux projets où ils sont utilisés.</p>
+          <p class="section-lede" data-split>Les langages viennent des dépôts affichés ici. Je les relie aux projets où ils sont utilisés.</p>
         </div>
       </header>
       <div class="skills-grid" id="competences-grid"></div>
@@ -246,7 +254,7 @@
           <h2 class="section-title" id="experiences-title">Expérimentations<span class="accent-dot">.</span></h2>
         </div>
         <div class="section-head-side">
-          <p class="section-lede">Quelques rendus 3D et planches que j’ai faits pour explorer des formes et des volumes.</p>
+          <p class="section-lede" data-split>Quelques rendus 3D et planches que j’ai faits pour explorer des formes et des volumes.</p>
           <span class="count-pill"><b id="experiences-count">4</b> pièces</span>
         </div>
       </header>
@@ -262,7 +270,7 @@
           <h2 class="section-title" id="apropos-title">À propos<span class="accent-dot">.</span></h2>
         </div>
         <div class="section-head-side">
-          <p class="section-lede">Un peu de contexte sur ce que je fais et sur ma façon d’apprendre.</p>
+          <p class="section-lede" data-split>Un peu de contexte sur ce que je fais et sur ma façon d’apprendre.</p>
         </div>
       </header>
       <div class="about-grid">
@@ -291,7 +299,7 @@
         <p class="index">05 / Contact</p>
         <h2 class="contact-title" id="contact-title">On construit <br>quelque chose<span class="accent-dot"> ?</span></h2>
         <div class="contact-bottom">
-          <p class="section-lede">Une question ou une idée de projet ? Tu peux me retrouver sur GitHub ; je réponds dès que je peux.</p>
+          <p class="section-lede" data-split>Une question ou une idée de projet ? Tu peux me retrouver sur GitHub ; je réponds dès que je peux.</p>
           <div class="contact-actions">
             <a class="btn btn-primary" id="contact-github" href="https://github.com/BEGY02300" target="_blank" rel="noopener noreferrer">Ouvrir GitHub <span aria-hidden="true">↗</span></a>
             <a class="btn btn-ghost" href="#comptes">Tous mes comptes</a>
