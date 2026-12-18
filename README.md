@@ -9,8 +9,8 @@
 Je m'appelle Auguste. J'apprends le développement en faisant des sites, des scripts et des outils. Je teste aussi l'IA en local et la modélisation 3D. Quand je ne code pas, je regarde la F1 ou je vole sur Flight Simulator.
 
 - **En ce moment** :
-  - [begy02300](https://github.com/BEGY02300/begy02300) — Mon profil GitHub et mon site personnel, hébergés en direct sur Cloudflare Pages. (JavaScript)
   - [termux-data-widget](https://github.com/BEGY02300/termux-data-widget) — Prototype experimental de widget Android local pour suivre le trafic mobile via Termux,… (Python)
+  - [begy02300](https://github.com/BEGY02300/begy02300) — Mon profil GitHub et mon site personnel, hébergés en direct sur Cloudflare Pages. (JavaScript)
   - [adb-toolkit](https://github.com/BEGY02300/adb-toolkit) — Menu interactif Python pour gérer un appareil Android via ADB : connexion Wi-Fi,… (Python)
 - **Me trouver** : [mon site](https://begy02300-8dv.pages.dev/) — mes projets, mes comptes et les choses que je construis, sur Cloudflare Pages
 <!-- INTRO-END -->
@@ -19,8 +19,8 @@ Je m'appelle Auguste. J'apprends le développement en faisant des sites, des scr
 
 <!-- PINNED-REPOS-START -->
 <div align="left">
-<a href="https://github.com/BEGY02300/begy02300"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-0-dark.svg"><img alt="Projet begy02300 — Mon profil GitHub et mon site personnel, hébergés en direct sur Cloudflare Pages." src="assets/profile/project-0-light.svg" width="49%"></picture></a>
-<a href="https://github.com/BEGY02300/termux-data-widget"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-1-dark.svg"><img alt="Projet termux-data-widget — Prototype experimental de widget Android local pour suivre le trafic mobile via Termux, Shizuku et KWGT." src="assets/profile/project-1-light.svg" width="49%"></picture></a>
+<a href="https://github.com/BEGY02300/termux-data-widget"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-0-dark.svg"><img alt="Projet termux-data-widget — Prototype experimental de widget Android local pour suivre le trafic mobile via Termux, Shizuku et KWGT." src="assets/profile/project-0-light.svg" width="49%"></picture></a>
+<a href="https://github.com/BEGY02300/begy02300"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-1-dark.svg"><img alt="Projet begy02300 — Mon profil GitHub et mon site personnel, hébergés en direct sur Cloudflare Pages." src="assets/profile/project-1-light.svg" width="49%"></picture></a>
 <a href="https://github.com/BEGY02300/adb-toolkit"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-2-dark.svg"><img alt="Projet adb-toolkit — Menu interactif Python pour gérer un appareil Android via ADB : connexion Wi-Fi, fichiers, APK et…" src="assets/profile/project-2-light.svg" width="49%"></picture></a>
 <a href="https://github.com/BEGY02300/GitHub-Desk"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-3-dark.svg"><img alt="Projet GitHub-Desk — Application de bureau en français pour gérer les dépôts, branches, pull requests et issues GitHub sur…" src="assets/profile/project-3-light.svg" width="49%"></picture></a>
 <a href="https://github.com/BEGY02300/pixel-lab-snt"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/project-4-dark.svg"><img alt="Projet pixel-lab-snt — Site interactif SNT (2de GT) sur la photographie numérique : éditeur de pixels, inspecteur RVB, compression…" src="assets/profile/project-4-light.svg" width="49%"></picture></a>
@@ -48,6 +48,6 @@ Je m'appelle Auguste. J'apprends le développement en faisant des sites, des scr
 
 <div align="center">
 <!-- UPDATED-START -->
-<sub>Stats GitHub actualisées le 16 décembre 2026 à 23:21.</sub>
+<sub>Stats GitHub actualisées le 18 décembre 2026 à 13:06.</sub>
 <!-- UPDATED-END -->
 </div>
