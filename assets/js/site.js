@@ -15,7 +15,6 @@ const CONFIG = window.PORTFOLIO_CONFIG || {};
 const $ = (id) => document.getElementById(id);
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const isDark = () => document.documentElement.getAttribute("data-theme") === "dark";
-const motionKey = "begy-motion";
 const motionLite = () => document.documentElement.dataset.motion === "lite";
 
 /* Aperçu avant publication : jeton court passé dans l'URL (`/?preview=…`).
@@ -300,6 +299,56 @@ function posterUrl(value) {
   return "";
 }
 
+function clampNumber(value, min, max, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= min && n <= max ? n : fallback;
+}
+
+const EXPERIMENT_AMBIENCES = ["studio", "nuit", "neon", "chaud", "clair"];
+
+function normalizeHexColor(value) {
+  const text = String(value || "").trim();
+  if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(text)) return "";
+  const hex = text.slice(1).toLowerCase();
+  return "#" + (hex.length === 3 ? hex.split("").map((c) => c + c).join("") : hex);
+}
+
+function safePointUrl(value) {
+  const url = String(value || "").trim();
+  if (!url) return "";
+  if (/^https:\/\//i.test(url)) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "https:" && !parsed.username && !parsed.password) return parsed.href;
+    } catch { /* URL invalide */ }
+    return "";
+  }
+  if (/^\/(?!\/)/.test(url) && !url.includes("..")) return url.slice(0, 300);
+  return "";
+}
+
+function sanitizeInteractivePointsClient(input) {
+  if (!Array.isArray(input)) return [];
+  const points = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const label = String(raw.label || "").trim().slice(0, 60);
+    const url = safePointUrl(raw.url);
+    if (!label && !url) continue;
+    const point = {
+      x: Math.round(clampNumber(raw.x, 0, 100, 50) * 10) / 10,
+      y: Math.round(clampNumber(raw.y, 0, 100, 50) * 10) / 10,
+    };
+    if (label) point.label = label;
+    if (url) point.url = url;
+    const description = String(raw.description || "").trim().slice(0, 160);
+    if (description) point.description = description;
+    points.push(point);
+    if (points.length >= 20) break;
+  }
+  return points;
+}
+
 // Expérimentations : pièces 3D publiées depuis le dashboard (modèle + aperçu).
 function sanitizeExperiments(input) {
   if (!Array.isArray(input)) return null;
@@ -330,12 +379,19 @@ function sanitizeExperiments(input) {
       author: String(item.author || "").trim().slice(0, 80),
       license: String(item.license || "").trim().slice(0, 80),
       hidden: Boolean(item.hidden),
-      animationEnabled: Boolean(item.animationEnabled),
-      animationSpeed: Number(item.animationSpeed) || 1.0,
-      animationIntensity: Number(item.animationIntensity) || 1.0,
-      interactivePoints: item.interactivePoints || [],
-      mobileVisible: Boolean(item.mobileVisible),
-      sceneText: String(item.sceneText || ""),
+      animationEnabled: item.animationEnabled !== false,
+      animationSpeed: clampNumber(item.animationSpeed, 0, 5, 1),
+      animationIntensity: clampNumber(item.animationIntensity, 0, 5, 1),
+      interactivePoints: sanitizeInteractivePointsClient(item.interactivePoints),
+      mobileVisible: item.mobileVisible !== false,
+      sceneText: String(item.sceneText || "").trim().slice(0, 200),
+      ambience: EXPERIMENT_AMBIENCES.includes(String(item.ambience || "").toLowerCase())
+        ? String(item.ambience).toLowerCase()
+        : "studio",
+      backgroundColor: normalizeHexColor(item.backgroundColor),
+      accentColor: normalizeHexColor(item.accentColor) || "#22d3ee",
+      modelColor: normalizeHexColor(item.modelColor),
+      textureUrl: posterUrl(item.textureUrl),
     });
   });
   return clean.slice(0, 24);
@@ -517,20 +573,17 @@ $("theme-toggle")?.addEventListener("click", () => {
    ------------------------------------------------------------------------- */
 
 function initMotionPreference() {
-  let choix = null;
-  try { choix = localStorage.getItem(motionKey); } catch { /* stockage indisponible */ }
-  if (choix === "lite" || choix === "full") {
-    document.documentElement.dataset.motion = choix;
-  } else {
-    const memoire = Number(navigator.deviceMemory) || 8;
-    const coeurs = Number(navigator.hardwareConcurrency) || 8;
-    const economie = Boolean(navigator.connection && navigator.connection.saveData);
-    // Safari/Firefox ne donnent ni deviceMemory ni hardwareConcurrency fiables :
-    // un petit écran tactile démarre aussi en mode léger (choix mémorisé prioritaire).
-    const tactilePetitEcran = window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 1024;
-    const modeste = economie || memoire <= 4 || coeurs <= 4 || tactilePetitEcran;
-    document.documentElement.dataset.motion = modeste ? "lite" : "full";
-  }
+  // L'ancien bouton d'animations mémorisait « lite » ou « full » : il n'existe
+  // plus, donc ce réglage périmé est ignoré. On réévalue selon l'appareil ;
+  // « mouvement réduit » du système reste prioritaire et coupe la scène.
+  const memoire = Number(navigator.deviceMemory) || 8;
+  const coeurs = Number(navigator.hardwareConcurrency) || 8;
+  const economie = Boolean(navigator.connection && navigator.connection.saveData);
+  // Safari/Firefox ne donnent ni deviceMemory ni hardwareConcurrency fiables :
+  // un petit écran tactile démarre aussi en mode léger.
+  const tactilePetitEcran = window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 1024;
+  const modeste = economie || memoire <= 4 || coeurs <= 4 || tactilePetitEcran;
+  document.documentElement.dataset.motion = modeste ? "lite" : "full";
 }
 
 /* -------------------------------------------------------------------------
@@ -1357,7 +1410,7 @@ function openExperimentPreview(item, trigger) {
 function experimentCard(item) {
   const draft = isPreview && item.hidden;
   const card = h("article", {
-    class: "experiment-card" + (draft ? " is-draft" : ""),
+    class: "experiment-card" + (draft ? " is-draft" : "") + (item.mobileVisible === false ? " is-mobile-hidden" : ""),
     dataset: { experimentId: item.id },
     "data-draft": draft ? "true" : null,
     "data-tilt": "",
@@ -1407,7 +1460,18 @@ function experimentCard(item) {
     const voir3d = h("button", { type: "button", class: "experiment-action experiment-3d", text: "Voir en 3D" });
     voir3d.addEventListener("click", () => {
       import("./modelviewer.js")
-        .then((module) => module.openModel(previewUrl(item.fileUrl), item.title))
+        .then((module) => module.openModel(previewUrl(item.fileUrl), item.title, {
+          animationEnabled: item.animationEnabled,
+          animationSpeed: item.animationSpeed,
+          animationIntensity: item.animationIntensity,
+          interactivePoints: item.interactivePoints,
+          sceneText: item.sceneText,
+          ambience: item.ambience,
+          backgroundColor: item.backgroundColor,
+          accentColor: item.accentColor,
+          modelColor: item.modelColor,
+          textureUrl: item.textureUrl ? previewUrl(item.textureUrl) : "",
+        }))
         .catch(() => { /* visionneuse indisponible : le téléchargement reste */ });
     });
     actions.append(voir3d);
