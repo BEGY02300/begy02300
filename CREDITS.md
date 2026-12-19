@@ -6,10 +6,16 @@ Les modèles `.glb` de `assets/models/` sont des créations originales du projet
 modélisées avec **Sculta** (moteur de modélisation 3D headless, https://github.com/wrong-nebula/sculta).
 Sources reproductibles dans `models/*.sculta`.
 
-- `supercar.glb` : supercar low-poly, matériaux PBR, ~35 Ko.
+- `supercar.glb` : supercar low-poly, matériaux PBR, ~36 Ko.
+- `airliner.glb`, `circuit.glb`, `volant.glb`, `pc-gamer.glb` : pièces du même atelier.
 
 Aucun modèle tiers n'est pour l'instant intégré. Si un modèle libre (CC0/CC-BY)
 est ajouté plus tard, sa source, son auteur et sa licence seront notés ici.
+
+## Icônes
+
+- **Simple Icons** (https://simpleicons.org) - marques de plateformes de la page
+  `/liens/`, licence CC0 1.0. Les marques restent la propriété de leurs détenteurs.
 
 ## Polices
 
@@ -20,4 +26,4 @@ est ajouté plus tard, sa source, son auteur et sa licence seront notés ici.
 ## Bibliothèques
 
 - **Three.js** r187 - MIT.
-- **GSAP** (si ajouté) - licence standard GSAP.
+- **GSAP + ScrollTrigger** - licence standard GreenSock (gratuite pour ce site).
