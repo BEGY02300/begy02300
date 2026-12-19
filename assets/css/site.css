@@ -2935,5 +2935,71 @@ html {
   text-transform: none;
 }
 
+/* Visionneuse 3D des expérimentations. */
+.model-dialog {
+  width: min(100% - 32px, 760px);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.model-dialog::backdrop {
+  background: rgb(3 5 8 / 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.model-dialog .dialog-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.model-stage {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  max-height: 62vh;
+  background: radial-gradient(60% 60% at 50% 38%, var(--surface-2), var(--bg));
+}
+
+#model-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+#model-canvas:active {
+  cursor: grabbing;
+}
+
+.model-hint {
+  position: absolute;
+  left: 14px;
+  bottom: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+.model-caption {
+  padding: 12px 18px 0;
+  font-weight: 600;
+}
+
+.model-message {
+  min-height: 1.2em;
+  padding: 2px 18px 14px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+
 
 

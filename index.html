@@ -214,6 +214,19 @@
   <p id="lightbox-caption"></p>
 </dialog>
 
+<dialog class="model-dialog" id="model-dialog" aria-labelledby="model-caption">
+  <div class="dialog-bar">
+    <span class="kicker">Aperçu 3D</span>
+    <button type="button" class="dialog-close" id="model-close" aria-label="Fermer l’aperçu 3D">✕</button>
+  </div>
+  <div class="model-stage">
+    <canvas id="model-canvas"></canvas>
+    <p class="model-hint" aria-hidden="true">Glisse pour tourner</p>
+  </div>
+  <p class="model-caption" id="model-caption"></p>
+  <p class="model-message" id="model-message" role="status"></p>
+</dialog>
+
 <noscript>
 <style>
   /* Sans JavaScript, les grilles dynamiques resteraient vides : on les masque

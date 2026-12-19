@@ -43,7 +43,7 @@ function settingsDb(initial = {}) {
 
 test("jeton d'aperçu : créé, haché en base, valide une heure", async () => {
   const db = settingsDb();
-  const now = Date.parse("2026-12-19T10:00:00.000Z");
+  const now = Date.now();
   const created = await createPreviewToken(db, { now });
 
   assert.match(created.token, /^[A-Za-z0-9_-]{32}$/);

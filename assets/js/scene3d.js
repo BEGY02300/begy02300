@@ -1,43 +1,39 @@
 /* ==========================================================================
-   Scène 3D du hero — Three.js r187 servi localement (assets/js/vendor/).
+   Scène 3D du hero - Three.js r187 servi localement (assets/js/vendor/).
    --------------------------------------------------------------------------
-   Ce module n'est chargé qu'à la demande (import dynamique après le premier
-   rendu) pour ne pas retarder l'affichage du texte. Il contient :
+   Un vrai modèle GLB (supercar Sculta, assets/models/) tourne lentement dans
+   un studio éclairé par un environnement PMREM (pas de HDRI à télécharger),
+   avec un sol quadrillé, deux anneaux et de la poussière discrète.
 
-   - un icosaèdre filaire qui tourne lentement, avec un solide à facettes à
-     l'intérieur, deux anneaux orbitaux et un second polyèdre en contre-point ;
-   - une poussière de petits tétraèdres et un nuage de points ;
-   - une parallaxe souris douce et une rotation liée au défilement ;
-   - une pause automatique hors écran / onglet caché et un DPR plafonné ;
-   - un arrêt propre (mode léger, `prefers-reduced-motion`, perte de contexte).
-
-   Aucune dépendance réseau : Three.js est copié dans `vendor/` et autorisé
-   par la CSP `script-src 'self'`.
+   - parallaxe souris et décalage au défilement ;
+   - chargement progressif : la scène s'affiche tout de suite, le modèle
+     arrive ensuite ; un polyèdre filaire sert de repli si le GLB échoue ;
+   - pause hors écran / onglet caché, DPR plafonné, arrêt propre en mode
+     léger ou en mouvement réduit ;
+   - aucune dépendance réseau : tout est copié dans vendor/.
    ========================================================================== */
 
-// three.module.js est indispensable : il définit WebGLRenderer (absent de
-// three.core.js en r187) et importe le cœur. Les deux fichiers sont donc chargés.
 import * as THREE from "./vendor/three.module.js";
+import { GLTFLoader } from "./vendor/GLTFLoader.js";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
 
 const ACCENT_DEFAUT = "#22d3ee";
-const VIOLET = 0x7c5cff;
+const MODELE = "/assets/models/supercar.glb";
 
 /* Lit l'accent et le thème courants dans les variables CSS du document. */
 function lireApparence() {
   const styles = getComputedStyle(document.documentElement);
   const brut = styles.getPropertyValue("--accent-raw").trim() || styles.getPropertyValue("--accent").trim() || ACCENT_DEFAUT;
-  const sombre = document.documentElement.getAttribute("data-theme") !== "light";
   let accent;
   try {
     accent = new THREE.Color(brut);
   } catch {
     accent = new THREE.Color(ACCENT_DEFAUT);
   }
-  return { accent, sombre };
+  return { accent, sombre: document.documentElement.getAttribute("data-theme") !== "light" };
 }
 
-/* Petit générateur pseudo-aléatoire déterministe : la scène est identique à
-   chaque visite (pas de nuage qui change de forme au rechargement). */
+/* Générateur pseudo-aléatoire déterministe : même poussière à chaque visite. */
 function alea(graine) {
   let etat = graine >>> 0;
   return () => {
@@ -47,7 +43,7 @@ function alea(graine) {
 }
 
 /**
- * Initialise la scène 3D dans le canvas du hero.
+ * Initialise la scène 3D du hero.
  * @param {HTMLCanvasElement} canvas
  * @returns {{ setEnabled: (actif: boolean) => void, destroy: () => void } | null}
  */
@@ -72,219 +68,123 @@ export function initHeroScene(canvas) {
 
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 60);
-  camera.position.set(0, 0.15, 9);
-
-  /* ---------------------------------------------------------------------
-     Matières et lumières
-     --------------------------------------------------------------------- */
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
+  camera.position.set(0, 0.4, 10);
 
   let look = lireApparence();
 
-  const matiereFilaire = new THREE.MeshBasicMaterial({
-    color: look.accent,
-    wireframe: true,
-    transparent: true,
-    opacity: 0.42,
-    depthWrite: false,
-  });
-  const matiereEnveloppe = new THREE.MeshBasicMaterial({
-    color: look.accent,
-    wireframe: true,
-    transparent: true,
-    opacity: 0.12,
-    depthWrite: false,
-  });
-  const matiereCoeur = new THREE.MeshStandardMaterial({
-    color: look.accent,
-    emissive: look.accent,
-    emissiveIntensity: 0.35,
-    roughness: 0.28,
-    metalness: 0.55,
-    flatShading: true,
-  });
-  const matiereAccent = new THREE.MeshStandardMaterial({
-    color: look.accent,
-    emissive: look.accent,
-    emissiveIntensity: 0.2,
-    roughness: 0.32,
-    metalness: 0.45,
-    flatShading: true,
-  });
-  const matiereViolette = new THREE.MeshStandardMaterial({
-    color: VIOLET,
-    emissive: VIOLET,
-    emissiveIntensity: 0.22,
-    roughness: 0.35,
-    metalness: 0.4,
-    flatShading: true,
-  });
-  const matiereClaire = new THREE.MeshStandardMaterial({
-    color: 0xedf3f8,
-    emissive: 0x93a4b6,
-    emissiveIntensity: 0.12,
-    roughness: 0.45,
-    metalness: 0.3,
-    flatShading: true,
-  });
-  const matiereAnneau = new THREE.MeshBasicMaterial({
-    color: look.accent,
-    transparent: true,
-    opacity: 0.4,
-    depthWrite: false,
-  });
-  const matiereAnneauDiscret = new THREE.MeshBasicMaterial({
-    color: 0x93a4b6,
-    transparent: true,
-    opacity: 0.22,
-    depthWrite: false,
-  });
-  const matierePoussiere = new THREE.MeshBasicMaterial({
-    color: look.accent,
-    transparent: true,
-    opacity: 0.62,
-    depthWrite: false,
-  });
-  const matierePoints = new THREE.PointsMaterial({
-    color: look.accent,
-    size: 0.035,
-    sizeAttenuation: true,
-    transparent: true,
-    opacity: 0.55,
-    depthWrite: false,
-  });
+  /* Environnement studio : PMREM à partir d'une pièce virtuelle, aucun
+     fichier HDRI à télécharger mais de vrais reflets sur les matériaux. */
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const environnement = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = environnement;
 
-  const lumiereAmbiante = new THREE.HemisphereLight(0xffffff, 0x0a1018, 1.15);
-  const lumiereDirection = new THREE.DirectionalLight(0xffffff, 2.1);
-  lumiereDirection.position.set(-4, 6, 7);
-  const lumiereAccent = new THREE.PointLight(look.accent, 55, 26, 2);
-  lumiereAccent.position.set(4.5, 2.5, 4);
-  scene.add(lumiereAmbiante, lumiereDirection, lumiereAccent);
-
-  /* ---------------------------------------------------------------------
-     Construction des objets
-     --------------------------------------------------------------------- */
+  const lumiereAmbiante = new THREE.HemisphereLight(0xffffff, 0x0a1018, 0.55);
+  const lumiereCle = new THREE.DirectionalLight(0xffffff, 2.2);
+  lumiereCle.position.set(-5, 7, 6);
+  const lumiereAccent = new THREE.PointLight(look.accent, 42, 30, 2);
+  lumiereAccent.position.set(5, 2.5, 4);
+  scene.add(lumiereAmbiante, lumiereCle, lumiereAccent);
 
   const racine = new THREE.Group();
   scene.add(racine);
 
-  // 1. Polyèdre principal : filaire lumineux + solide intérieur.
-  const filaire = new THREE.Mesh(new THREE.IcosahedronGeometry(2.05, 1), matiereFilaire);
-  const enveloppe = new THREE.Mesh(new THREE.IcosahedronGeometry(2.62, 0), matiereEnveloppe);
-  const coeur = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 0), matiereCoeur);
-  racine.add(filaire, enveloppe, coeur);
+  /* Sol quadrillé discret, ancré sous le modèle. */
+  const sol = new THREE.GridHelper(20, 32, 0x73859a, 0x33414f);
+  sol.position.set(0, -1.9, 0);
+  sol.material.transparent = true;
+  sol.material.opacity = 0.18;
+  sol.material.depthWrite = false;
+  racine.add(sol);
 
-  // 2. Anneaux orbitaux inclinés.
-  const anneauA = new THREE.Mesh(new THREE.TorusGeometry(2.95, 0.012, 4, 180), matiereAnneau);
-  anneauA.rotation.set(1.12, 0.2, 0.35);
-  const anneauB = new THREE.Mesh(new THREE.TorusGeometry(3.35, 0.008, 4, 200), matiereAnneauDiscret);
-  anneauB.rotation.set(-0.65, 0.5, -0.2);
+  /* Anneaux orbitaux fins en contrepoint. */
+  const matiereAnneau = new THREE.MeshBasicMaterial({ color: look.accent, transparent: true, opacity: 0.35, depthWrite: false });
+  const matiereAnneauDiscret = new THREE.MeshBasicMaterial({ color: 0x93a4b6, transparent: true, opacity: 0.16, depthWrite: false });
+  const anneauA = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.01, 4, 200), matiereAnneau);
+  anneauA.rotation.set(1.25, 0.15, 0.3);
+  const anneauB = new THREE.Mesh(new THREE.TorusGeometry(3.7, 0.006, 4, 220), matiereAnneauDiscret);
+  anneauB.rotation.set(-0.6, 0.45, -0.15);
   racine.add(anneauA, anneauB);
 
-  // 3. Satellites : nœud de tore, octaèdre violet, dodécaèdre clair.
-  const noeud = new THREE.Mesh(new THREE.TorusKnotGeometry(0.46, 0.13, 72, 10), matiereAccent);
-  noeud.position.set(-2.75, 1.05, -0.6);
-  const octaedre = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), matiereViolette);
-  octaedre.position.set(2.75, -1.3, 0.5);
-  const dodecaedre = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 0), matiereClaire);
-  dodecaedre.position.set(-2.5, -1.55, -0.9);
-  racine.add(noeud, octaedre, dodecaedre);
-
-  const satellites = [
-    { objet: noeud, baseY: noeud.position.y, amplitude: 0.18, vitesse: 0.9, phase: 0, rx: 0.35, ry: 0.5 },
-    { objet: octaedre, baseY: octaedre.position.y, amplitude: 0.22, vitesse: 0.7, phase: 1.7, rx: -0.25, ry: 0.4 },
-    { objet: dodecaedre, baseY: dodecaedre.position.y, amplitude: 0.15, vitesse: 1.1, phase: 3.1, rx: 0.2, ry: -0.35 },
-  ];
-
-  // 4. Poussière de tétraèdres en InstancedMesh (un seul appel de rendu).
+  /* Poussière de points lointaine. */
   const hasard = alea(2300);
-  const NB_POUSSIERE = 46;
-  const poussiere = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.075, 0), matierePoussiere, NB_POUSSIERE);
-  const matrice = new THREE.Matrix4();
-  const position = new THREE.Vector3();
-  const rotation = new THREE.Quaternion();
-  const echelle = new THREE.Vector3();
-  const euler = new THREE.Euler();
-  for (let i = 0; i < NB_POUSSIERE; i += 1) {
-    const rayon = 3.1 + hasard() * 2.6;
-    const theta = hasard() * Math.PI * 2;
-    const phi = Math.acos(2 * hasard() - 1);
-    position.set(
-      rayon * Math.sin(phi) * Math.cos(theta),
-      rayon * Math.cos(phi) * 0.72,
-      rayon * Math.sin(phi) * Math.sin(theta) - 0.8
-    );
-    euler.set(hasard() * Math.PI, hasard() * Math.PI, hasard() * Math.PI);
-    rotation.setFromEuler(euler);
-    const taille = 0.55 + hasard() * 1.15;
-    echelle.setScalar(taille);
-    matrice.compose(position, rotation, echelle);
-    poussiere.setMatrixAt(i, matrice);
-  }
-  poussiere.instanceMatrix.needsUpdate = true;
-  racine.add(poussiere);
-
-  // 5. Nuage de points lointain.
-  const NB_POINTS = 240;
+  const NB_POINTS = 260;
   const positions = new Float32Array(NB_POINTS * 3);
   for (let i = 0; i < NB_POINTS; i += 1) {
-    const rayon = 3.4 + hasard() * 3.4;
+    const rayon = 3.2 + hasard() * 4.2;
     const theta = hasard() * Math.PI * 2;
     const phi = Math.acos(2 * hasard() - 1);
     positions[i * 3] = rayon * Math.sin(phi) * Math.cos(theta);
-    positions[i * 3 + 1] = rayon * Math.cos(phi) * 0.8;
-    positions[i * 3 + 2] = rayon * Math.sin(phi) * Math.sin(theta) - 1.2;
+    positions[i * 3 + 1] = rayon * Math.cos(phi) * 0.62;
+    positions[i * 3 + 2] = rayon * Math.sin(phi) * Math.sin(theta) - 1.4;
   }
   const geometriePoints = new THREE.BufferGeometry();
   geometriePoints.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  const matierePoints = new THREE.PointsMaterial({
+    color: look.accent, size: 0.04, sizeAttenuation: true, transparent: true, opacity: 0.5, depthWrite: false,
+  });
   const points = new THREE.Points(geometriePoints, matierePoints);
   racine.add(points);
 
-  // 6. Sol quadrillé très discret pour ancrer la scène.
-  const sol = new THREE.GridHelper(18, 30, 0x73859a, 0x33414f);
-  sol.position.set(0, -3.1, -1.2);
-  sol.material.transparent = true;
-  sol.material.opacity = 0.2;
-  sol.material.depthWrite = false;
-  racine.add(sol);
+  /* Repli filaire, remplacé par le modèle dès qu'il est prêt. */
+  const repli = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(1.3, 1),
+    new THREE.MeshBasicMaterial({ color: look.accent, wireframe: true, transparent: true, opacity: 0.35 })
+  );
+  racine.add(repli);
+
+  /* Modèle réel : chargé une fois, normalisé (centre + échelle), puis animé. */
+  const modele = new THREE.Group();
+  modele.visible = false;
+  racine.add(modele);
+  let modelePret = false;
+  const chargeur = new GLTFLoader();
+  chargeur.load(MODELE, (gltf) => {
+    const objet = gltf.scene;
+    const boite = new THREE.Box3().setFromObject(objet);
+    const taille = boite.getSize(new THREE.Vector3());
+    const centre = boite.getCenter(new THREE.Vector3());
+    objet.position.sub(centre);
+    const echelle = 4.4 / Math.max(taille.x, taille.y, taille.z, 0.001);
+    objet.scale.setScalar(echelle);
+    objet.rotation.y = -0.55;
+    modele.add(objet);
+    modele.visible = true;
+    modelePret = true;
+    repli.visible = false;
+    dessiner(0);
+  }, undefined, () => {
+    // GLB indisponible : le polyèdre filaire reste, la scène garde son sens.
+    repli.visible = true;
+  });
 
   /* ---------------------------------------------------------------------
      Mise en page responsive
      --------------------------------------------------------------------- */
 
-  const etat = {
-    actif: true, // mode léger / reduced-motion
-    visible: !document.hidden, // onglet affiché
-    dansVue: true, // hero dans le viewport
-    compact: false,
-    baseX: 2.05,
-    baseY: 0.1,
-    echelle: 1,
-  };
+  const etat = { actif: true, visible: !document.hidden, dansVue: true, compact: false, baseX: 2.0, baseY: 0, echelle: 1 };
 
   function ajusterTaille() {
     const largeur = canvas.clientWidth;
     const hauteur = canvas.clientHeight;
     if (!largeur || !hauteur) return;
     etat.compact = largeur < 900;
-    const dprMax = etat.compact ? 1.25 : 1.75;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprMax));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, etat.compact ? 1.25 : 1.75));
     renderer.setSize(largeur, hauteur, false);
     camera.aspect = largeur / hauteur;
-    camera.fov = etat.compact ? 56 : 48;
+    camera.fov = etat.compact ? 50 : 42;
     camera.updateProjectionMatrix();
-
     if (etat.compact) {
-      // Sur mobile/tablette, la scène est une bande derrière le titre :
-      // polyèdre plus petit, remonté, sans recouvrir les domaines.
-      etat.baseX = largeur < 600 ? 0.35 : 0.9;
-      etat.baseY = 0.95;
-      etat.echelle = Math.min(1, Math.max(0.55, largeur / 940));
+      etat.baseX = 0;
+      etat.baseY = 0.65;
+      etat.echelle = Math.min(1, Math.max(0.5, largeur / 820));
     } else {
-      etat.baseX = 2.15;
-      etat.baseY = 0.05;
+      etat.baseX = 2.1;
+      etat.baseY = 0;
       etat.echelle = 1;
     }
     racine.scale.setScalar(etat.echelle);
@@ -299,18 +199,16 @@ export function initHeroScene(canvas) {
 
   const souris = { x: 0, y: 0, cibleX: 0, cibleY: 0 };
   let defilement = 0;
-  let rotationAccumulee = 0;
+  let rotation = 0;
   let temps = 0;
   let dernier = 0;
   let raf = 0;
 
-  function surPoiteur(evenement) {
+  function surPointeur(evenement) {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const nx = (evenement.clientX - rect.left) / rect.width;
-    const ny = (evenement.clientY - rect.top) / rect.height;
-    souris.cibleX = Math.max(-1, Math.min(1, nx * 2 - 1));
-    souris.cibleY = Math.max(-1, Math.min(1, ny * 2 - 1));
+    souris.cibleX = Math.max(-1, Math.min(1, ((evenement.clientX - rect.left) / rect.width) * 2 - 1));
+    souris.cibleY = Math.max(-1, Math.min(1, ((evenement.clientY - rect.top) / rect.height) * 2 - 1));
   }
 
   function surSortie() {
@@ -324,41 +222,26 @@ export function initHeroScene(canvas) {
 
   function dessiner(dt) {
     temps += dt;
-    souris.x += (souris.cibleX - souris.x) * 0.055;
-    souris.y += (souris.cibleY - souris.y) * 0.055;
+    souris.x += (souris.cibleX - souris.x) * 0.05;
+    souris.y += (souris.cibleY - souris.y) * 0.05;
 
-    rotationAccumulee += dt * 0.075;
-    racine.rotation.y = rotationAccumulee + souris.x * 0.42;
-    racine.rotation.x = -0.06 + souris.y * 0.24;
-    racine.rotation.z = defilement * 0.16;
-    racine.position.y = etat.baseY - defilement * 0.85 + Math.sin(temps * 0.85) * 0.09;
+    rotation += dt * 0.16;
+    modele.rotation.y = rotation + souris.x * 0.5;
+    modele.rotation.x = -0.04 + souris.y * 0.12;
+    modele.position.y = Math.sin(temps * 0.9) * 0.05 - defilement * 0.6;
+    repli.rotation.y -= dt * 0.2;
+    repli.rotation.x = Math.sin(temps * 0.3) * 0.15;
 
-    filaire.rotation.y += dt * 0.06;
-    filaire.rotation.x = Math.sin(temps * 0.25) * 0.12;
-    enveloppe.rotation.y -= dt * 0.1;
-    enveloppe.rotation.z += dt * 0.04;
-    coeur.rotation.y -= dt * 0.35;
-    coeur.rotation.x += dt * 0.18;
-
-    anneauA.rotation.z += dt * 0.16;
-    anneauB.rotation.z -= dt * 0.11;
-
-    for (const satellite of satellites) {
-      satellite.objet.rotation.x += dt * satellite.rx;
-      satellite.objet.rotation.y += dt * satellite.ry;
-      satellite.objet.position.y = satellite.baseY + Math.sin(temps * satellite.vitesse + satellite.phase) * satellite.amplitude;
-    }
-
-    poussiere.rotation.y -= dt * 0.035;
-    poussiere.rotation.x = Math.sin(temps * 0.18) * 0.08;
+    anneauA.rotation.z += dt * 0.1;
+    anneauB.rotation.z -= dt * 0.07;
     points.rotation.y += dt * 0.02;
 
-    camera.position.x = souris.x * 0.42;
-    camera.position.y = 0.15 - souris.y * 0.3 - defilement * 0.25;
-    camera.lookAt(racine.position.x * 0.55, -defilement * 0.35, 0);
+    camera.position.x = souris.x * 0.38;
+    camera.position.y = 0.4 - souris.y * 0.22 - defilement * 0.2;
+    camera.lookAt(racine.position.x * 0.35, -0.2 - defilement * 0.3, 0);
 
-    lumiereAccent.position.x = 4.5 + Math.sin(temps * 0.6) * 1.4;
-    lumiereAccent.position.y = 2.5 + Math.cos(temps * 0.45) * 0.8;
+    lumiereAccent.position.x = 5 + Math.sin(temps * 0.6) * 1.3;
+    lumiereAccent.position.y = 2.5 + Math.cos(temps * 0.45) * 0.7;
 
     renderer.render(scene, camera);
   }
@@ -394,27 +277,16 @@ export function initHeroScene(canvas) {
 
   function appliquerApparence() {
     look = lireApparence();
-    matiereFilaire.color.copy(look.accent);
-    matiereEnveloppe.color.copy(look.accent);
-    matiereCoeur.color.copy(look.accent);
-    matiereCoeur.emissive.copy(look.accent);
-    matiereAccent.color.copy(look.accent);
-    matiereAccent.emissive.copy(look.accent);
     matiereAnneau.color.copy(look.accent);
-    matierePoussiere.color.copy(look.accent);
     matierePoints.color.copy(look.accent);
+    repli.material.color.copy(look.accent);
     lumiereAccent.color.copy(look.accent);
-    matiereClaire.color.setHex(look.sombre ? 0xedf3f8 : 0x0a1218);
-    matiereClaire.emissive.setHex(look.sombre ? 0x93a4b6 : 0x4f5f6c);
     matiereAnneauDiscret.color.setHex(look.sombre ? 0x93a4b6 : 0x4f5f6c);
     dessiner(0);
   }
 
   const observateurApparence = new MutationObserver(appliquerApparence);
-  observateurApparence.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["data-theme", "style"],
-  });
+  observateurApparence.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style"] });
 
   const observateurReduit = (evenement) => {
     if (evenement.matches) {
@@ -425,7 +297,7 @@ export function initHeroScene(canvas) {
   reduit.addEventListener?.("change", observateurReduit);
 
   const hero = canvas.parentElement;
-  hero?.addEventListener("pointermove", surPoiteur, { passive: true });
+  hero?.addEventListener("pointermove", surPointeur, { passive: true });
   hero?.addEventListener("pointerleave", surSortie, { passive: true });
   window.addEventListener("scroll", surDefilement, { passive: true });
   window.addEventListener("resize", ajusterTaille, { passive: true });
@@ -457,9 +329,8 @@ export function initHeroScene(canvas) {
     evenement.preventDefault();
     arreter();
   };
-  const surRetourContexte = () => demarrer();
   canvas.addEventListener("webglcontextlost", surPerteContexte);
-  canvas.addEventListener("webglcontextrestored", surRetourContexte);
+  canvas.addEventListener("webglcontextrestored", demarrer);
 
   ajusterTaille();
   surDefilement();
@@ -477,13 +348,15 @@ export function initHeroScene(canvas) {
       reduit.removeEventListener?.("change", observateurReduit);
       observateurVue?.disconnect();
       observateurTaille?.disconnect();
-      hero?.removeEventListener("pointermove", surPoiteur);
+      hero?.removeEventListener("pointermove", surPointeur);
       hero?.removeEventListener("pointerleave", surSortie);
       window.removeEventListener("scroll", surDefilement);
       window.removeEventListener("resize", ajusterTaille);
       document.removeEventListener("visibilitychange", surVisibilite);
       canvas.removeEventListener("webglcontextlost", surPerteContexte);
-      canvas.removeEventListener("webglcontextrestored", surRetourContexte);
+      canvas.removeEventListener("webglcontextrestored", demarrer);
+      pmrem.dispose();
+      environnement.dispose();
       scene.traverse((objet) => {
         objet.geometry?.dispose?.();
         const matieres = Array.isArray(objet.material) ? objet.material : [objet.material];

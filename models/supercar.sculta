@@ -1,0 +1,46 @@
+# Supercar low-poly - source Sculta (X = longueur, Y = hauteur, Z = largeur)
+# Puis rot(90,0,0) sur chaque pièce : Z (largeur) devient -Y, Y (hauteur) devient Z.
+units("m")
+
+# --- Carrosserie : profil latéral extrudé sur la largeur -------------------
+_side = [
+  (-2.3, 0.14), (-2.36, 0.24), (-2.24, 0.38), (-1.45, 0.46), (-0.75, 0.54),
+  (-0.3, 0.58), (0.25, 0.60), (0.9, 0.60), (1.5, 0.56), (2.05, 0.52),
+  (2.3, 0.40), (2.36, 0.24), (2.26, 0.14)
+]
+body = extrude2d(_side, -0.92, 0.92)
+  | bevel(vertical, 0.05, segs=2)
+
+# Passages de roue
+_arches = [cyl(0.4, 2.2, segs=24, at=(x, 0.33, 0)) for x in (-1.45, 1.45)]
+body = body | cut(_arches)
+
+# --- Habitacle (verre) ------------------------------------------------------
+_glass = [(-0.32, 0.56), (0.02, 0.9), (0.68, 0.92), (1.02, 0.58)]
+cabin = extrude2d(_glass, -0.76, 0.76) | bevel(vertical, 0.03, segs=2)
+  | mat("glace", color=(0.05, 0.10, 0.14), metallic=0.2, roughness=0.08)
+
+# --- Roues -----------------------------------------------------------------
+_pairs = [(-1.45, -0.8), (-1.45, 0.8), (1.45, -0.8), (1.45, 0.8)]
+tires = [cyl(0.32, 0.24, segs=24, at=(x, 0.32, z)) for (x, z) in _pairs]
+tires = union(tires) | mat("pneu", color=(0.05, 0.05, 0.06), roughness=0.9)
+rims = [cyl(0.19, 0.26, segs=10, at=(x, 0.32, z)) for (x, z) in _pairs]
+rims = union(rims) | mat("jante", color=(0.62, 0.66, 0.7), metallic=0.9, roughness=0.25)
+
+# --- Aileron, phares, feux --------------------------------------------------
+wing = box(0.34, 0.05, 1.4, at=(2.08, 0.7, 0)) | mat("carbone", color=(0.06, 0.07, 0.08), roughness=0.4)
+head = [box(0.07, 0.07, 0.36, at=(-2.33, 0.32, z)) for z in (-0.52, 0.52)]
+head = union(head) | mat("phare", color=(0.9, 0.95, 1.0), emissive=(0.75, 0.9, 1.0), emissive_strength=2.0)
+tail = [box(0.05, 0.05, 0.4, at=(2.35, 0.36, z)) for z in (-0.5, 0.5)]
+tail = union(tail) | mat("feu", color=(1.0, 0.2, 0.15), emissive=(1.0, 0.1, 0.05), emissive_strength=2.5)
+
+# --- Matériau de la carrosserie et orientation finale -----------------------
+body = body | mat("carrosserie", color=(0.05, 0.55, 0.65), metallic=0.75, roughness=0.22)
+
+body = body | rot(90, 0, 0)
+cabin = cabin | rot(90, 0, 0)
+tires = tires | rot(90, 0, 0)
+rims = rims | rot(90, 0, 0)
+wing = wing | rot(90, 0, 0)
+head = head | rot(90, 0, 0)
+tail = tail | rot(90, 0, 0)

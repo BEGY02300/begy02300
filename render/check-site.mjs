@@ -392,6 +392,29 @@ try {
   await page.waitForTimeout(300);
   check("lightbox refermée (Échap)", (await page.locator("#lightbox[open]").count()) === 0);
 
+  // Visionneuse 3D : le modèle ne se charge qu'au clic, dans une boîte de dialogue.
+  await page.locator(".experiment-3d").first().click();
+  await page.waitForSelector("#model-dialog[open]", { timeout: 10000 });
+  await page.waitForTimeout(1500);
+  const viewer = await page.evaluate(() => {
+    const canvas = document.getElementById("model-canvas");
+    const dialog = document.getElementById("model-dialog");
+    const rect = canvas?.getBoundingClientRect();
+    return {
+      open: Boolean(dialog?.open),
+      width: Math.round(rect?.width || 0),
+      height: Math.round(rect?.height || 0),
+      caption: document.getElementById("model-caption")?.textContent || "",
+      message: document.getElementById("model-message")?.textContent || "",
+    };
+  });
+  check("visionneuse 3D : dialogue, canvas dimensionné et légende",
+    viewer.open && viewer.width > 200 && viewer.height > 150 && viewer.caption.includes("Supercar low poly"),
+    JSON.stringify(viewer));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  check("visionneuse 3D refermée (Échap)", (await page.locator("#model-dialog[open]").count()) === 0);
+
   // Thème
   const initialTheme = await page.getAttribute("html", "data-theme");
   await page.click("#theme-toggle");

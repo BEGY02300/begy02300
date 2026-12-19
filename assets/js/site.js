@@ -1388,6 +1388,15 @@ function experimentCard(item) {
     zoom.addEventListener("click", () => openExperimentPreview(item, zoom));
     actions.append(zoom);
   }
+  if (/\.(glb|gltf)(\?|$)/i.test(item.fileUrl) || /\/api\/models\//.test(item.fileUrl)) {
+    const voir3d = h("button", { type: "button", class: "experiment-action experiment-3d", text: "Voir en 3D" });
+    voir3d.addEventListener("click", () => {
+      import("./modelviewer.js")
+        .then((module) => module.openModel(previewUrl(item.fileUrl), item.title))
+        .catch(() => { /* visionneuse indisponible : le téléchargement reste */ });
+    });
+    actions.append(voir3d);
+  }
   actions.append(h("a", {
     class: "experiment-action experiment-download",
     href: previewUrl(item.fileUrl),
