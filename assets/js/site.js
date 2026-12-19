@@ -1835,6 +1835,47 @@ reduceMotion.addEventListener?.("change", (evenement) => {
 });
 
 /* -------------------------------------------------------------------------
+   Lottie du pied de page : chargée à la demande, quand la bande d'atelier
+   approche de l'écran. Rien n'est téléchargé en mode léger ou en mouvement
+   réduit ; l'animation est un simple anneau pointillé (assets/lottie/).
+   ------------------------------------------------------------------------- */
+
+function initFooterLottie() {
+  const cible = $("footer-lottie");
+  if (!cible || reduceMotion.matches || motionLite()) return;
+  let lance = false;
+  const demarrer = () => {
+    if (lance) return;
+    lance = true;
+    const script = document.createElement("script");
+    script.src = "/assets/js/vendor/lottie.min.js";
+    script.onload = () => {
+      try {
+        window.lottie.loadAnimation({
+          container: cible,
+          renderer: "svg",
+          loop: true,
+          autoplay: true,
+          path: "/assets/lottie/atelier.json",
+        });
+        cible.classList.add("is-on");
+      } catch { /* décor indisponible, la page reste complète */ }
+    };
+    document.head.append(script);
+  };
+  if ("IntersectionObserver" in window) {
+    const observateur = new IntersectionObserver(([entree]) => {
+      if (!entree.isIntersecting) return;
+      observateur.disconnect();
+      demarrer();
+    }, { rootMargin: "240px" });
+    observateur.observe(cible);
+  } else {
+    demarrer();
+  }
+}
+
+/* -------------------------------------------------------------------------
    Démarrage
    ------------------------------------------------------------------------- */
 
@@ -1868,6 +1909,7 @@ initMagnetic();
 initHeroDepth();
 initTextSplit();
 initBootLine();
+initFooterLottie();
 
 function renderAll() {
   applyProfile();

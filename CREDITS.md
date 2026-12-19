@@ -27,3 +27,5 @@ est ajouté plus tard, sa source, son auteur et sa licence seront notés ici.
 
 - **Three.js** r187 - MIT.
 - **GSAP + ScrollTrigger** - licence standard GreenSock (gratuite pour ce site).
+- **lottie-web** (Airbnb) - MIT. Animation `assets/lottie/atelier.json` : création
+  originale du projet (anneau technique du pied de page).

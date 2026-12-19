@@ -2309,6 +2309,7 @@ dialog[open].is-closing {
    aux illustrations « Hors écran » des premières versions. Purement
    décorative, coupée en mouvement réduit ou en mode léger. */
 .footer-atelier {
+  position: relative;
   overflow: hidden;
   padding-top: 16px;
   color: var(--faint);
@@ -2318,6 +2319,27 @@ dialog[open].is-closing {
   display: block;
   width: 100%;
   height: clamp(68px, 8vw, 96px);
+}
+
+.footer-lottie {
+  position: absolute;
+  right: clamp(12px, 3vw, 40px);
+  bottom: 4px;
+  width: 84px;
+  height: 84px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 600ms var(--ease);
+}
+
+.footer-lottie.is-on {
+  opacity: 1;
+}
+
+.footer-lottie svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .atelier-note {
@@ -2337,7 +2359,7 @@ dialog[open].is-closing {
 }
 
 .fig-jauge {
-  transform: translate(1080px, 54px);
+  transform: translate(980px, 54px);
 }
 
 .fig-aiguille {
