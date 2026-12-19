@@ -1,0 +1,22 @@
+# Volant de course low-poly - source Sculta (face vers -Y)
+units("m")
+cerceau = torus(0.17, 0.026, segs=32, rings=8) | rot(90, 0, 0)
+  | mat("grip", color=(0.07, 0.07, 0.08), roughness=0.8)
+
+_branches = [box(0.34, 0.03, 0.045, at=(0, -0.01, 0)), box(0.045, 0.03, 0.16, at=(0, -0.01, -0.08))]
+branches = union(_branches) | mat("metal", color=(0.45, 0.48, 0.52), metallic=0.85, roughness=0.3)
+
+moyeu = cyl(0.09, 0.06, segs=20) | rot(90, 0, 0)
+  | mat("moyeu", color=(0.12, 0.13, 0.15), metallic=0.6, roughness=0.4)
+
+ecran = box(0.12, 0.02, 0.07, at=(0, -0.05, 0.06))
+  | mat("ecran", color=(0.05, 0.1, 0.14), emissive=(0.05, 0.55, 0.65), emissive_strength=1.6)
+
+_leds = [box(0.012, 0.012, 0.012, at=(x, -0.06, 0.11)) for x in (-0.045, -0.015, 0.015, 0.045)]
+leds = union(_leds) | mat("led", color=(1.0, 0.3, 0.2), emissive=(1.0, 0.2, 0.1), emissive_strength=2.5)
+
+_palettes = [box(0.03, 0.04, 0.1, at=(x, -0.01, -0.13)) for x in (-0.06, 0.06)]
+palettes = union(_palettes) | mat("palette", color=(0.25, 0.27, 0.3), metallic=0.5, roughness=0.4)
+
+boutons = union([cyl(0.014, 0.03, segs=10) | rot(90, 0, 0) | move(x, -0.06, -0.06) for x in (-0.03, 0.0, 0.03)])
+  | mat("bouton", color=(0.8, 0.82, 0.85), roughness=0.5)

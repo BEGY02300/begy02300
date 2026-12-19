@@ -1,0 +1,18 @@
+# Circuit automobile low-poly - source Sculta
+units("m")
+_outer = [(-5, -3), (-4.2, -3.4), (4.2, -3.4), (5, -3), (5, 3), (4.2, 3.4), (-4.2, 3.4), (-5, 3)]
+_inner = [(-3.8, -2.2), (-3.2, -2.6), (3.2, -2.6), (3.8, -2.2), (3.8, 2.2), (3.2, 2.6), (-3.2, 2.6), (-3.8, 2.2)]
+piste = extrude2d(_outer, 0, 0.05, holes=[_inner])
+  | mat("asphalte", color=(0.16, 0.17, 0.19), roughness=0.85)
+
+ligne = box(0.14, 2.0, 0.02, at=(4.45, 0, 0.06))
+  | mat("ligne", color=(0.9, 0.92, 0.95), roughness=0.5)
+
+_vibreurs_rouges = [box(0.6, 0.22, 0.04, at=(x, -3.5, 0.06)) for x in (-3.2, -1.6, 0.0, 1.6, 3.2)]
+vibreurs = union(_vibreurs_rouges) | mat("vibreur", color=(0.75, 0.12, 0.12), roughness=0.6)
+
+_poteaux = [cyl(0.03, 0.5, segs=8, at=(x, 3.5, 0.25)) for x in (-4, -2, 0, 2, 4)]
+poteaux = union(_poteaux) | mat("poteau", color=(0.6, 0.64, 0.68), metallic=0.7, roughness=0.3)
+
+_gradins = box(2.4, 0.6, 0.4, at=(-6.3, 0, 0.2))
+gradins = _gradins | mat("gradins", color=(0.22, 0.24, 0.27), roughness=0.7)

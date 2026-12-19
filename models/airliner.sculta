@@ -1,0 +1,31 @@
+# Avion de ligne low-poly - source Sculta (X = longueur, Z = hauteur)
+units("m")
+_r = 0.55
+_base = cyl(_r, 9.4, segs=24, axis=x)
+_nose = cone(_r, 0.06, 1.3, segs=24) | rot(0, 90, 0) | move(6.0, 0, 0)
+_queue = cone(_r, 0.08, 1.5, segs=24) | rot(0, -90, 0) | move(-5.45, 0, 0)
+fuselage = _base | add(_nose) | add(_queue)
+  | mat("coque", color=(0.88, 0.9, 0.93), roughness=0.32, metallic=0.12)
+
+_aile = [(-1.4, 0.35), (1.0, 0.35), (2.6, 5.2), (0.6, 5.2)]
+_w1 = extrude2d(_aile, -0.07, 0.07)
+_w2 = _w1 | mirror(y)
+wings = union([_w1, _w2]) | move(0.2, 0, -0.18)
+  | mat("aile", color=(0.82, 0.85, 0.89), roughness=0.35)
+
+_fin = [(-5.2, 0.25), (-4.4, 2.3), (-5.5, 2.3), (-5.7, 0.25)]
+fin = extrude2d(_fin, -0.06, 0.06) | rot(90, 0, 0)
+  | mat("derive", color=(0.88, 0.9, 0.93), roughness=0.35)
+
+_stab = [(-5.3, -2.1), (-4.5, -2.1), (-4.1, 0), (-4.5, 2.1), (-5.3, 2.1)]
+stab = extrude2d(_stab, -0.05, 0.05) | move(0, 0, 0.3)
+  | mat("stabilisateur", color=(0.82, 0.85, 0.89), roughness=0.35)
+
+moteurs = union([cyl(0.3, 1.6, segs=18, axis=x, at=(0.8, y, -0.72)) for y in (-3.3, 3.3)])
+  | mat("moteur", color=(0.2, 0.22, 0.25), metallic=0.8, roughness=0.3)
+
+hublot = box(0.9, 0.52, 0.18, at=(5.15, 0, 0.26))
+  | mat("hublot", color=(0.05, 0.08, 0.12), roughness=0.1)
+
+livree = box(6.8, 0.03, 0.09, at=(0.4, 0.545, 0.18))
+  | mat("livree", color=(0.05, 0.55, 0.65), metallic=0.4, roughness=0.35)

@@ -3000,6 +3000,31 @@ html {
   font-size: 0.875rem;
 }
 
+/* Halo discret qui suit le pointeur sur les cartes (GSAP/motion.js). */
+.project-card,
+.experiment-card {
+  position: relative;
+}
+
+.project-card::after,
+.experiment-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease);
+  background: radial-gradient(220px circle at var(--spot-x, 50%) var(--spot-y, 50%), var(--accent-soft), transparent 68%);
+}
+
+.project-card:hover::after,
+.experiment-card:hover::after {
+  opacity: 1;
+}
+
+
 
 
 

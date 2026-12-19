@@ -9,6 +9,7 @@ import {
   ACCOUNTS_FALLBACK,
   CLASSES_FALLBACK,
 } from "./data.js";
+import { initMotion, animateContent } from "./motion.js";
 
 const CONFIG = window.PORTFOLIO_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -431,6 +432,7 @@ async function reload() {
     renderAccountsUi();
     renderAbout();
     syncSectionLinks();
+    animateContent();
   } finally {
     state.reloading = false;
   }
@@ -1895,6 +1897,7 @@ try {
 }
 renderAll();
 openProjectFromHash();
+initMotion();
 
 window.addEventListener("hashchange", () => {
   if (!openProjectFromHash()) {

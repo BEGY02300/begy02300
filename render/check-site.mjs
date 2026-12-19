@@ -128,6 +128,9 @@ try {
 
   check("aucune erreur console", errors.length === 0,
     [...errors, ...badResponses].slice(0, 4).join(" | "));
+  await page.waitForTimeout(1200);
+  const motionState = await page.evaluate(() => ({ gsap: Boolean(window.gsap), st: Boolean(window.ScrollTrigger) }));
+  check("GSAP + ScrollTrigger chargés à la demande", motionState.gsap && motionState.st, JSON.stringify(motionState));
   const placeholders = await page.evaluate(() => ({
     presence: document.getElementById("presence-text")?.textContent || "",
   }));
