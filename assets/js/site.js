@@ -330,6 +330,12 @@ function sanitizeExperiments(input) {
       author: String(item.author || "").trim().slice(0, 80),
       license: String(item.license || "").trim().slice(0, 80),
       hidden: Boolean(item.hidden),
+      animationEnabled: Boolean(item.animationEnabled),
+      animationSpeed: Number(item.animationSpeed) || 1.0,
+      animationIntensity: Number(item.animationIntensity) || 1.0,
+      interactivePoints: item.interactivePoints || [],
+      mobileVisible: Boolean(item.mobileVisible),
+      sceneText: String(item.sceneText || ""),
     });
   });
   return clean.slice(0, 24);
@@ -1934,12 +1940,20 @@ state.experiments = [];
 renderAll();
 openProjectFromHash();
 
-/* 2. La scène 3D se charge après le premier rendu, quand le navigateur respire. */
-if ("requestIdleCallback" in window) {
-  requestIdleCallback(() => chargerScene3D(), { timeout: 1200 });
-} else {
-  setTimeout(() => chargerScene3D(), 500);
+/* 2. La scène 3D se charge après le premier rendu, quand le navigateur respire :
+   après l'événement load, en temps mort, pour ne jamais retarder le contenu. */
+function planifierScene3D() {
+  const lancer = () => {
+    if ("requestIdleCallback" in window) {
+      requestIdleCallback(() => chargerScene3D(), { timeout: 2200 });
+    } else {
+      setTimeout(() => chargerScene3D(), 1600);
+    }
+  };
+  if (document.readyState === "complete") lancer();
+  else window.addEventListener("load", lancer, { once: true });
 }
+planifierScene3D();
 
 /* 3. Le statut Discord est indépendant du reste : il se met à jour tout seul. */
 loadPresence();

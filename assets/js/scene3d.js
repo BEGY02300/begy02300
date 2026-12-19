@@ -1,24 +1,21 @@
 /* ==========================================================================
    Scène 3D du hero - Three.js r187 servi localement (assets/js/vendor/).
    --------------------------------------------------------------------------
-   Un vrai modèle GLB (supercar Sculta, assets/models/) tourne lentement dans
-   un studio éclairé par un environnement PMREM (pas de HDRI à télécharger),
-   avec un sol quadrillé, deux anneaux et de la poussière discrète.
-
-   - parallaxe souris et décalage au défilement ;
-   - chargement progressif : la scène s'affiche tout de suite, le modèle
-     arrive ensuite ; un polyèdre filaire sert de repli si le GLB échoue ;
-   - pause hors écran / onglet caché, DPR plafonné, arrêt propre en mode
-     léger ou en mouvement réduit ;
-   - aucune dépendance réseau : tout est copié dans vendor/.
+   Sculpture technologique originale, construite entièrement en code :
+   - noyau déformé par un shader (fresnel cyan, bruit, réaction au curseur) ;
+   - coque filaire, anneaux orbitaux et satellites métalliques indépendants ;
+   - champ de particules avec shader de scintillement ;
+   - halo additif, grille holographique et éclairage studio (PMREM).
+   Interactions : parallaxe souris, distorsion à l'approche du noyau,
+   élan au clic, rotation et profondeur au défilement.
+   Cycle de vie : pause hors écran/onglet caché, DPR plafonné, arrêt propre
+   en mode léger ou mouvement réduit, aucun blocage du contenu.
    ========================================================================== */
 
 import * as THREE from "./vendor/three.module.js";
-import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
 
 const ACCENT_DEFAUT = "#22d3ee";
-const MODELE = "/assets/models/supercar.glb";
 
 /* Lit l'accent et le thème courants dans les variables CSS du document. */
 function lireApparence() {
@@ -33,7 +30,7 @@ function lireApparence() {
   return { accent, sombre: document.documentElement.getAttribute("data-theme") !== "light" };
 }
 
-/* Générateur pseudo-aléatoire déterministe : même poussière à chaque visite. */
+/* Générateur pseudo-aléatoire déterministe : même composition à chaque visite. */
 function alea(graine) {
   let etat = graine >>> 0;
   return () => {
@@ -41,6 +38,119 @@ function alea(graine) {
     return etat / 4294967296;
   };
 }
+
+/* Halo radial dessiné en canvas : évite un fichier texture et reste net. */
+function textureHalo() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  const degrade = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  degrade.addColorStop(0, "rgba(255,255,255,1)");
+  degrade.addColorStop(0.22, "rgba(255,255,255,0.5)");
+  degrade.addColorStop(0.55, "rgba(255,255,255,0.12)");
+  degrade.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = degrade;
+  ctx.fillRect(0, 0, 128, 128);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/* --------------------------------------------------------------------------
+   Shaders
+   -------------------------------------------------------------------------- */
+
+const NOYAU_VERT = `
+uniform float uTime;
+uniform float uNear;
+uniform float uPulse;
+varying vec3 vNormale;
+varying vec3 vVue;
+varying float vBruit;
+
+float hash(vec3 p) {
+  return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}
+
+float bruit(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x),
+        mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+    mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x),
+        mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+    f.z);
+}
+
+void main() {
+  vec3 pos = position;
+  float n = bruit(normal * 2.1 + vec3(uTime * 0.28, uTime * 0.11, -uTime * 0.19));
+  float amplitude = 0.035 + uNear * 0.11 + uPulse * 0.07;
+  pos += normal * (n - 0.5) * amplitude * 2.4;
+  vBruit = n;
+  vec4 vue = modelViewMatrix * vec4(pos, 1.0);
+  vNormale = normalize(normalMatrix * normal);
+  vVue = normalize(-vue.xyz);
+  gl_Position = projectionMatrix * vue;
+}
+`;
+
+const NOYAU_FRAG = `
+uniform vec3 uAccent;
+uniform float uTime;
+uniform float uNear;
+uniform float uPulse;
+varying vec3 vNormale;
+varying vec3 vVue;
+varying float vBruit;
+
+void main() {
+  float fresnel = pow(1.0 - clamp(dot(normalize(vNormale), normalize(vVue)), 0.0, 1.0), 2.3);
+  float lignes = smoothstep(0.44, 0.5, abs(sin(vBruit * 24.0 + uTime * 1.1)));
+  vec3 base = mix(vec3(0.012, 0.026, 0.04), uAccent * 0.45, fresnel);
+  vec3 couleur = base + uAccent * fresnel * (0.8 + uNear * 1.2 + uPulse * 0.9);
+  couleur += uAccent * lignes * (0.1 + uNear * 0.18);
+  gl_FragColor = vec4(couleur, 1.0);
+}
+`;
+
+const PARTICULES_VERT = `
+attribute float aTaille;
+attribute float aPhase;
+uniform float uTime;
+uniform float uPixelRatio;
+varying float vAlpha;
+
+void main() {
+  vec3 p = position;
+  p.y += sin(uTime * 0.45 + aPhase) * 0.14;
+  p.x += cos(uTime * 0.3 + aPhase * 1.7) * 0.1;
+  p.z += sin(uTime * 0.24 + aPhase * 0.6) * 0.12;
+  vec4 vue = modelViewMatrix * vec4(p, 1.0);
+  gl_PointSize = aTaille * uPixelRatio * (22.0 / max(0.2, -vue.z));
+  gl_Position = projectionMatrix * vue;
+  vAlpha = 0.3 + 0.7 * (0.5 + 0.5 * sin(uTime * 1.15 + aPhase * 2.3));
+}
+`;
+
+const PARTICULES_FRAG = `
+uniform vec3 uAccent;
+varying float vAlpha;
+
+void main() {
+  vec2 c = gl_PointCoord - 0.5;
+  float d = length(c);
+  if (d > 0.5) discard;
+  float halo = smoothstep(0.5, 0.0, d);
+  gl_FragColor = vec4(uAccent, halo * vAlpha);
+}
+`;
+
+/* --------------------------------------------------------------------------
+   Initialisation
+   -------------------------------------------------------------------------- */
 
 /**
  * Initialise la scène 3D du hero.
@@ -69,119 +179,242 @@ export function initHeroScene(canvas) {
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.1;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
-  camera.position.set(0, 0.4, 10);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 80);
+  camera.position.set(0, 0.5, 10);
 
   let look = lireApparence();
+  const accent = look.accent.clone();
+  const compactInit = canvas.clientWidth > 0 && canvas.clientWidth < 900;
 
-  /* Environnement studio : PMREM à partir d'une pièce virtuelle, aucun
-     fichier HDRI à télécharger mais de vrais reflets sur les matériaux. */
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const environnement = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = environnement;
+  /* Environnement studio : reflets crédibles sur les satellites métalliques.
+     Sur un écran étroit, on s'en passe : la génération PMREM coûte cher au
+     démarrage et les lumières suffisent à la composition réduite. */
+  let pmrem = null;
+  let environnement = null;
+  if (!compactInit) {
+    pmrem = new THREE.PMREMGenerator(renderer);
+    environnement = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = environnement;
+  }
 
-  const lumiereAmbiante = new THREE.HemisphereLight(0xffffff, 0x0a1018, 0.55);
-  const lumiereCle = new THREE.DirectionalLight(0xffffff, 2.2);
-  lumiereCle.position.set(-5, 7, 6);
-  const lumiereAccent = new THREE.PointLight(look.accent, 42, 30, 2);
-  lumiereAccent.position.set(5, 2.5, 4);
-  scene.add(lumiereAmbiante, lumiereCle, lumiereAccent);
+  const lumiereAmbiante = new THREE.HemisphereLight(0xdff6ff, 0x061018, 0.7);
+  const lumiereCle = new THREE.DirectionalLight(0xffffff, 2.4);
+  lumiereCle.position.set(-6, 8, 6);
+  const lumiereAccent = new THREE.PointLight(accent, 60, 34, 2);
+  lumiereAccent.position.set(4.5, 2.2, 4);
+  const lumiereContre = new THREE.PointLight(0x3b82f6, 26, 26, 2);
+  lumiereContre.position.set(-4, -1.5, -3);
+  scene.add(lumiereAmbiante, lumiereCle, lumiereAccent, lumiereContre);
 
   const racine = new THREE.Group();
   scene.add(racine);
 
-  /* Sol quadrillé discret, ancré sous le modèle. */
-  const sol = new THREE.GridHelper(20, 32, 0x73859a, 0x33414f);
-  sol.position.set(0, -1.9, 0);
+  /* Sol quadrillé : un plan holographique incliné sous la sculpture. */
+  const sol = new THREE.GridHelper(22, 36, accent.clone(), 0x27394a);
+  sol.position.set(0, -2.1, 0);
   sol.material.transparent = true;
-  sol.material.opacity = 0.18;
+  sol.material.opacity = 0.16;
   sol.material.depthWrite = false;
   racine.add(sol);
 
-  /* Anneaux orbitaux fins en contrepoint. */
-  const matiereAnneau = new THREE.MeshBasicMaterial({ color: look.accent, transparent: true, opacity: 0.35, depthWrite: false });
-  const matiereAnneauDiscret = new THREE.MeshBasicMaterial({ color: 0x93a4b6, transparent: true, opacity: 0.16, depthWrite: false });
-  const anneauA = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.01, 4, 200), matiereAnneau);
-  anneauA.rotation.set(1.25, 0.15, 0.3);
-  const anneauB = new THREE.Mesh(new THREE.TorusGeometry(3.7, 0.006, 4, 220), matiereAnneauDiscret);
-  anneauB.rotation.set(-0.6, 0.45, -0.15);
-  racine.add(anneauA, anneauB);
+  /* ---------------------------------------------------------------------
+     Noyau : sphère déformée par shader + coque filaire
+     --------------------------------------------------------------------- */
+  const noyauGroupe = new THREE.Group();
+  racine.add(noyauGroupe);
 
-  /* Poussière de points lointaine. */
-  const hasard = alea(2300);
-  const NB_POINTS = 260;
-  const positions = new Float32Array(NB_POINTS * 3);
-  for (let i = 0; i < NB_POINTS; i += 1) {
-    const rayon = 3.2 + hasard() * 4.2;
-    const theta = hasard() * Math.PI * 2;
-    const phi = Math.acos(2 * hasard() - 1);
-    positions[i * 3] = rayon * Math.sin(phi) * Math.cos(theta);
-    positions[i * 3 + 1] = rayon * Math.cos(phi) * 0.62;
-    positions[i * 3 + 2] = rayon * Math.sin(phi) * Math.sin(theta) - 1.4;
-  }
-  const geometriePoints = new THREE.BufferGeometry();
-  geometriePoints.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  const matierePoints = new THREE.PointsMaterial({
-    color: look.accent, size: 0.04, sizeAttenuation: true, transparent: true, opacity: 0.5, depthWrite: false,
-  });
-  const points = new THREE.Points(geometriePoints, matierePoints);
-  racine.add(points);
+  const uniformsNoyau = {
+    uTime: { value: 0 },
+    uNear: { value: 0 },
+    uPulse: { value: 0 },
+    uAccent: { value: accent.clone() },
+  };
 
-  /* Repli filaire, remplacé par le modèle dès qu'il est prêt. */
-  const repli = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(1.3, 1),
-    new THREE.MeshBasicMaterial({ color: look.accent, wireframe: true, transparent: true, opacity: 0.35 })
+  const noyau = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.72, compactInit ? 4 : 6),
+    new THREE.ShaderMaterial({
+      uniforms: uniformsNoyau,
+      vertexShader: NOYAU_VERT,
+      fragmentShader: NOYAU_FRAG,
+    })
   );
-  racine.add(repli);
+  noyau.rotation.set(0.4, 0.7, 0.1);
+  noyauGroupe.add(noyau);
 
-  /* Modèle réel : chargé une fois, normalisé (centre + échelle), puis animé. */
-  const modele = new THREE.Group();
-  modele.visible = false;
-  racine.add(modele);
-  let modelePret = false;
-  const chargeur = new GLTFLoader();
-  chargeur.load(MODELE, (gltf) => {
-    const objet = gltf.scene;
-    const boite = new THREE.Box3().setFromObject(objet);
-    const taille = boite.getSize(new THREE.Vector3());
-    const centre = boite.getCenter(new THREE.Vector3());
-    objet.position.sub(centre);
-    const echelle = 5 / Math.max(taille.x, taille.y, taille.z, 0.001);
-    objet.scale.setScalar(echelle);
-    objet.rotation.y = -0.55;
-    modele.add(objet);
-    modele.visible = true;
-    modelePret = true;
-    repli.visible = false;
-    dessiner(0);
-  }, undefined, () => {
-    // GLB indisponible : le polyèdre filaire reste, la scène garde son sens.
-    repli.visible = true;
+  const coque = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(1.22, 1),
+    new THREE.MeshBasicMaterial({
+      color: accent,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  noyauGroupe.add(coque);
+
+  const noyauInterieur = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.42, 1),
+    new THREE.MeshBasicMaterial({
+      color: 0xdffbff,
+      transparent: true,
+      opacity: 0.5,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  noyauGroupe.add(noyauInterieur);
+
+  /* Halo additif face caméra : donne la sensation d'émission lumineuse. */
+  const haloTexture = textureHalo();
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: haloTexture,
+    color: accent,
+    transparent: true,
+    opacity: 0.5,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  }));
+  halo.scale.setScalar(7);
+  racine.add(halo);
+
+  /* ---------------------------------------------------------------------
+     Anneaux orbitaux
+     --------------------------------------------------------------------- */
+  const anneaux = [];
+  const defsAnneaux = [
+    { rayon: 1.7, epaisseur: 0.008, inclinaison: [1.35, 0.1, 0.25], vitesse: 0.1, opacite: 0.4 },
+    { rayon: 2.2, epaisseur: 0.006, inclinaison: [-0.5, 0.65, -0.2], vitesse: -0.07, opacite: 0.26 },
+    { rayon: 2.7, epaisseur: 0.004, inclinaison: [0.35, -0.4, 0.8], vitesse: 0.045, opacite: 0.16 },
+  ];
+  for (const def of defsAnneaux) {
+    const matiere = new THREE.MeshBasicMaterial({
+      color: accent,
+      transparent: true,
+      opacity: def.opacite,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const anneau = new THREE.Mesh(new THREE.TorusGeometry(def.rayon, def.epaisseur, 4, 220), matiere);
+    anneau.rotation.set(...def.inclinaison);
+    anneau.userData = { vitesse: def.vitesse, base: def.inclinaison[2], opacite: def.opacite };
+    racine.add(anneau);
+    anneaux.push(anneau);
+  }
+
+  /* ---------------------------------------------------------------------
+     Satellites métalliques en orbite
+     --------------------------------------------------------------------- */
+  const satellites = [];
+  const formes = compactInit ? [] : [
+    () => new THREE.OctahedronGeometry(0.11, 0),
+    () => new THREE.TetrahedronGeometry(0.12),
+    () => new THREE.BoxGeometry(0.13, 0.13, 0.13),
+    () => new THREE.TorusGeometry(0.09, 0.025, 8, 24),
+    () => new THREE.IcosahedronGeometry(0.09, 0),
+    () => new THREE.ConeGeometry(0.09, 0.18, 6),
+  ];
+  const hasardSat = alea(9021);
+  formes.forEach((forme, i) => {
+    const matiere = new THREE.MeshStandardMaterial({
+      color: 0xaec6d6,
+      metalness: 0.92,
+      roughness: 0.2,
+      emissive: accent,
+      emissiveIntensity: 0.25,
+    });
+    const mesh = new THREE.Mesh(forme(), matiere);
+    mesh.userData = {
+      rayon: 1.55 + i * 0.24,
+      vitesse: 0.2 + hasardSat() * 0.18,
+      phase: hasardSat() * Math.PI * 2,
+      oscillation: 0.4 + hasardSat() * 0.6,
+    };
+    racine.add(mesh);
+    satellites.push(mesh);
   });
+
+  /* ---------------------------------------------------------------------
+     Particules
+     --------------------------------------------------------------------- */
+  const etat = {
+    actif: true,
+    visible: !document.hidden,
+    dansVue: true,
+    compact: false,
+    baseX: 2.4,
+    baseY: 0,
+    echelle: 1,
+    survol: 0,
+  };
+
+  const particulesGroupe = new THREE.Group();
+  racine.add(particulesGroupe);
+  let particules = null;
+  let uniformsParticules = null;
+
+  function construireParticules(nombre) {
+    const hasard = alea(4711);
+    const positions = new Float32Array(nombre * 3);
+    const tailles = new Float32Array(nombre);
+    const phases = new Float32Array(nombre);
+    for (let i = 0; i < nombre; i += 1) {
+      const rayon = 1.4 + hasard() * 4.4;
+      const theta = hasard() * Math.PI * 2;
+      const phi = Math.acos(2 * hasard() - 1);
+      positions[i * 3] = rayon * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = rayon * Math.cos(phi) * 0.66;
+      positions[i * 3 + 2] = rayon * Math.sin(phi) * Math.sin(theta) - 1.2;
+      tailles[i] = 0.5 + hasard() * 1.7;
+      phases[i] = hasard() * Math.PI * 2;
+    }
+    const geometrie = new THREE.BufferGeometry();
+    geometrie.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometrie.setAttribute("aTaille", new THREE.BufferAttribute(tailles, 1));
+    geometrie.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
+    uniformsParticules = {
+      uTime: { value: 0 },
+      uPixelRatio: { value: 1 },
+      uAccent: { value: accent.clone() },
+    };
+    const matiere = new THREE.ShaderMaterial({
+      uniforms: uniformsParticules,
+      vertexShader: PARTICULES_VERT,
+      fragmentShader: PARTICULES_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    particules = new THREE.Points(geometrie, matiere);
+    particulesGroupe.add(particules);
+  }
 
   /* ---------------------------------------------------------------------
      Mise en page responsive
      --------------------------------------------------------------------- */
-
-  const etat = { actif: true, visible: !document.hidden, dansVue: true, compact: false, baseX: 2.0, baseY: 0, echelle: 1 };
 
   function ajusterTaille() {
     const largeur = canvas.clientWidth;
     const hauteur = canvas.clientHeight;
     if (!largeur || !hauteur) return;
     etat.compact = largeur < 900;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, etat.compact ? 1.25 : 1.75));
-    renderer.setSize(largeur, hauteur, false);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, etat.compact ? 1 : 1.75));
+    renderer.setSize(
+      etat.compact ? Math.round(largeur * 0.7) : largeur,
+      etat.compact ? Math.round(hauteur * 0.7) : hauteur,
+      false
+    );
     camera.aspect = largeur / hauteur;
-    camera.fov = etat.compact ? 50 : 42;
+    camera.fov = etat.compact ? 50 : 40;
     camera.updateProjectionMatrix();
     if (etat.compact) {
-      etat.baseX = 0;
-      etat.baseY = 0.65;
-      etat.echelle = Math.min(1, Math.max(0.5, largeur / 820));
+      etat.baseX = 0.55;
+      etat.baseY = 0.1;
+      etat.echelle = Math.min(1, Math.max(0.52, largeur / 760));
     } else {
       etat.baseX = 2.4;
       etat.baseY = 0;
@@ -190,36 +423,63 @@ export function initHeroScene(canvas) {
     racine.scale.setScalar(etat.echelle);
     racine.position.x = etat.baseX;
     racine.position.y = etat.baseY;
+    if (uniformsParticules) uniformsParticules.uPixelRatio.value = renderer.getPixelRatio();
     dessiner(0);
   }
 
+  /* Niveau de détail : moins de particules sur un écran étroit. */
+  function ajusterNiveauDetail() {
+    const nombre = etat.compact ? 180 : 720;
+    if (particules && particules.geometry.getAttribute("position").count === nombre) return;
+    if (particules) {
+      particulesGroupe.remove(particules);
+      particules.geometry.dispose();
+      particules.material.dispose();
+    }
+    construireParticules(nombre);
+    if (uniformsParticules) uniformsParticules.uPixelRatio.value = renderer.getPixelRatio();
+  }
+
   /* ---------------------------------------------------------------------
-     Interaction : souris, défilement, visibilité
+     Interaction : souris, clic, défilement, visibilité
      --------------------------------------------------------------------- */
 
-  const souris = { x: 0, y: 0, cibleX: 0, cibleY: 0 };
+  const souris = { x: 0, y: 0, cibleX: 0, cibleY: 0, ndcX: 0, ndcY: 0 };
+  const raycaster = new THREE.Raycaster();
+  let proche = 0;
+  let procheCible = 0;
+  let survolCible = 0;
   let defilement = 0;
   let rotation = 0;
   let impulsion = 0;
   let temps = 0;
   let dernier = 0;
+  let dernierRendu = 0;
   let raf = 0;
 
   function surPointeur(evenement) {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    souris.cibleX = Math.max(-1, Math.min(1, ((evenement.clientX - rect.left) / rect.width) * 2 - 1));
-    souris.cibleY = Math.max(-1, Math.min(1, ((evenement.clientY - rect.top) / rect.height) * 2 - 1));
+    const px = (evenement.clientX - rect.left) / rect.width;
+    const py = (evenement.clientY - rect.top) / rect.height;
+    souris.cibleX = Math.max(-1, Math.min(1, px * 2 - 1));
+    souris.cibleY = Math.max(-1, Math.min(1, py * 2 - 1));
+    souris.ndcX = souris.cibleX;
+    souris.ndcY = -souris.cibleY;
+    // Proximité du noyau à l'écran (il est vers 70 % de la largeur en grand écran).
+    const cibleX = etat.compact ? 0.55 : 0.7;
+    const distance = Math.hypot(px - cibleX, py - 0.5);
+    procheCible = Math.max(0, Math.min(1, 1 - distance / 0.32));
   }
 
   function surSortie() {
     souris.cibleX = 0;
     souris.cibleY = 0;
+    procheCible = 0;
   }
 
-  /* Clic sur le hero : petit élan donné au modèle, qui retombe tout seul. */
   function surPression() {
-    impulsion = Math.min(2.6, impulsion + 1);
+    impulsion = Math.min(2.8, impulsion + 1.1);
   }
 
   function surDefilement() {
@@ -229,31 +489,83 @@ export function initHeroScene(canvas) {
 
   function dessiner(dt) {
     temps += dt;
-    souris.x += (souris.cibleX - souris.x) * 0.05;
-    souris.y += (souris.cibleY - souris.y) * 0.05;
-
-    rotation += dt * (0.16 + impulsion);
+    souris.x += (souris.cibleX - souris.x) * Math.min(1, dt * 5 + 0.05);
+    souris.y += (souris.cibleY - souris.y) * Math.min(1, dt * 5 + 0.05);
+    proche += (procheCible - proche) * Math.min(1, dt * 6 + 0.06);
     impulsion *= Math.pow(0.05, dt);
-    modele.rotation.y = rotation + souris.x * 0.6 + defilement * 2.4;
-    modele.rotation.x = -0.04 + souris.y * 0.12 - defilement * 0.3;
-    modele.rotation.z = Math.sin(temps * 0.5) * 0.02;
-    modele.position.y = Math.sin(temps * 0.9) * 0.05 - defilement * 1.2;
-    modele.position.x = -defilement * 0.8;
-    modele.scale.setScalar(1 + Math.sin(defilement * Math.PI) * 0.18);
-    repli.rotation.y -= dt * 0.2;
-    repli.rotation.x = Math.sin(temps * 0.3) * 0.15;
 
-    anneauA.rotation.z += dt * (0.1 + defilement * 0.6);
-    anneauB.rotation.z -= dt * (0.07 + defilement * 0.4);
-    points.rotation.y += dt * (0.02 + defilement * 0.12);
+    // Raycast de survol : seul le noyau est interactif.
+    if (!etat.compact) {
+      raycaster.setFromCamera(new THREE.Vector2(souris.ndcX, souris.ndcY), camera);
+      const touche = raycaster.intersectObject(noyau, false).length > 0;
+      survolCible = touche ? 1 : 0;
+    } else {
+      survolCible = 0;
+    }
+    etat.survol += (survolCible - etat.survol) * Math.min(1, dt * 8 + 0.08);
 
-    camera.position.x = souris.x * 0.38;
-    camera.position.y = 0.4 - souris.y * 0.22 - defilement * 0.3;
-    camera.position.z = 10 - defilement * 1.4;
-    camera.lookAt(racine.position.x * 0.35, -0.2 - defilement * 0.4, 0);
+    rotation += dt * (0.14 + impulsion * 0.9);
 
-    lumiereAccent.position.x = 5 + Math.sin(temps * 0.6) * 1.3;
-    lumiereAccent.position.y = 2.5 + Math.cos(temps * 0.45) * 0.7;
+    /* Noyau : respiration organique, rotation lente, distorsion au curseur. */
+    noyau.rotation.y += dt * (0.22 + Math.sin(temps * 0.37) * 0.06);
+    noyau.rotation.x += dt * (0.11 + Math.cos(temps * 0.29) * 0.04);
+    const respiration = 1 + Math.sin(temps * 0.85) * 0.018 + etat.survol * 0.06 + impulsion * 0.03;
+    noyauGroupe.scale.setScalar(respiration);
+    noyauGroupe.rotation.y = souris.x * 0.35 + defilement * 1.4;
+    noyauGroupe.rotation.x = -souris.y * 0.22 - defilement * 0.4;
+    noyauGroupe.position.y = Math.sin(temps * 0.55) * 0.06 - defilement * 1.1;
+
+    coque.rotation.y -= dt * 0.16;
+    coque.rotation.z += dt * 0.09;
+    coque.material.opacity = 0.18 + etat.survol * 0.16 + Math.sin(temps * 0.7) * 0.03;
+    noyauInterieur.scale.setScalar(1 + Math.sin(temps * 1.3) * 0.08 + impulsion * 0.1);
+    noyauInterieur.rotation.y -= dt * 0.4;
+
+    uniformsNoyau.uTime.value = temps;
+    uniformsNoyau.uNear.value = proche;
+    uniformsNoyau.uPulse.value = impulsion;
+    if (uniformsParticules) uniformsParticules.uTime.value = temps;
+
+    halo.material.opacity = 0.34 + Math.sin(temps * 0.8) * 0.06 + proche * 0.22 + impulsion * 0.12;
+    halo.scale.setScalar(6.6 + Math.sin(temps * 0.6) * 0.3 + proche * 0.9);
+
+    /* Anneaux : vitesses modulées, jamais deux fois le même rythme. */
+    for (const anneau of anneaux) {
+      anneau.rotation.z += dt * (anneau.userData.vitesse + Math.sin(temps * 0.33 + anneau.userData.base) * 0.02);
+      anneau.rotation.x += dt * anneau.userData.vitesse * 0.22;
+      anneau.material.opacity = anneau.userData.opacite * (1 + etat.survol * 0.5 + proche * 0.4);
+    }
+
+    /* Satellites : orbites indépendantes, inclinaison propre, rotation locale. */
+    for (const satellite of satellites) {
+      const d = satellite.userData;
+      const angle = temps * d.vitesse + d.phase;
+      satellite.position.set(
+        Math.cos(angle) * d.rayon,
+        Math.sin(angle * 1.27 + d.phase) * d.oscillation,
+        Math.sin(angle) * d.rayon
+      );
+      satellite.rotation.x += dt * (0.5 + d.vitesse);
+      satellite.rotation.y += dt * (0.35 + d.vitesse * 1.4);
+      satellite.material.emissiveIntensity = 0.2 + etat.survol * 0.4 + Math.sin(temps * 1.4 + d.phase) * 0.08;
+    }
+
+    if (particules) {
+      particules.rotation.y += dt * (0.02 + defilement * 0.16);
+      particules.rotation.x = Math.sin(temps * 0.2) * 0.05;
+    }
+
+    sol.rotation.y = temps * 0.02;
+    sol.material.opacity = 0.13 + defilement * 0.08;
+
+    camera.position.x = souris.x * 0.42;
+    camera.position.y = 0.5 - souris.y * 0.26 - defilement * 0.4;
+    camera.position.z = 10 - defilement * 1.8;
+    camera.lookAt(racine.position.x * 0.4, -0.1 - defilement * 0.5, 0);
+
+    lumiereAccent.position.x = 4.5 + Math.sin(temps * 0.55) * 1.4;
+    lumiereAccent.position.y = 2.2 + Math.cos(temps * 0.42) * 0.8;
+    lumiereContre.position.z = -3 + Math.sin(temps * 0.31) * 1.2;
 
     renderer.render(scene, camera);
   }
@@ -267,7 +579,14 @@ export function initHeroScene(canvas) {
     if (!doitTourner()) return;
     if (!dernier) dernier = maintenant;
     const dt = Math.min(0.05, Math.max(0, (maintenant - dernier) / 1000));
+    // Sur un écran étroit, 30 images par seconde suffisent et laissent du
+    // temps au processeur principal.
+    if (etat.compact && maintenant - dernierRendu < 50) {
+      raf = requestAnimationFrame(boucle);
+      return;
+    }
     dernier = maintenant;
+    dernierRendu = maintenant;
     dessiner(dt);
     raf = requestAnimationFrame(boucle);
   }
@@ -289,11 +608,14 @@ export function initHeroScene(canvas) {
 
   function appliquerApparence() {
     look = lireApparence();
-    matiereAnneau.color.copy(look.accent);
-    matierePoints.color.copy(look.accent);
-    repli.material.color.copy(look.accent);
-    lumiereAccent.color.copy(look.accent);
-    matiereAnneauDiscret.color.setHex(look.sombre ? 0x93a4b6 : 0x4f5f6c);
+    accent.copy(look.accent);
+    uniformsNoyau.uAccent.value.copy(accent);
+    if (uniformsParticules) uniformsParticules.uAccent.value.copy(accent);
+    halo.material.color.copy(accent);
+    lumiereAccent.color.copy(accent);
+    sol.material.color.copy(accent);
+    for (const anneau of anneaux) anneau.material.color.copy(accent);
+    for (const satellite of satellites) satellite.material.emissive.copy(accent);
     dessiner(0);
   }
 
@@ -334,7 +656,10 @@ export function initHeroScene(canvas) {
 
   let observateurTaille = null;
   if ("ResizeObserver" in window) {
-    observateurTaille = new ResizeObserver(ajusterTaille);
+    observateurTaille = new ResizeObserver(() => {
+      ajusterTaille();
+      ajusterNiveauDetail();
+    });
     observateurTaille.observe(canvas);
   }
 
@@ -346,6 +671,7 @@ export function initHeroScene(canvas) {
   canvas.addEventListener("webglcontextrestored", demarrer);
 
   ajusterTaille();
+  ajusterNiveauDetail();
   surDefilement();
   demarrer();
 
@@ -369,8 +695,9 @@ export function initHeroScene(canvas) {
       document.removeEventListener("visibilitychange", surVisibilite);
       canvas.removeEventListener("webglcontextlost", surPerteContexte);
       canvas.removeEventListener("webglcontextrestored", demarrer);
-      pmrem.dispose();
-      environnement.dispose();
+      haloTexture.dispose();
+      pmrem?.dispose();
+      environnement?.dispose();
       scene.traverse((objet) => {
         objet.geometry?.dispose?.();
         const matieres = Array.isArray(objet.material) ? objet.material : [objet.material];

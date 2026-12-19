@@ -2493,7 +2493,7 @@ dialog[open].is-closing {
      le titre au lieu de recouvrir les domaines et les boutons. */
   #hero-canvas {
     inset: 0 0 auto;
-    height: clamp(380px, 58vh, 560px);
+    height: clamp(320px, 44vh, 470px);
     opacity: 0.75;
     -webkit-mask-image: linear-gradient(180deg, #000 56%, transparent 100%);
     mask-image: linear-gradient(180deg, #000 56%, transparent 100%);
