@@ -86,6 +86,18 @@ export async function animateContent(racine = document) {
     });
   }
 
+  for (const bloc of racine.querySelectorAll(".competence-col, .class-link, .accounts-panel, .contact-intro, .footer-atelier")) {
+    if (bloc.dataset.motionDone === "1") continue;
+    bloc.dataset.motionDone = "1";
+    gsap.from(bloc, {
+      y: 14,
+      opacity: 0,
+      duration: 0.4,
+      ease: "power2.out",
+      scrollTrigger: { trigger: bloc, start: "top 94%", once: true },
+    });
+  }
+
   ScrollTrigger.refresh();
 }
 

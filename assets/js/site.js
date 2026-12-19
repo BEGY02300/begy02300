@@ -225,10 +225,9 @@ function sanitizeProjects(input) {
     }
     const images = Array.isArray(item.images) ? item.images.map(galleryUrl).filter(Boolean).slice(0, 30) : [];
     const id = String(item.id || title);
-    // Couverture : uniquement l'image choisie dans le dashboard. Les vignettes
-    // Open Graph de GitHub sont génériques et jurent avec le thème sombre.
-    const rawCover = coverUrl(item.coverUrl);
-    const cover = /opengraph\.githubassets\.com/i.test(rawCover) ? "" : rawCover;
+    // Couverture : l'image choisie dans le dashboard, sinon l'aperçu public du
+    // dépôt GitHub (généré automatiquement par GitHub pour chaque repo).
+    const cover = coverUrl(item.coverUrl);
     // GitHub renvoie le langage (« Python ») et les topics en minuscules
     // (« python ») : mêmes tags affichés deux fois sinon.
     const tagsVus = new Set();
@@ -506,27 +505,10 @@ $("theme-toggle")?.addEventListener("click", () => {
 });
 
 /* -------------------------------------------------------------------------
-   Mode léger : un seul bouton coupe la scène 3D et les reliefs. Le choix est
-   mémorisé ; au premier passage, un appareil modeste démarre en mode léger.
+   Mode léger : la scène 3D et les reliefs se coupent seuls sur un appareil
+   modeste, ou quand le visiteur a déjà exprimé ce choix. Le réglage système
+   « mouvement réduit » reste prioritaire, sans bouton à cliquer.
    ------------------------------------------------------------------------- */
-
-function syncMotionButton() {
-  const button = $("motion-toggle");
-  if (!button) return;
-  const lite = motionLite();
-  button.setAttribute("aria-pressed", String(lite));
-  button.setAttribute("aria-label", lite ? "Réactiver les animations 3D" : "Réduire les animations 3D");
-  button.title = lite ? "Animations réduites — cliquer pour les réactiver" : "Réduire les animations 3D";
-}
-
-function setMotion(lite, memoriser = true) {
-  document.documentElement.dataset.motion = lite ? "lite" : "full";
-  if (memoriser) {
-    try { localStorage.setItem(motionKey, lite ? "lite" : "full"); } catch { /* choix non stocké */ }
-  }
-  syncMotionButton();
-  window.dispatchEvent(new CustomEvent("begy:motion", { detail: { lite } }));
-}
 
 function initMotionPreference() {
   let choix = null;
@@ -543,10 +525,7 @@ function initMotionPreference() {
     const modeste = economie || memoire <= 4 || coeurs <= 4 || tactilePetitEcran;
     document.documentElement.dataset.motion = modeste ? "lite" : "full";
   }
-  syncMotionButton();
 }
-
-$("motion-toggle")?.addEventListener("click", () => setMotion(!motionLite()));
 
 /* -------------------------------------------------------------------------
    Relief 3D : inclinaison douce des cartes et badges sous le pointeur.
@@ -866,7 +845,7 @@ function initCursor() {
 function initMagnetic() {
   const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
   const force = 7;
-  document.querySelectorAll(".hero-actions .btn, .contact-hero .btn, .about-card .btn, .icon-btn").forEach((element) => {
+  document.querySelectorAll(".hero-actions .btn, .contact-actions .btn, .about-card .btn, .icon-btn").forEach((element) => {
     element.classList.add("magnet");
     element.addEventListener("pointermove", (event) => {
       if (event.pointerType !== "mouse" || !fine.matches || reduceMotion.matches || motionLite()) return;
@@ -954,6 +933,24 @@ function initClock() {
    Projets
    ------------------------------------------------------------------------- */
 
+function projectCoverArt(project) {
+  // Couverture générée : chaque projet a une teinte et une trame stables,
+  // dans la palette cyan du site. Aucune requête, aucun cadre vide.
+  let hash = 0;
+  for (const char of String(project.title)) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  const hue = 168 + (hash % 54);
+  const angle = hash % 40;
+  return h("div", {
+    class: "project-cover-art",
+    "aria-hidden": "true",
+    style: `--cover-h:${hue};--cover-angle:${angle}deg`,
+  },
+    h("span", { class: "cover-art-grid" }),
+    h("span", { class: "cover-art-mono", text: monogram(project.title) }),
+    h("span", { class: "cover-art-type", text: TYPE_LABELS[project.type] })
+  );
+}
+
 function projectCard(project, index) {
   const draft = isPreview && project.hidden;
   const card = h("article", {
@@ -967,25 +964,35 @@ function projectCard(project, index) {
   });
   const cover = h("div", { class: "project-cover-wrap" });
   if (project.coverUrl) {
+    const github = /opengraph\.githubassets\.com/i.test(project.coverUrl);
+    if (github) {
+      cover.append(h("div", { class: "cover-chrome", "aria-hidden": "true" },
+        h("span", { class: "cover-dot" }),
+        h("span", { class: "cover-dot" }),
+        h("span", { class: "cover-dot" }),
+        h("span", { class: "cover-url", text: "github.com/BEGY02300" })
+      ));
+    }
     const img = h("img", {
-      class: "project-cover", src: project.coverUrl,
+      class: "project-cover" + (github ? " is-github" : ""), src: project.coverUrl,
       alt: "Aperçu du projet " + project.title,
       loading: "lazy", decoding: "async", fetchpriority: "low",
     });
     img.addEventListener("error", () => {
       img.remove();
-      cover.prepend(h("span", { class: "project-cover-fallback", "aria-hidden": "true", text: monogram(project.title) }));
+      cover.querySelector(".cover-chrome")?.remove();
+      cover.prepend(projectCoverArt(project));
     }, { once: true });
     cover.append(img);
   } else {
-    cover.append(h("span", { class: "project-cover-fallback", "aria-hidden": "true", text: monogram(project.title) }));
+    cover.append(projectCoverArt(project));
   }
   if (project.pinned) cover.append(h("span", { class: "cover-flag", text: "À la une" }));
 
   const body = h("div", { class: "project-body" });
   body.append(h("div", { class: "project-badges" },
     h("span", { class: "badge badge-accent", text: TYPE_LABELS[project.type] }),
-    h("span", { class: "badge", text: STATUS_LABELS[project.status] }),
+    project.status !== "en-cours" ? h("span", { class: "badge", text: STATUS_LABELS[project.status] }) : null,
     isPreview && project.hidden ? draftBadge() : null
   ));
   body.append(h("h3", { class: "project-title", text: project.title }));
@@ -1135,7 +1142,7 @@ function openProject(project, trigger) {
   body.textContent = "";
   body.append(h("div", { class: "project-badges" },
     h("span", { class: "badge badge-accent", text: TYPE_LABELS[project.type] }),
-    h("span", { class: "badge", text: STATUS_LABELS[project.status] }),
+    project.status !== "en-cours" ? h("span", { class: "badge", text: STATUS_LABELS[project.status] }) : null,
     isPreview && project.hidden ? draftBadge() : null
   ));
   body.append(h("h3", { class: "detail-title", id: "detail-title", text: project.title }));
@@ -1468,15 +1475,19 @@ function renderPreview(account) {
     preview.append(h("p", { class: "accounts-empty", text: "Choisis une catégorie puis un lien." }));
     return;
   }
-  const media = h("div", { class: "class-preview-media" }, renderAccountThumb(account));
-  preview.append(media);
   const body = h("div", { class: "class-preview-body" },
-    h("p", { class: "eyebrow" },
-      accountLabel(account.category),
-      isPreview && account.hidden ? h("span", { class: "draft-badge", text: "Brouillon" }) : null
+    h("div", { class: "class-preview-head" },
+      h("span", { class: "class-preview-avatar" }, renderAccountThumb(account)),
+      h("div", { class: "class-preview-id" },
+        h("p", { class: "eyebrow" },
+          accountLabel(account.category),
+          isPreview && account.hidden ? h("span", { class: "draft-badge", text: "Brouillon" }) : null
+        ),
+        h("h3", { text: account.platform, title: account.platform }),
+        h("p", { class: "class-preview-user", text: account.username, title: account.username })
+      )
     ),
-    h("h3", { text: account.platform, title: account.platform }),
-    h("p", { class: "class-preview-user", text: account.username, title: account.username })
+    h("p", { class: "class-preview-text", text: "Retrouve-moi sur " + account.platform + " sous le pseudo " + account.username + "." })
   );
   body.append(h("a", {
     class: "btn btn-ghost", href: account.url, target: "_blank", rel: "noopener noreferrer",
@@ -1507,10 +1518,13 @@ function renderClassLinks() {
       dataset: { accountKey: accountKey(account) },
       "aria-label": account.platform + " - " + account.username + (draft ? " (brouillon)" : ""),
     },
-      h("span", { class: "class-link-platform", text: account.platform }),
-      h("span", { class: "class-link-user" },
-        account.username,
-        draft ? h("span", { class: "draft-badge", text: "Brouillon" }) : null
+      h("span", { class: "class-link-thumb" }, renderAccountThumb(account)),
+      h("span", { class: "class-link-body" },
+        h("span", { class: "class-link-platform", text: account.platform }),
+        h("span", { class: "class-link-user" },
+          account.username,
+          draft ? h("span", { class: "draft-badge", text: "Brouillon" }) : null
+        )
       )
     );
     link.addEventListener("mouseenter", () => selectAccount(account));
@@ -1619,9 +1633,10 @@ function renderAccountsUi() {
   const search = $("accounts-search");
   const filter = $("account-filter");
 
-  // La recherche reste visible quel que soit le nombre de comptes : elle
-  // filtre immédiatement le premier écran, même avec trois ou six liens.
-  if (search) search.hidden = false;
+  // Recherche seulement quand la liste devient longue ; sinon elle encombre.
+  const showSearch = state.accounts.length > 12;
+  if (search) search.hidden = !showSearch;
+  if (!showSearch && filter) filter.value = "";
   if (filter && !filter.dataset.bound) {
     filter.dataset.bound = "1";
     filter.addEventListener("input", () => renderAccounts(filter.value));

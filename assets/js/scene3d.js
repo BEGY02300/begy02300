@@ -149,7 +149,7 @@ export function initHeroScene(canvas) {
     const taille = boite.getSize(new THREE.Vector3());
     const centre = boite.getCenter(new THREE.Vector3());
     objet.position.sub(centre);
-    const echelle = 4.4 / Math.max(taille.x, taille.y, taille.z, 0.001);
+    const echelle = 5 / Math.max(taille.x, taille.y, taille.z, 0.001);
     objet.scale.setScalar(echelle);
     objet.rotation.y = -0.55;
     modele.add(objet);
@@ -183,7 +183,7 @@ export function initHeroScene(canvas) {
       etat.baseY = 0.65;
       etat.echelle = Math.min(1, Math.max(0.5, largeur / 820));
     } else {
-      etat.baseX = 2.1;
+      etat.baseX = 2.4;
       etat.baseY = 0;
       etat.echelle = 1;
     }
@@ -200,6 +200,7 @@ export function initHeroScene(canvas) {
   const souris = { x: 0, y: 0, cibleX: 0, cibleY: 0 };
   let defilement = 0;
   let rotation = 0;
+  let impulsion = 0;
   let temps = 0;
   let dernier = 0;
   let raf = 0;
@@ -216,8 +217,14 @@ export function initHeroScene(canvas) {
     souris.cibleY = 0;
   }
 
+  /* Clic sur le hero : petit élan donné au modèle, qui retombe tout seul. */
+  function surPression() {
+    impulsion = Math.min(2.6, impulsion + 1);
+  }
+
   function surDefilement() {
-    defilement = Math.max(0, Math.min(1.4, window.scrollY / Math.max(1, window.innerHeight)));
+    const hauteur = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    defilement = Math.max(0, Math.min(1, window.scrollY / hauteur));
   }
 
   function dessiner(dt) {
@@ -225,20 +232,25 @@ export function initHeroScene(canvas) {
     souris.x += (souris.cibleX - souris.x) * 0.05;
     souris.y += (souris.cibleY - souris.y) * 0.05;
 
-    rotation += dt * 0.16;
-    modele.rotation.y = rotation + souris.x * 0.5;
-    modele.rotation.x = -0.04 + souris.y * 0.12;
-    modele.position.y = Math.sin(temps * 0.9) * 0.05 - defilement * 0.6;
+    rotation += dt * (0.16 + impulsion);
+    impulsion *= Math.pow(0.05, dt);
+    modele.rotation.y = rotation + souris.x * 0.6 + defilement * 2.4;
+    modele.rotation.x = -0.04 + souris.y * 0.12 - defilement * 0.3;
+    modele.rotation.z = Math.sin(temps * 0.5) * 0.02;
+    modele.position.y = Math.sin(temps * 0.9) * 0.05 - defilement * 1.2;
+    modele.position.x = -defilement * 0.8;
+    modele.scale.setScalar(1 + Math.sin(defilement * Math.PI) * 0.18);
     repli.rotation.y -= dt * 0.2;
     repli.rotation.x = Math.sin(temps * 0.3) * 0.15;
 
-    anneauA.rotation.z += dt * 0.1;
-    anneauB.rotation.z -= dt * 0.07;
-    points.rotation.y += dt * 0.02;
+    anneauA.rotation.z += dt * (0.1 + defilement * 0.6);
+    anneauB.rotation.z -= dt * (0.07 + defilement * 0.4);
+    points.rotation.y += dt * (0.02 + defilement * 0.12);
 
     camera.position.x = souris.x * 0.38;
-    camera.position.y = 0.4 - souris.y * 0.22 - defilement * 0.2;
-    camera.lookAt(racine.position.x * 0.35, -0.2 - defilement * 0.3, 0);
+    camera.position.y = 0.4 - souris.y * 0.22 - defilement * 0.3;
+    camera.position.z = 10 - defilement * 1.4;
+    camera.lookAt(racine.position.x * 0.35, -0.2 - defilement * 0.4, 0);
 
     lumiereAccent.position.x = 5 + Math.sin(temps * 0.6) * 1.3;
     lumiereAccent.position.y = 2.5 + Math.cos(temps * 0.45) * 0.7;
@@ -299,6 +311,7 @@ export function initHeroScene(canvas) {
   const hero = canvas.parentElement;
   hero?.addEventListener("pointermove", surPointeur, { passive: true });
   hero?.addEventListener("pointerleave", surSortie, { passive: true });
+  hero?.addEventListener("pointerdown", surPression, { passive: true });
   window.addEventListener("scroll", surDefilement, { passive: true });
   window.addEventListener("resize", ajusterTaille, { passive: true });
 
@@ -350,6 +363,7 @@ export function initHeroScene(canvas) {
       observateurTaille?.disconnect();
       hero?.removeEventListener("pointermove", surPointeur);
       hero?.removeEventListener("pointerleave", surSortie);
+      hero?.removeEventListener("pointerdown", surPression);
       window.removeEventListener("scroll", surDefilement);
       window.removeEventListener("resize", ajusterTaille);
       document.removeEventListener("visibilitychange", surVisibilite);

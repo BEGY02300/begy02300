@@ -323,15 +323,15 @@ body.dialog-open {
   z-index: 0;
   width: 100%;
   height: 100%;
-  opacity: 0.92;
+  opacity: 1;
   pointer-events: none;
   filter: saturate(1.08);
-  /* Sur écran large, la scène reste à droite : les formes opaques ne doivent
-     jamais passer sur le titre ni sur les descriptions des domaines (colonne
-     gauche), faute de quoi le texte devient illisible. Le masque de <= 1024px
-     plus bas remplace celui-ci en tablette/mobile. */
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 46%, #000 72%, #000 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, transparent 46%, #000 72%, #000 100%);
+  /* Sur écran large, la scène vit à droite : le masque ne protège que la
+     colonne de texte. Le modèle est centré vers 70 % de la largeur, donc
+     entièrement dans la zone visible. Le masque vertical de <= 1024px
+     remplace celui-ci en tablette/mobile. */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 34%, rgb(0 0 0 / 0.5) 50%, #000 64%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, transparent 34%, rgb(0 0 0 / 0.5) 50%, #000 64%, #000 100%);
 }
 
 .hero-spotlight {
@@ -965,21 +965,55 @@ body.dialog-open {
 
 .project-cover-wrap {
   position: relative;
-  aspect-ratio: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 16 / 10;
   overflow: hidden;
-  background:
-    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 36px),
-    repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 36px),
-    radial-gradient(120% 120% at 20% 0%, var(--accent-soft), transparent 60%),
-    var(--surface-3);
   border-bottom: 1px solid var(--line);
+  background: var(--surface-3);
+}
+
+/* Barre de fenêtre au-dessus des aperçus GitHub : l'image ressemble à une
+   vraie préview de page, pas à une vignette posée là. */
+.cover-chrome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+.cover-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.cover-url {
+  min-width: 0;
+  margin-left: 6px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
+  color: var(--faint);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .project-cover {
+  display: block;
   width: 100%;
-  height: 100%;
+  min-height: 0;
+  flex: 1;
   object-fit: cover;
-  filter: saturate(1) brightness(0.95);
+  filter: saturate(1) brightness(0.96);
   transition: transform var(--dur-3) var(--ease), filter var(--dur-3) var(--ease);
 }
 
@@ -989,26 +1023,58 @@ body.dialog-open {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--bg) 8%, transparent), color-mix(in srgb, var(--surface) 24%, transparent)),
-    linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 55%);
+  background: linear-gradient(180deg, transparent 62%, color-mix(in srgb, var(--bg) 32%, transparent));
 }
 
 .project-card:hover .project-cover {
-  filter: saturate(1) brightness(1);
+  filter: saturate(1.02) brightness(1);
   transform: scale(1.035);
 }
 
-.project-cover-fallback {
-  position: absolute;
-  inset: 0;
+/* Couverture générée quand aucune image n'existe : trame technique et
+   monogramme dans la palette du site, jamais un cadre vide. */
+.project-cover-art {
+  position: relative;
   display: grid;
   place-items: center;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 140% at 18% 0%, hsl(var(--cover-h, 188) 82% 46% / 0.26), transparent 55%),
+    linear-gradient(145deg, hsl(var(--cover-h, 188) 42% 13%), var(--surface-3) 72%);
+}
+
+.cover-art-grid {
+  position: absolute;
+  inset: -20%;
+  background:
+    repeating-linear-gradient(90deg, hsl(var(--cover-h, 188) 70% 60% / 0.12) 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(0deg, hsl(var(--cover-h, 188) 70% 60% / 0.12) 0 1px, transparent 1px 32px);
+  transform: rotate(calc(var(--cover-angle, 0deg) * -0.08)) scale(1.1);
+  -webkit-mask-image: radial-gradient(70% 70% at 50% 38%, #000, transparent 78%);
+  mask-image: radial-gradient(70% 70% at 50% 38%, #000, transparent 78%);
+}
+
+.cover-art-mono {
+  position: relative;
   font-family: var(--font-display);
-  font-size: clamp(3rem, 6vw, 5rem);
+  font-size: clamp(2.8rem, 5vw, 4.4rem);
   font-weight: 800;
-  color: color-mix(in srgb, var(--accent) 55%, var(--faint));
-  letter-spacing: 0.02em;
+  line-height: 1;
+  color: hsl(var(--cover-h, 188) 74% 70%);
+  text-shadow: 0 0 44px hsl(var(--cover-h, 188) 80% 50% / 0.35);
+}
+
+.cover-art-type {
+  position: absolute;
+  left: 14px;
+  bottom: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
 }
 
 .cover-flag {
@@ -1916,76 +1982,84 @@ dialog[open].is-closing {
   border-top: 1px solid var(--line);
 }
 
-.contact-hero {
-  padding-top: clamp(20px, 4vw, 44px);
+.contact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: clamp(26px, 4.5vw, 64px);
+  padding-top: clamp(30px, 5vw, 60px);
+}
+
+.contact-kicker,
+.accounts-kicker {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
 }
 
 .contact-title {
   margin-top: 12px;
   font-family: var(--font-display);
-  font-size: clamp(3.2rem, 8.6vw, 7.2rem);
+  font-size: clamp(2.4rem, 5vw, 4.2rem);
   font-weight: 800;
-  line-height: 0.86;
+  line-height: 0.9;
   text-transform: uppercase;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
 }
 
 .contact-title .accent-dot {
   white-space: nowrap;
 }
 
-.contact-bottom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: clamp(24px, 4vw, 40px);
-}
-
-.contact-bottom .section-lede {
-  max-width: 52ch;
+.contact-lede {
+  max-width: 40ch;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.65;
 }
 
 .contact-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  margin-top: 24px;
 }
 
 .accounts-panel {
-  margin-top: clamp(40px, 6vw, 72px);
-  padding: clamp(16px, 2.4vw, 26px);
+  min-width: 0;
+  padding: clamp(14px, 2vw, 20px);
   border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
-  background:
-    radial-gradient(80% 120% at 100% 0%, var(--accent-soft), transparent 55%),
-    var(--surface);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 .accounts-head {
   display: flex;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
-  gap: 18px;
-}
-
-.accounts-head .kicker {
-  margin-bottom: 4px;
+  gap: 14px;
 }
 
 .accounts-head h3 {
+  margin-top: 4px;
   font-family: var(--font-display);
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-size: clamp(1.35rem, 2.4vw, 1.8rem);
   font-weight: 800;
   line-height: 1;
   text-transform: uppercase;
 }
 
+.accounts-search {
+  flex: none;
+}
+
 .accounts-search input {
-  width: min(280px, 100%);
-  min-height: 40px;
-  padding: 0 14px;
+  width: 180px;
+  min-height: 36px;
+  padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   background: var(--bg-soft);
@@ -2006,38 +2080,36 @@ dialog[open].is-closing {
 .class-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 18px;
-  padding-bottom: 14px;
+  gap: 2px;
+  margin-top: 16px;
   border-bottom: 1px solid var(--line);
 }
 
 .class-tab {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   background: transparent;
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  transition: border-color var(--dur-1), color var(--dur-1), background var(--dur-1);
+  transition: color var(--dur-1), border-color var(--dur-1);
 }
 
 .class-tab:hover {
-  border-color: var(--accent-line);
   color: var(--ink);
 }
 
 .class-tab[aria-selected="true"] {
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  background: var(--accent);
+  color: var(--ink);
+  border-bottom-color: var(--accent);
 }
 
 .class-count {
@@ -2053,76 +2125,44 @@ dialog[open].is-closing {
 
 .class-body {
   display: grid;
-  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
-  gap: clamp(14px, 2.4vw, 24px);
-  margin-top: 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 14px;
+  margin-top: 14px;
 }
 
 .class-links {
   display: grid;
-  gap: 5px;
+  gap: 2px;
   align-content: start;
-  max-height: 340px;
+  max-height: 300px;
   overflow-y: auto;
-  padding-right: 4px;
+  padding-right: 3px;
 }
 
 .class-link {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 40px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--bg-soft);
-  transition: border-color var(--dur-1), background var(--dur-1);
+  background: transparent;
+  transition: background var(--dur-1);
 }
 
 .class-link:hover,
 .class-link[aria-current="true"] {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
+  background: var(--surface-2);
 }
 
-.class-link-platform {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.class-link-user {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  color: var(--faint);
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-
-.class-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 220px;
-  padding: clamp(14px, 2vw, 20px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--bg-soft);
-}
-
-.class-preview-media {
+.class-link-thumb {
+  width: 30px;
+  height: 30px;
+  flex: none;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-3);
-  aspect-ratio: 16 / 7;
-}
-
-.class-preview-media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  border-radius: 8px;
 }
 
 .mono-letter {
@@ -2131,7 +2171,7 @@ dialog[open].is-closing {
   width: 100%;
   height: 100%;
   font-family: var(--font-display);
-  font-size: clamp(2rem, 4vw, 3.4rem);
+  font-size: 1rem;
   font-weight: 800;
   color: color-mix(in srgb, var(--accent) 60%, var(--faint));
   background:
@@ -2139,11 +2179,79 @@ dialog[open].is-closing {
     var(--surface-3);
 }
 
-.class-preview-body {
+.class-link-thumb .mono-letter {
+  font-size: 0.8rem;
+}
+
+.class-link-body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   min-width: 0;
+}
+
+.class-link-platform {
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.class-link-user {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}
+
+.class-link.is-draft .class-link-platform::after {
+  content: " · brouillon";
+  color: var(--warn);
+}
+
+.class-preview {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: 190px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-soft);
+}
+
+.class-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.class-preview-avatar {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.class-preview-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.class-preview-id {
+  min-width: 0;
+}
+
+.class-preview-id h3 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.05;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
 .eyebrow {
@@ -2154,23 +2262,29 @@ dialog[open].is-closing {
   color: var(--accent);
 }
 
-.class-preview-body h3 {
-  font-family: var(--font-display);
-  font-size: 1.6rem;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
 .class-preview-user {
+  margin-top: 2px;
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--faint);
   overflow-wrap: anywhere;
 }
 
+.class-preview-text {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.class-preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
 .class-preview-body .btn {
   align-self: start;
-  margin-top: 8px;
 }
 
 .accounts-empty {
@@ -2186,9 +2300,86 @@ dialog[open].is-closing {
    -------------------------------------------------------------------------- */
 
 .site-footer {
-  margin-top: clamp(56px, 8vw, 96px);
+  margin-top: clamp(44px, 6vw, 72px);
   border-top: 1px solid var(--line);
-  padding-block: 22px 34px;
+  padding-block: 0 26px;
+}
+
+/* Bande d'atelier : figures animées discrètes au fond du site, clin d'œil
+   aux illustrations « Hors écran » des premières versions. Purement
+   décorative, coupée en mouvement réduit ou en mode léger. */
+.footer-atelier {
+  overflow: hidden;
+  padding-top: 16px;
+  color: var(--faint);
+}
+
+.atelier-svg {
+  display: block;
+  width: 100%;
+  height: clamp(68px, 8vw, 96px);
+}
+
+.atelier-note {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  fill: currentColor;
+  opacity: 0.55;
+}
+
+.fig-voiture {
+  animation: fig-rouler 26s linear infinite;
+}
+
+.fig-avion {
+  animation: fig-voler 34s linear infinite;
+}
+
+.fig-jauge {
+  transform: translate(1080px, 54px);
+}
+
+.fig-aiguille {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: fig-aiguille 4.5s ease-in-out infinite alternate;
+}
+
+.fig-roue {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fig-roue 1.1s linear infinite;
+}
+
+@keyframes fig-rouler {
+  from { transform: translateX(-140px); }
+  to { transform: translateX(1340px); }
+}
+
+@keyframes fig-voler {
+  from { transform: translate(1220px, 6px); }
+  to { transform: translate(-140px, -8px); }
+}
+
+@keyframes fig-roue {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes fig-aiguille {
+  from { transform: rotate(-52deg); }
+  to { transform: rotate(40deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fig-voiture, .fig-avion, .fig-roue, .fig-aiguille { animation: none; }
+}
+
+:root[data-motion="lite"] .fig-voiture,
+:root[data-motion="lite"] .fig-avion,
+:root[data-motion="lite"] .fig-roue,
+:root[data-motion="lite"] .fig-aiguille {
+  animation: none;
 }
 
 .footer-row {
@@ -2197,6 +2388,7 @@ dialog[open].is-closing {
   align-items: center;
   justify-content: space-between;
   gap: 10px 24px;
+  padding-top: 12px;
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   letter-spacing: 0.1em;
@@ -2280,9 +2472,13 @@ dialog[open].is-closing {
   #hero-canvas {
     inset: 0 0 auto;
     height: clamp(380px, 58vh, 560px);
-    opacity: 0.62;
+    opacity: 0.75;
     -webkit-mask-image: linear-gradient(180deg, #000 56%, transparent 100%);
     mask-image: linear-gradient(180deg, #000 56%, transparent 100%);
+  }
+  .contact-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
   }
 }
 
@@ -2340,10 +2536,6 @@ dialog[open].is-closing {
   .domains li:nth-child(3) {
     border-top: 0;
   }
-  .contact-bottom {
-    align-items: start;
-    flex-direction: column;
-  }
   .detail-gallery {
     grid-template-columns: 1fr;
   }
@@ -2385,9 +2577,6 @@ dialog[open].is-closing {
   }
   .about-quote {
     font-size: 2.1rem;
-  }
-  .contact-title {
-    font-size: 3rem;
   }
 }
 
@@ -2904,35 +3093,9 @@ html {
   }
 }
 
-/* Aperçu d'un compte : petit avatar, pas une lettre géante dans un cadre vide. */
-.class-preview {
-  flex-direction: row;
-  align-items: center;
-  gap: 14px;
-  min-height: 0;
-}
-
-.class-preview-media {
-  width: 56px;
-  height: 56px;
-  flex: none;
-  aspect-ratio: 1;
-  border-radius: var(--radius-pill);
-}
-
-.mono-letter {
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
+/* Aperçu d'un compte : avatar compact, jamais une lettre géante. */
 .class-preview-body {
   flex: 1;
-}
-
-.class-preview-body h3 {
-  font-size: 1.2rem;
-  font-weight: 650;
-  text-transform: none;
 }
 
 /* Visionneuse 3D des expérimentations. */

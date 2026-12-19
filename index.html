@@ -54,9 +54,6 @@
       <a href="#contact">Contact</a>
     </nav>
     <div class="header-actions">
-      <button type="button" class="icon-btn" id="motion-toggle" aria-label="Réduire les animations 3D" aria-pressed="false" title="Réduire les animations 3D">
-        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2.5-7 4 14 2.5-9 2 4h4"/></svg>
-      </button>
       <button type="button" class="icon-btn" id="theme-toggle" aria-label="Basculer le thème" aria-pressed="true">
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8Z"/></svg>
       </button>
@@ -94,6 +91,8 @@
         </div>
       </div>
     </div>
+    <p class="hero-3d-hint" aria-hidden="true">Survole · clique · défile</p>
+    <a class="scroll-cue" href="#projets" aria-label="Aller aux projets">Défiler<span aria-hidden="true"></span></a>
   </section>
 
   <script>
@@ -155,28 +154,30 @@
   </section>
 
   <section class="section section-contact" id="contact" aria-labelledby="contact-title">
-    <div class="shell">
-      <div class="contact-hero" data-reveal>
-        <h2 class="contact-title" id="contact-title">On construit <br>quelque chose ?</h2>
-        <div class="contact-bottom">
-          <p class="section-lede" data-split>Une question, une idée de projet ? Écris-moi sur GitHub ou retrouve-moi sur mes comptes ; je réponds dès que je peux.</p>
-          <div class="contact-actions">
-            <a class="btn btn-primary" id="contact-github" href="https://github.com/BEGY02300" target="_blank" rel="noopener noreferrer">Ouvrir GitHub</a>
-            <a class="btn btn-ghost" href="#comptes">Tous mes comptes</a>
-          </div>
+    <div class="shell contact-grid">
+      <div class="contact-intro" data-reveal>
+        <p class="contact-kicker">Contact</p>
+        <h2 class="contact-title" id="contact-title">On travaille <span class="accent-dot">ensemble&nbsp;?</span></h2>
+        <p class="contact-lede">Une question, une idée de projet&nbsp;? Écris-moi sur GitHub ou retrouve-moi sur mes comptes. Je réponds dès que je peux.</p>
+        <div class="contact-actions">
+          <a class="btn btn-primary" id="contact-github" href="https://github.com/BEGY02300" target="_blank" rel="noopener noreferrer">Écrire sur GitHub</a>
+          <a class="btn btn-ghost" href="#comptes">Tous mes comptes</a>
         </div>
       </div>
 
-      <div class="accounts-panel" id="comptes" data-reveal data-tilt data-tilt-max="3">
+      <div class="accounts-panel" id="comptes" data-reveal>
         <div class="accounts-head">
-          <h3>Mes comptes</h3>
-          <label class="accounts-search" id="accounts-search">
+          <div>
+            <p class="accounts-kicker">Comptes</p>
+            <h3 id="accounts-title">Où me trouver</h3>
+          </div>
+          <label class="accounts-search" id="accounts-search" hidden>
             <span class="visually-hidden">Rechercher un compte</span>
-            <input id="account-filter" type="search" autocomplete="off" placeholder="Plateforme, pseudo ou catégorie">
+            <input id="account-filter" type="search" autocomplete="off" placeholder="Rechercher">
           </label>
         </div>
         <div class="class-tabs" id="class-tabs" role="tablist" aria-label="Catégories de comptes"></div>
-        <div class="class-body" id="class-panel" role="tabpanel">
+        <div class="class-body" id="class-panel" role="tabpanel" aria-labelledby="accounts-title">
           <ul class="class-links" id="class-links" aria-label="Liens de la catégorie sélectionnée"></ul>
           <article class="class-preview" id="class-preview" aria-live="polite"></article>
         </div>
@@ -184,6 +185,42 @@
     </div>
 
     <footer class="site-footer">
+      <div class="footer-atelier" aria-hidden="true">
+        <svg class="atelier-svg" viewBox="0 0 1200 120" focusable="false">
+          <defs>
+            <linearGradient id="atelier-piste" x1="0" x2="1">
+              <stop offset="0" stop-color="currentColor" stop-opacity="0"></stop>
+              <stop offset="0.18" stop-color="currentColor" stop-opacity="0.28"></stop>
+              <stop offset="0.82" stop-color="currentColor" stop-opacity="0.28"></stop>
+              <stop offset="1" stop-color="currentColor" stop-opacity="0"></stop>
+            </linearGradient>
+          </defs>
+          <line class="atelier-piste" x1="0" y1="88" x2="1200" y2="88" stroke="url(#atelier-piste)"></line>
+          <g class="fig-avion">
+            <path d="M0 34h30l7-7h7l-4 7h12l5 3H5Z" fill="currentColor" opacity="0.5"></path>
+            <path d="M22 34l6 6h5l-3-6Z" fill="currentColor" opacity="0.3"></path>
+          </g>
+          <g class="fig-voiture">
+            <path d="M0 78h7l5-11h19l7 8h15l5 3v7H0Z" fill="currentColor" opacity="0.55"></path>
+            <path d="M15 68h12l4 6H12Z" fill="var(--bg)" opacity="0.7"></path>
+            <g class="fig-roue">
+              <circle cx="14" cy="85" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
+              <path d="M14 81.6v6.8M10.6 85h6.8" stroke="currentColor" stroke-width="0.9"></path>
+            </g>
+            <g class="fig-roue">
+              <circle cx="41" cy="85" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
+              <path d="M41 81.6v6.8M37.6 85h6.8" stroke="currentColor" stroke-width="0.9"></path>
+            </g>
+          </g>
+          <g class="fig-jauge">
+            <path d="M-20 14a20 20 0 0 1 40 0" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.4"></path>
+            <path d="M-14 8.6a14 14 0 0 1 28 0" fill="none" stroke="var(--accent)" stroke-opacity="0.5" stroke-width="1.4"></path>
+            <line class="fig-aiguille" x1="0" y1="14" x2="0" y2="-6" stroke="var(--accent)" stroke-width="1.4" stroke-linecap="round"></line>
+            <circle cx="0" cy="14" r="1.6" fill="currentColor"></circle>
+          </g>
+          <text class="atelier-note" x="14" y="112">ATELIER · BEGY02300</text>
+        </svg>
+      </div>
       <div class="shell footer-row">
         <p>© <span id="foot-year">2026</span> <span id="foot-name">Auguste</span> · BEGY02300</p>
         <p class="footer-meta">

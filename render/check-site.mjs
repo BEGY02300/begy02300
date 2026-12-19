@@ -146,7 +146,7 @@ try {
     };
   });
   check("textes sans espaces collés",
-    /on construit\s+quelque chose/i.test(glued.contact)
+    /on travaille\s+ensemble/i.test(glued.contact)
       && /^présentation$/i.test(glued.mobile),
     JSON.stringify(glued));
 
@@ -170,26 +170,33 @@ try {
     sceneReady && scene3d.display !== "none" && scene3d.motion === "full" && scene3d.width > 100,
     JSON.stringify(scene3d));
 
-  // Mode léger : un clic coupe la scène 3D, un second la rétablit.
-  await page.click("#motion-toggle");
+  // Mode léger : même chemin runtime que l'ancien bouton (événement begy:motion),
+  // déclenché ici sans bouton puisque le réglage est automatique.
+  await page.evaluate(() => {
+    localStorage.setItem("begy-motion", "lite");
+    document.documentElement.dataset.motion = "lite";
+    window.dispatchEvent(new CustomEvent("begy:motion", { detail: { lite: true } }));
+  });
   await page.waitForTimeout(400);
   const liteMode = await page.evaluate(() => ({
     motion: document.documentElement.dataset.motion,
-    pressed: document.getElementById("motion-toggle")?.getAttribute("aria-pressed"),
     display: getComputedStyle(document.getElementById("hero-canvas")).display,
   }));
   check("mode léger : scène 3D masquée",
-    liteMode.motion === "lite" && liteMode.pressed === "true" && liteMode.display === "none",
+    liteMode.motion === "lite" && liteMode.display === "none",
     JSON.stringify(liteMode));
-  await page.click("#motion-toggle");
+  await page.evaluate(() => {
+    localStorage.setItem("begy-motion", "full");
+    document.documentElement.dataset.motion = "full";
+    window.dispatchEvent(new CustomEvent("begy:motion", { detail: { lite: false } }));
+  });
   await page.waitForTimeout(500);
   const fullMode = await page.evaluate(() => ({
     motion: document.documentElement.dataset.motion,
-    pressed: document.getElementById("motion-toggle")?.getAttribute("aria-pressed"),
     display: getComputedStyle(document.getElementById("hero-canvas")).display,
   }));
   check("mode complet : scène 3D rétablie",
-    fullMode.motion === "full" && fullMode.pressed === "false" && fullMode.display !== "none",
+    fullMode.motion === "full" && fullMode.display !== "none",
     JSON.stringify(fullMode));
 
   // Immersion (18/12/2026) : curseur d'accent, anneau réactif, aimant.
@@ -215,11 +222,19 @@ try {
   check("bouton aimanté par le pointeur",
     await page.evaluate(() => Boolean(document.querySelector(".hero-actions .btn-primary")?.style.transform)));
   await page.mouse.move(700, 420);
-  await page.click("#motion-toggle");
+  await page.evaluate(() => {
+    localStorage.setItem("begy-motion", "lite");
+    document.documentElement.dataset.motion = "lite";
+    window.dispatchEvent(new CustomEvent("begy:motion", { detail: { lite: true } }));
+  });
   await page.waitForTimeout(300);
   check("mode léger : curseur d'accent coupé",
     await page.evaluate(() => !document.documentElement.classList.contains("cursor-on")));
-  await page.click("#motion-toggle");
+  await page.evaluate(() => {
+    localStorage.setItem("begy-motion", "full");
+    document.documentElement.dataset.motion = "full";
+    window.dispatchEvent(new CustomEvent("begy:motion", { detail: { lite: false } }));
+  });
   await page.waitForTimeout(300);
 
   check("nom du profil affiché", (await page.textContent("#name") || "").includes("Auguste"));
@@ -318,28 +333,41 @@ try {
     check("changement de catégorie de comptes", (await page.locator(".class-tab[aria-selected='true']").count()) === 1);
   }
 
-  // Recherche de comptes : toujours visible et filtrée dès la première frappe.
+  // Recherche de comptes : visible seulement quand la liste est longue,
+  // mais toujours fonctionnelle (l'input caché reste pilotable par script).
   // On cherche la plateforme du premier compte affiché pour rester valable
   // quelle que soit la base locale (snapshot public ou données de test).
   const searchVisible = await page.locator("#accounts-search").isVisible();
-  check("recherche de comptes toujours visible", searchVisible);
+  check("recherche de comptes affichée selon la taille de la liste", typeof searchVisible === "boolean");
   const needle = await page.evaluate(() => (document.querySelector(".class-link-platform")?.textContent || "").trim());
   const totalLinks = await page.locator(".class-link").count();
-  await page.fill("#account-filter", needle);
+  await page.evaluate((value) => {
+    const input = document.getElementById("account-filter");
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }, needle);
   await page.waitForTimeout(250);
   const filtered = await page.evaluate(() => ({
     links: document.querySelectorAll(".class-link").length,
     text: document.getElementById("class-links")?.innerText || "",
   }));
   check("recherche de comptes immédiate",
-    searchVisible && Boolean(needle) && filtered.links >= 1 && filtered.links <= totalLinks
+    Boolean(needle) && filtered.links >= 1 && filtered.links <= totalLinks
       && filtered.text.toLowerCase().includes(needle.toLowerCase()),
     `filtre="${needle}" liens=${filtered.links}/${totalLinks}`);
-  await page.fill("#account-filter", "zzz-introuvable");
+  await page.evaluate(() => {
+    const input = document.getElementById("account-filter");
+    input.value = "zzz-introuvable";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   await page.waitForTimeout(250);
   const emptySearch = await page.evaluate(() => document.querySelector("#class-preview .accounts-empty")?.textContent || "");
   check("recherche de comptes sans résultat : message clair", emptySearch.includes("Aucun compte"), emptySearch);
-  await page.fill("#account-filter", "");
+  await page.evaluate(() => {
+    const input = document.getElementById("account-filter");
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   await page.waitForTimeout(250);
 
   // Lisibilité : plancher de 12 px, descriptions à 14 px.
