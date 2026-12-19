@@ -4,13 +4,6 @@
    ========================================================================== */
 
 @font-face {
-  font-family: "Big Shoulders Display";
-  src: url("/assets/fonts/big-shoulders-display.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
   font-family: "Hanken Grotesk";
   src: url("/assets/fonts/hanken-grotesk.woff2") format("woff2");
   font-weight: 100 900;
@@ -54,7 +47,7 @@
   --bad: #ef6b6b;
 
   /* Typographie */
-  --font-display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+  --font-display: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
 

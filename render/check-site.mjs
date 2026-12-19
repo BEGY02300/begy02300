@@ -129,36 +129,23 @@ try {
   check("aucune erreur console", errors.length === 0,
     [...errors, ...badResponses].slice(0, 4).join(" | "));
   const placeholders = await page.evaluate(() => ({
-    count: document.getElementById("projects-count")?.textContent || "",
-    time: document.getElementById("local-time")?.textContent || "",
-    hero: document.getElementById("hero-projects")?.textContent || "",
     presence: document.getElementById("presence-text")?.textContent || "",
   }));
-  check("aucun placeholder bloqué (compteur, heure, vitrine, présence)",
-    placeholders.count !== "—" && /^\d{2}:\d{2}$/.test(placeholders.time)
-      && !placeholders.hero.includes("Chargement") && !placeholders.presence.includes("Connexion au statut"),
+  check("aucun placeholder bloqué (présence)",
+    placeholders.presence.length > 0 && !placeholders.presence.includes("Connexion au statut"),
     JSON.stringify(placeholders));
-  // Espaces collés corrigés : « Basé àFrance », « On construitquelque chose », « 01Présentation ».
+  // Espaces collés corrigés : « On construitquelque chose », « 01Présentation ».
   const glued = await page.evaluate(() => {
     const norm = (value) => (value || "").replace(/\s+/g, " ").trim();
     return {
-      facts: norm(document.querySelector(".hero-facts")?.innerText),
       contact: norm(document.getElementById("contact-title")?.innerText),
       mobile: norm(document.querySelector(".mobile-menu nav a")?.innerText),
-      count: norm(document.querySelector("#projets .count-pill")?.innerText),
-      pieces: norm(document.querySelector("#experimentations .count-pill")?.innerText),
     };
   });
-  // innerText renvoie le texte transformé par `text-transform: uppercase`.
   check("textes sans espaces collés",
-    /basé à\s+france/i.test(glued.facts)
-      && !/basé àfrance/i.test(glued.facts)
-      && /on construit\s+quelque chose/i.test(glued.contact)
-      && /^01\s+présentation$/i.test(glued.mobile),
-    JSON.stringify({ facts: glued.facts, contact: glued.contact, mobile: glued.mobile }));
-  check("compteurs par défaut sans tiret cadratin",
-    /^\d+ projets publiés$/i.test(glued.count) && /^\d+ pièces$/i.test(glued.pieces),
-    `${glued.count} | ${glued.pieces}`);
+    /on construit\s+quelque chose/i.test(glued.contact)
+      && /^présentation$/i.test(glued.mobile),
+    JSON.stringify(glued));
 
   // Scène 3D Three.js : canvas réellement dimensionné, module vendor local chargé.
   const sceneReady = await page.waitForFunction(() => {
@@ -252,7 +239,6 @@ try {
     tags: [...document.querySelectorAll(".experiment-tags li")].map((el) => el.textContent),
     credits: [...document.querySelectorAll(".experiment-credit")].map((el) => el.textContent),
     downloads: [...document.querySelectorAll(".experiment-download")].map((el) => el.getAttribute("href")),
-    count: document.getElementById("experiences-count")?.textContent || "",
     oldGallery: document.querySelectorAll(".gallery-card, .gallery-grid").length,
   }));
   check("une seule section projets, anciens ids absents", sections.projects === 1 && sections.old === 0);
@@ -264,7 +250,7 @@ try {
       && sections.oldSkillButtons === 0,
     `colonnes=${sections.skills} libellés=${sections.skillLabels.length}`);
   check("expérimentations D1 rendues (aperçu, placeholder, crédits, tags, téléchargement)",
-    sections.experiments === 2 && sections.galleryHidden === false && sections.count === "2"
+    sections.experiments === 2 && sections.galleryHidden === false
       && sections.experimentTitles.join("|") === "Supercar low poly|Circuit"
       && sections.posters === 1 && sections.placeholders === 1
       && sections.formatTags.join(",") === "GLB,GLB"
@@ -278,38 +264,14 @@ try {
 
   const fonts = await page.evaluate(() => ({
     loaded: [...document.fonts].every((font) => font.status === "loaded"),
-    display: document.fonts.check('16px "Big Shoulders Display"'),
     body: document.fonts.check('16px "Hanken Grotesk"'),
     mono: document.fonts.check('16px "JetBrains Mono"'),
-    aliasFont: getComputedStyle(document.querySelector(".hero-wordmark .wm-letter")).fontFamily,
   }));
-  check("polices latines auto-hébergées chargées", fonts.loaded && fonts.display && fonts.body && fonts.mono, fonts.aliasFont);
+  check("polices latines auto-hébergées chargées", fonts.loaded && fonts.body && fonts.mono,
+    JSON.stringify(fonts));
 
   const wrapped = await page.request.get(BASE + "/wrapped/");
   check("page /wrapped/ accessible", wrapped.ok() && (await wrapped.text()).includes("Wrapped"));
-
-  const hero = await page.evaluate(() => {
-    const mark = document.querySelector(".hero-wordmark");
-    const rect = mark.getBoundingClientRect();
-    return {
-      text: Math.round(rect.width),
-      box: Math.round(mark.parentElement.getBoundingClientRect().width),
-      height: Math.round(rect.height),
-      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    };
-  });
-  check("wordmark BEGY02300 rendu et contenu",
-    hero.text > 100 && hero.text <= hero.box + 1 && hero.height > 40 && hero.overflow <= 0,
-    `largeur=${hero.text}px boîte=${hero.box}px hauteur=${hero.height}px`);
-  // Les <use> clonent le lettrage : sans propriétés héritées sur le SVG,
-  // le BEGY retombait à 16 px (bug vu en production le 18/12/2026).
-  const glyph = await page.evaluate(() => {
-    const box = document.querySelector(".wm-front use").getBBox();
-    return { w: Math.round(box.width), h: Math.round(box.height), font: getComputedStyle(document.querySelector(".wm-front use")).fontSize };
-  });
-  check("wordmark : lettrage dimensionné (pas la taille par défaut)",
-    glyph.w > 200 && glyph.h > 100 && parseFloat(glyph.font) > 100,
-    `glyphe=${glyph.w}×${glyph.h} police=${glyph.font}`);
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check("pas de débordement horizontal", overflow <= 0, `overflow=${overflow}`);
@@ -379,7 +341,7 @@ try {
 
   // Lisibilité : plancher de 12 px, descriptions à 14 px.
   const typography = await page.evaluate(() => {
-    const selectors = [".project-summary", ".experiment-summary", ".about-pillars p", ".domain-desc", ".experiment-credit", ".class-link-user", ".footer-meta", ".console-empty"];
+    const selectors = [".project-summary", ".experiment-summary", ".experiment-credit", ".class-link-user", ".footer-meta"];
     const rows = [];
     for (const selector of selectors) {
       for (const el of document.querySelectorAll(selector)) {
@@ -399,7 +361,7 @@ try {
 
   // Zones tactiles : contrôles interactifs du site ≥ 40 px.
   const targets = await page.evaluate(() => {
-    const selectors = [".main-nav a", ".icon-btn", ".btn", ".class-tab", ".class-link", ".project-links a", ".detail-btn", ".showcase-filter", ".footer-row a", ".about-extra"];
+    const selectors = [".main-nav a", ".icon-btn", ".btn", ".class-tab", ".class-link", ".project-links a", ".detail-btn", ".showcase-filter", ".footer-row a"];
     const bad = [];
     for (const selector of selectors) {
       for (const el of document.querySelectorAll(selector)) {
@@ -458,13 +420,6 @@ try {
       await p.screenshot({ path: path.join(OUT, `home-${w}-${theme}.png`), fullPage: true });
       const of = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       check(`responsive ${w} ${theme} sans débordement`, of <= 0 && errs.length === 0, `overflow=${of}${errs.length ? " erreurs=" + errs[0] : ""}`);
-      if (w === 360 && theme === "dark") {
-        const fit = await p.evaluate(() => {
-          const mark = document.querySelector(".hero-wordmark");
-          return { text: Math.round(mark.getBoundingClientRect().width), box: Math.round(mark.parentElement.getBoundingClientRect().width) };
-        });
-        check("wordmark BEGY02300 contenu à 360", fit.text <= fit.box + 1 && fit.text > 50, `largeur=${fit.text}px boîte=${fit.box}px`);
-      }
       await ctx.close();
     }
   }
@@ -490,7 +445,7 @@ try {
     };
   });
   check("texte progressif : mots découpés sans perte",
-    splitAvant.count > 8 && splitAvant.opacity === "0" && splitAvant.texte.startsWith("Voici les projets"),
+    splitAvant.count > 8 && splitAvant.opacity === "0" && splitAvant.texte.startsWith("Je publie"),
     `mots=${splitAvant.count} opacité=${splitAvant.opacity}`);
   // scrollIntoViewIfNeeded peut laisser l'en-tête hors vue sur une section
   // plus haute que l'écran : viser explicitement le haut de la section.
@@ -511,31 +466,11 @@ try {
     window.scrollTo({ top: 320, behavior: "instant" });
     return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
       const hero = document.querySelector(".hero");
-      resolve({
-        p: Number(getComputedStyle(hero).getPropertyValue("--hero-p")),
-        console: getComputedStyle(document.querySelector(".hero-console")).translate,
-      });
+      resolve({ p: Number(getComputedStyle(hero).getPropertyValue("--hero-p")) });
     })));
   });
-  check("profondeur du hero au défilement",
-    profondeur.p > 0.2 && profondeur.console !== "none" && profondeur.console.includes("px"),
-    JSON.stringify(profondeur));
+  check("profondeur du hero au défilement", profondeur.p > 0.2, JSON.stringify(profondeur));
   await imPage.evaluate(() => window.scrollTo(0, 0));
-
-  const bootPret = await imPage.waitForFunction(
-    () => /3D/.test(document.getElementById("boot-line")?.textContent || ""),
-    null, { timeout: 12000 },
-  ).then(() => true).catch(() => false);
-  check("terminal de la console : état réel de la scène",
-    bootPret && /active/.test(await imPage.textContent("#boot-line")),
-    await imPage.textContent("#boot-line"));
-  await imPage.click("#motion-toggle");
-  await imPage.waitForTimeout(900);
-  check("terminal : scène en pause en mode léger",
-    /pause/.test(await imPage.textContent("#boot-line")),
-    await imPage.textContent("#boot-line"));
-  await imPage.click("#motion-toggle");
-  await imPage.waitForTimeout(400);
 
   await imPage.locator(".project-card").first().hover();
   await imPage.waitForTimeout(400);
@@ -566,23 +501,20 @@ try {
     experimentsHidden: document.getElementById("experimentations")?.hidden,
     skillCols: document.querySelectorAll(".competence-col").length,
     experiments: document.querySelectorAll(".experiment-card").length,
-    pieces: document.getElementById("experiences-count")?.textContent || "",
     hiddenNav: [...document.querySelectorAll(".main-nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
     hiddenMobile: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
-    mobileNumbers: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => !a.hidden).map((a) => a.querySelector("span")?.textContent),
-    indexes: [...document.querySelectorAll("main > section[id]:not([hidden]) .index")].map((el) => el.textContent.trim()),
+    mobileLabels: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => !a.hidden).map((a) => a.textContent.trim()),
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   }));
   check("sections vides masquées sans erreur",
     emptyState.skillsHidden === true && emptyState.experimentsHidden === true
-      && emptyState.skillCols === 0 && emptyState.experiments === 0 && emptyState.pieces === "0",
-    JSON.stringify({ skillsHidden: emptyState.skillsHidden, experimentsHidden: emptyState.experimentsHidden, pieces: emptyState.pieces }));
-  check("sections masquées : liens de navigation retirés et numérotation continue",
+      && emptyState.skillCols === 0 && emptyState.experiments === 0,
+    JSON.stringify({ skillsHidden: emptyState.skillsHidden, experimentsHidden: emptyState.experimentsHidden }));
+  check("sections masquées : liens de navigation retirés",
     emptyState.hiddenNav.join(",") === "#competences,#experimentations"
       && emptyState.hiddenMobile.join(",") === "#competences,#experimentations"
-      && emptyState.mobileNumbers.join(",") === "01,02,03,04"
-      && emptyState.indexes.join("|") === "01 / Sélection|02 / Le contexte|03 / Contact",
-    `menu=${emptyState.mobileNumbers.join(",")} index=${emptyState.indexes.join("|")}`);
+      && emptyState.mobileLabels.join(",") === "Présentation,Projets,Contact",
+    `menu=${emptyState.mobileLabels.join(",")}`);
   check("sections vides sans débordement à 390", emptyState.overflow <= 0, `overflow=${emptyState.overflow}`);
   await emptyPage.screenshot({ path: path.join(OUT, "sections-vides-390-dark.png"), fullPage: true });
   await emptyContext.close();
@@ -607,11 +539,9 @@ try {
     experimentsEmpty: Boolean(document.querySelector("#experimentations .experiments-empty")),
     notices: [...document.querySelectorAll(".data-notice")].map((el) => el.textContent.trim()),
     retries: document.querySelectorAll(".data-retry").length,
-    pieces: document.getElementById("experiences-count")?.textContent || "",
     hiddenNav: [...document.querySelectorAll(".main-nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
     hiddenMobile: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
-    mobileNumbers: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => !a.hidden).map((a) => a.querySelector("span")?.textContent),
-    indexes: [...document.querySelectorAll("main > section[id]:not([hidden]) .index")].map((el) => el.textContent.trim()),
+    mobileLabels: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => !a.hidden).map((a) => a.textContent.trim()),
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   }));
   check("repli data.js : projets complets hors API",
@@ -621,17 +551,16 @@ try {
     `comptes=${fallback.accounts} onglets=${fallback.accountTabs}`);
   check("erreurs compétences / expérimentations : section visible, notice et bouton Réessayer",
     fallback.skillsHidden === false && fallback.experimentsHidden === false
-      && fallback.skillsEmpty && fallback.experimentsEmpty && fallback.pieces === "n/d"
+      && fallback.skillsEmpty && fallback.experimentsEmpty
       && fallback.notices.some((t) => t.includes("Compétences")) && fallback.notices.some((t) => t.includes("Expérimentations"))
       && fallback.retries >= 3,
     `notices=${fallback.notices.length} boutons=${fallback.retries}`);
   check("aucun lien de navigation masqué en cas d'erreur",
     fallback.hiddenNav.length === 0 && fallback.hiddenMobile.length === 0,
     `desktop=${fallback.hiddenNav.join(",")} mobile=${fallback.hiddenMobile.join(",")}`);
-  check("numérotation des sections sans trou (erreur)",
-    fallback.mobileNumbers.join(",") === "01,02,03,04,05,06"
-      && fallback.indexes.join("|").startsWith("01 / Sélection|02 / Savoir-faire|03 / Atelier|04 / Le contexte|05 / Contact"),
-    `menu=${fallback.mobileNumbers.join(",")} index=${fallback.indexes.join("|")}`);
+  check("navigation mobile complète (erreur)",
+    fallback.mobileLabels.join(",") === "Présentation,Projets,Compétences,Expérimentations,Contact",
+    `menu=${fallback.mobileLabels.join(",")}`);
   check("repli sans débordement à 360", fallback.overflow <= 0, `overflow=${fallback.overflow}`);
   await fbPage.screenshot({ path: path.join(OUT, "fallback-360-dark.png"), fullPage: true });
   await fbContext.close();

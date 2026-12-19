@@ -58,8 +58,18 @@ test("chaque police déclare le latin de base et les accents français", () => {
   }
 });
 
-test("tokens.css référence les trois fichiers téléchargés", () => {
+test("les polices téléchargées sont référencées là où elles servent", () => {
+  // Depuis la refonte 2026, le site public n'utilise que Hanken Grotesk et
+  // JetBrains Mono ; Big Shoulders Display ne sert plus qu'au dashboard admin.
+  const adminPage = fs.readFileSync(path.join(root, "functions", "_lib", "adminPage.js"), "utf8");
+  const sources = {
+    "Hanken Grotesk": tokens,
+    "JetBrains Mono": tokens,
+    "Big Shoulders Display": adminPage,
+  };
   for (const font of manifest) {
-    assert.ok(tokens.includes(`/assets/fonts/${font.file}`), `tokens.css ne charge pas ${font.file}`);
+    const source = sources[font.family];
+    assert.ok(source, `aucune source connue pour ${font.family}`);
+    assert.ok(source.includes(`/assets/fonts/${font.file}`), `${font.family} ne charge pas ${font.file} là où elle sert`);
   }
 });

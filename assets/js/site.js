@@ -224,12 +224,10 @@ function sanitizeProjects(input) {
     }
     const images = Array.isArray(item.images) ? item.images.map(galleryUrl).filter(Boolean).slice(0, 30) : [];
     const id = String(item.id || title);
-    // Couverture : l'image fournie (dashboard) d'abord, sinon l'aperçu GitHub
-    // du dépôt quand le projet vient de GitHub.
-    const repoName = id.startsWith("repo:") ? id.slice(5) : "";
-    const owner = CONFIG.githubUsername || "BEGY02300";
-    const cover = coverUrl(item.coverUrl)
-      || (repoName ? "https://opengraph.githubassets.com/1/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repoName) : "");
+    // Couverture : uniquement l'image choisie dans le dashboard. Les vignettes
+    // Open Graph de GitHub sont génériques et jurent avec le thème sombre.
+    const rawCover = coverUrl(item.coverUrl);
+    const cover = /opengraph\.githubassets\.com/i.test(rawCover) ? "" : rawCover;
     // GitHub renvoie le langage (« Python ») et les topics en minuscules
     // (« python ») : mêmes tags affichés deux fois sinon.
     const tagsVus = new Set();
