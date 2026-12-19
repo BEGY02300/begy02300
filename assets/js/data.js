@@ -3,14 +3,12 @@
    --------------------------------------------------------------------------
    Tout ce qui peut être écrit à la main vit ici, jamais dans le HTML :
    - projets de repli (si l'API vitrine échoue et qu'aucun cache n'existe) ;
-   - planches et pièces d'atelier visibles dans « Expérimentations » ;
-   - comptes et catégories de repli (si l'API comptes échoue) ;
-   - vocabulaire des compétences (libellés propres + classement par domaine).
+   - comptes et catégories de repli (si l'API comptes échoue).
 
    Les API publiques restent la source de vérité : ces tableaux ne servent
    qu'à afficher un premier écran complet, puis à éviter une section vide
-   quand le réseau est indisponible. Aucune donnée n'est inventée : les
-   projets viennent des dépôts GitHub publics et les images de `assets/`.
+   quand le réseau est indisponible. Les compétences et les expérimentations
+   viennent exclusivement de la base (dashboard), sans liste codée en dur.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -90,35 +88,7 @@ export const PROJECTS_FALLBACK = [
 ];
 
 /* --------------------------------------------------------------------------
-   2. Expérimentations — planches d'atelier et rendus low poly
-   --------------------------------------------------------------------------
-   Ces pièces sont servies par le site lui-même (`assets/`). Elles restent
-   visibles même quand la galerie D1/KV est vide : la section n'est jamais
-   un trou. Dès qu'une image publique est ajoutée au dashboard, elle prend
-   la place de cette sélection.
-   -------------------------------------------------------------------------- */
-
-export const GALLERY_FALLBACK = [
-  {
-    imageUrl: "/assets/profile/hors-vol.png",
-    caption: "Porteur A380 — étude low poly, rendu studio",
-  },
-  {
-    imageUrl: "/assets/profile/hors-sport.png",
-    caption: "Supercar — silhouette, appuis et volumes",
-  },
-  {
-    imageUrl: "/assets/lab/planche-volumes.svg",
-    caption: "Planche 01 — volumes, arêtes et orbites",
-  },
-  {
-    imageUrl: "/assets/lab/planche-trame.svg",
-    caption: "Planche 02 — trame isométrique et nœuds",
-  },
-];
-
-/* --------------------------------------------------------------------------
-   3. Comptes et catégories de repli — instantané public (14/12/2026)
+   2. Comptes et catégories de repli — instantané public (14/12/2026)
    --------------------------------------------------------------------------
    Utilisés uniquement si `/api/public/accounts` échoue ET qu'aucun cache
    navigateur n'est disponible. En temps normal, la base D1 fait foi.
@@ -138,96 +108,3 @@ export const ACCOUNTS_FALLBACK = [
   { platform: "Replit", username: "@Begy02", url: "https://replit.com/@BEGY02", category: "dev", order: 4, image: { source: "mono", url: null, focusX: 50, focusY: 50 } },
   { platform: "Discord", username: "@Begy02300", url: "https://discord.com/users/1125783712316002424", category: "reseaux", order: 5, image: { source: "mono", url: null, focusX: 50, focusY: 50 } },
 ];
-
-/* --------------------------------------------------------------------------
-   4. Compétences — libellés propres et classement par domaine
-   --------------------------------------------------------------------------
-   Une compétence n'apparaît que si un projet réel porte son tag. Ce tableau
-   ne crée donc aucune compétence : il range et renomme celles qui existent.
-   -------------------------------------------------------------------------- */
-
-export const SKILL_CATEGORIES = [
-  {
-    id: "web",
-    name: "Web & interfaces",
-    tags: ["html", "css", "javascript", "typescript", "astro", "react", "canvas", "cloudflare-pages", "accessibilité", "design", "site-statique", "github-profile", "portfolio"],
-  },
-  {
-    id: "python",
-    name: "Python & outils",
-    tags: ["python", "tkinter", "pyside", "pyqt", "adb", "cli", "desktop", "bash", "powershell", "automatisation", "application-de-bureau", "android", "windows", "linux", "macos", "termux", "shizuku", "kwgt", "widget", "data-usage"],
-  },
-  {
-    id: "data",
-    name: "Données & IA locale",
-    tags: ["sql", "sqlite", "d1", "github api", "api", "json", "ollama", "numpy", "ia locale", "données", "github"],
-  },
-  {
-    id: "3d",
-    name: "Fabrication 3D",
-    tags: ["3d", "three.js", "sculta", "blender", "impression 3d", "cad", "makerworld", "cults", "printables", "modélisation"],
-  },
-];
-
-/* Libellés affichés : la clé est le tag en minuscules, la valeur le texte public. */
-export const SKILL_LABELS = {
-  "html": "HTML",
-  "css": "CSS",
-  "javascript": "JavaScript",
-  "typescript": "TypeScript",
-  "astro": "Astro",
-  "react": "React",
-  "canvas": "Canvas",
-  "cloudflare-pages": "Cloudflare Pages",
-  "accessibilité": "Accessibilité",
-  "design": "Design",
-  "python": "Python",
-  "tkinter": "Tkinter",
-  "pyside": "PySide",
-  "pyqt": "PyQt",
-  "adb": "ADB",
-  "cli": "CLI",
-  "desktop": "Applications desktop",
-  "bash": "Bash",
-  "powershell": "PowerShell",
-  "automatisation": "Automatisation",
-  "sql": "SQL",
-  "sqlite": "SQLite",
-  "d1": "Cloudflare D1",
-  "github api": "API GitHub",
-  "api": "API",
-  "json": "JSON",
-  "ollama": "Ollama",
-  "numpy": "NumPy",
-  "ia locale": "IA locale",
-  "données": "Données",
-  "3d": "3D",
-  "three.js": "Three.js",
-  "sculta": "Sculta",
-  "blender": "Blender",
-  "impression 3d": "Impression 3D",
-  "cad": "CAO",
-  "makerworld": "MakerWorld",
-  "cults": "Cults",
-  "printables": "Printables",
-  "modélisation": "Modélisation",
-  "github": "GitHub",
-  "github-profile": "Profil GitHub",
-  "site-statique": "Site statique",
-  "application-de-bureau": "Application de bureau",
-  "android": "Android",
-  "windows": "Windows",
-  "pédagogie": "Pédagogie",
-  "portfolio": "Portfolio",
-  "présentation": "Présentation",
-  "snt": "SNT",
-  "wrc": "WRC",
-  "24-heures-du-mans": "24 Heures du Mans",
-  "termux": "Termux",
-  "shizuku": "Shizuku",
-  "kwgt": "KWGT",
-  "widget": "Widget",
-  "data-usage": "Consommation de données",
-  "linux": "Linux",
-  "macos": "macOS",
-};

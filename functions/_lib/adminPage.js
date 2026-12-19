@@ -575,13 +575,16 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 <a href="#admin-vitrine" data-title="Vitrine"><span class="nav-index" aria-hidden="true">09</span><span>Vitrine</span></a>
 <a href="#admin-galerie" data-title="Galerie"><span class="nav-index" aria-hidden="true">10</span><span>Galerie</span></a>
 <a href="#admin-competences" data-title="Compétences"><span class="nav-index" aria-hidden="true">11</span><span>Compétences</span></a>
+<a href="#admin-experimentations" data-title="Expérimentations"><span class="nav-index" aria-hidden="true">12</span><span>Expérimentations</span></a>
 <p class="nav-group">Système</p>
-<a href="#admin-wrapped" data-title="Wrapped"><span class="nav-index" aria-hidden="true">12</span><span>Wrapped</span></a>
-<a href="#admin-parametres" data-title="Paramètres"><span class="nav-index" aria-hidden="true">13</span><span>Paramètres</span></a>
-<a href="#admin-securite" data-title="Sécurité"><span class="nav-index" aria-hidden="true">14</span><span>Sécurité</span></a>
+<a href="#admin-wrapped" data-title="Wrapped"><span class="nav-index" aria-hidden="true">13</span><span>Wrapped</span></a>
+<a href="#admin-parametres" data-title="Paramètres"><span class="nav-index" aria-hidden="true">14</span><span>Paramètres</span></a>
+<a href="#admin-securite" data-title="Sécurité"><span class="nav-index" aria-hidden="true">15</span><span>Sécurité</span></a>
 </nav>
 <div class="side-foot">
 <a class="side-site" href="/" target="_blank" rel="noopener">Voir le site public <span aria-hidden="true">↗</span></a>
+<button type="button" id="preview-btn">Prévisualiser les brouillons</button>
+<p id="preview-link" class="small" hidden></p>
 <button type="button" id="logout-btn">Se déconnecter</button>
 </div>
 </aside>
@@ -604,7 +607,7 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 <h2 class="module-title">Vue d'ensemble<span class="accent-dot">.</span></h2>
 <p class="module-lede">L'état réel du site, les dernières actions et les raccourcis vers les modules utiles.</p>
 </div>
-<div class="module-actions"><a class="btn" href="/" target="_blank" rel="noopener">Voir le site public ↗</a></div>
+<div class="module-actions"><button type="button" class="btn" id="overview-preview-btn">Prévisualiser les brouillons ↗</button><a class="btn" href="/" target="_blank" rel="noopener">Voir le site public ↗</a></div>
 </header>
 <div class="overview-stats" id="overview-stats"></div>
 <div class="card">
@@ -613,6 +616,8 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 <div class="admin-shortcuts">
 <a href="#admin-comptes">Ajouter un compte</a>
 <a href="#admin-vitrine">Créer un projet</a>
+<a href="#admin-competences">Gérer les compétences</a>
+<a href="#admin-experimentations">Ajouter une pièce 3D</a>
 <a href="#admin-classes">Gérer les classes</a>
 <a href="#admin-presence">Régler la présence</a>
 </div>
@@ -893,12 +898,68 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 <div>
 <p class="kicker">Contenus</p>
 <h2 class="module-title">Compétences<span class="accent-dot">.</span></h2>
-<p class="module-lede">Calculées automatiquement depuis les projets et comptes déjà saisis (tags, types de projets, classes). Aucune compétence inventée ici.</p>
+<p class="module-lede">Catégories et compétences saisies à la main, affichées dans l'ordre choisi. Décoche « Visible » pour préparer un brouillon, puis vérifie-le avec « Prévisualiser les brouillons ».</p>
 </div>
 </header>
 <div class="card">
-<div id="skills-lists"></div>
+<form id="skill-category-add">
+<div class="form-grid class-grid">
+<div>
+<label for="skill-category-name">Nouvelle catégorie</label>
+<input id="skill-category-name" name="name" required maxlength="60" placeholder="Ex. Web, Python & outils, Android & ADB, IA locale">
 </div>
+<div class="field-action">
+<button type="submit" class="primary">Créer la catégorie</button>
+</div>
+</div>
+</form>
+<div id="skill-category-list"></div>
+<p class="field-help">Une catégorie ne peut être supprimée que lorsqu'elle est vide : déplace ou supprime d'abord ses compétences.</p>
+</div>
+<div class="card">
+<form id="skill-add">
+<div class="panel-head"><h3>Ajouter une compétence</h3><span class="small">Saisie manuelle</span></div>
+<div class="form-grid">
+<div><label for="skill-category-id">Catégorie</label><select id="skill-category-id" name="categoryId" required></select></div>
+<div><label for="skill-label">Compétence</label><input id="skill-label" name="label" required maxlength="60" placeholder="Ex. Python, Cloudflare D1, ADB"></div>
+<div><label for="skill-detail">Précision (optionnel)</label><input id="skill-detail" name="detail" maxlength="120" placeholder="Ex. scripts et outils en ligne de commande"></div>
+</div>
+<div class="check-row"><label><input type="checkbox" class="inline-check" name="visible" checked> Visible sur le site</label></div>
+<div class="form-actions"><button type="submit" class="primary" id="skill-add-btn">Ajouter la compétence</button></div>
+</form>
+<div id="skill-list"></div>
+</div>
+</section>
+
+<section id="admin-experimentations" class="admin-module" data-title="Expérimentations">
+<header class="module-head">
+<div>
+<p class="kicker">Contenus</p>
+<h2 class="module-title">Expérimentations<span class="accent-dot">.</span></h2>
+<p class="module-lede">Pièces 3D et essais visuels : envoie un modèle .glb ou .gltf (3 Mio max) ou référence un fichier local /assets/models/…, choisis une image d'aperçu de la Galerie et note les crédits. Décoche « Visible » pour un brouillon vérifiable avec « Prévisualiser ».</p>
+</div>
+</header>
+<form id="experiment-add" class="card">
+<div class="panel-head"><h3>Ajouter une pièce</h3><span class="small">.glb ou .gltf · 3 Mio max · vérifié côté serveur</span></div>
+<div class="form-grid">
+<div><label for="exp-title">Titre</label><input id="exp-title" name="title" required maxlength="120" placeholder="Ex. Supercar — étude de volumes"></div>
+<div><label for="exp-tags">Tags (séparés par des virgules)</label><input id="exp-tags" name="tags" maxlength="500" placeholder="voiture, low-poly"></div>
+<div><label for="exp-author">Auteur / source</label><input id="exp-author" name="author" maxlength="80" placeholder="Ex. Kenney"></div>
+<div><label for="exp-license">Licence</label><input id="exp-license" name="license" maxlength="80" placeholder="Ex. CC0 1.0, CC-BY 4.0"></div>
+</div>
+<label for="exp-summary">Résumé court</label>
+<input id="exp-summary" name="summary" maxlength="400" placeholder="Ce que montre la pièce, ce que j'ai appris en la fabriquant.">
+<div class="form-grid">
+<div><label for="exp-upload">Fichier modèle (.glb ou .gltf)</label><input id="exp-upload" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json"></div>
+<div><label for="exp-file-url">…ou fichier local du dépôt</label><input id="exp-file-url" name="fileUrl" maxlength="180" placeholder="/assets/models/mon-modele.glb"></div>
+<div><label for="exp-poster">Image d'aperçu (Galerie)</label><select id="exp-poster" name="posterUrl"></select></div>
+</div>
+<p class="field-help">Un seul des deux fichiers (envoi ou chemin local). Le modèle est contrôlé par ses octets (en-tête glTF 2.0) ; téléverse d'abord l'image d'aperçu dans la Galerie si besoin.</p>
+<div class="check-row"><label><input type="checkbox" class="inline-check" name="visible" checked> Visible sur le site</label></div>
+<div class="form-actions"><button type="submit" class="primary" id="exp-add-btn">Ajouter la pièce</button></div>
+</form>
+<p id="experiments-storage" class="small"></p>
+<div id="experiment-list" class="card"></div>
 </section>
 
 <section id="admin-wrapped" class="admin-module" data-title="Wrapped">
@@ -1224,6 +1285,14 @@ function renderOverview(accounts, classes, presence, projects, gallery, security
     [String(gallery?.storage?.count ?? 0), "Images (" + (((gallery?.storage?.totalBytes || 0) / 1048576).toFixed(2)) + " Mio)"],
     [presence?.enabled === false ? "Coupée" : "Active", "Présence Discord"],
   ];
+  if (!skillsAdminState.error) {
+    const shown = skillsAdminState.skills.filter((s) => s.visible).length;
+    cards.push([String(shown) + "/" + String(skillsAdminState.skills.length), "Compétences visibles"]);
+  }
+  if (!experimentsError) {
+    const shown = experimentsState.filter((e) => e.visible !== false).length;
+    cards.push([String(shown) + "/" + String(experimentsState.length), "Expérimentations visibles"]);
+  }
   stats.textContent = "";
   for (const [num, label] of cards) {
     const card = el("div");
@@ -1246,45 +1315,443 @@ function renderOverview(accounts, classes, presence, projects, gallery, security
     }
   }
 }
-function renderSkillsAdmin() {
-  const box = $("skills-lists");
-  if (!box) return;
-  box.textContent = "";
-  const tagCounts = {}, typeCounts = {}, classCounts = {};
-  for (const proj of showcaseState || []) {
-    for (const tag of proj.tags || []) tagCounts[tag] = (tagCounts[tag] || 0) + 1;
-    typeCounts[proj.type] = (typeCounts[proj.type] || 0) + 1;
+let skillsAdminState = { categories: [], skills: [], error: "" };
+let experimentsState = [];
+let experimentsStorage = null;
+let experimentsError = "";
+
+function renderSkillCategories() {
+  const list = $("skill-category-list");
+  if (!list) return;
+  list.textContent = "";
+  const cats = skillsAdminState.categories;
+  if (skillsAdminState.error) {
+    list.appendChild(el("p", "Catégories indisponibles : " + skillsAdminState.error));
+    return;
   }
-  for (const acc of accountState || []) classCounts[acc.category] = (classCounts[acc.category] || 0) + 1;
-  function column(title, entries) {
-    if (!entries.length) return;
-    const col = el("div");
-    col.className = "competence-col";
-    col.appendChild(el("h3", title));
-    const list = el("ul");
-    list.className = "competence-list";
-    for (const [label, n] of entries) {
-      const li = el("li");
-      li.appendChild(el("span", label));
-      const count = el("span", String(n));
-      count.className = "competence-count";
-      li.appendChild(count);
-      list.appendChild(li);
-    }
-    col.appendChild(list);
-    grid.appendChild(col);
+  if (!cats.length) {
+    list.appendChild(el("p", "Aucune catégorie pour le moment. Crée la première ci-dessus (ex. Web, Python & outils, Android & ADB, IA locale)."));
+    return;
   }
-  const grid = el("div");
-  grid.className = "competences-grid";
-  box.appendChild(grid);
-  column("Technologies", Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 10));
-  const typeLabel = (slug) => (SHOWCASE_TYPES.find(([value]) => value === slug) || [slug, slug])[1];
-  column("Types de projets", Object.entries(typeCounts).sort((a, b) => b[1] - a[1]).map(([slug, n]) => [typeLabel(slug), n]));
-  column("Classes de comptes", Object.entries(classCounts).sort((a, b) => b[1] - a[1]).map(([k, v]) => [classLabel(k), v]));
-  if (!grid.querySelector(".competence-col")) {
-    box.appendChild(el("p", "Ajoute des projets et des comptes pour voir les compétences calculées ici."));
-  }
+  cats.forEach((cat, index) => {
+    const item = el("div");
+    item.className = "item";
+    item.dataset.skillCategoryId = cat.id;
+    const count = skillsAdminState.skills.filter((s) => s.categoryId === cat.id).length;
+    const nameInput = textInput(cat.name, 60);
+    const row = el("div");
+    row.className = "row";
+    row.append(field("Nom de la catégorie", nameInput), el("p", count + " compétence(s) · " + cat.id));
+    item.appendChild(row);
+    const rename = el("button", "Renommer"); rename.type = "button"; rename.className = "primary";
+    rename.addEventListener("click", async () => {
+      try {
+        await api("/api/admin/skills/categories/" + encodeURIComponent(cat.id), { method: "PUT", body: JSON.stringify({ name: nameInput.value }) });
+        showMsg("Catégorie renommée.");
+        await loadAll();
+      } catch (err) { showMsg("Renommage refusé : " + err.message, true); }
+    });
+    const up = el("button", "Monter"); up.type = "button";
+    up.disabled = index === 0;
+    up.addEventListener("click", async () => {
+      if (index === 0) return;
+      const ids = skillsAdminState.categories.map((c) => c.id);
+      [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
+      try {
+        await api("/api/admin/skills/categories/reorder", { method: "POST", body: JSON.stringify({ ids: ids }) });
+        await loadAll();
+      } catch (err) { showMsg("Réordonnancement refusé : " + err.message, true); }
+    });
+    const down = el("button", "Descendre"); down.type = "button";
+    down.disabled = index >= cats.length - 1;
+    down.addEventListener("click", async () => {
+      if (index >= skillsAdminState.categories.length - 1) return;
+      const ids = skillsAdminState.categories.map((c) => c.id);
+      [ids[index + 1], ids[index]] = [ids[index], ids[index + 1]];
+      try {
+        await api("/api/admin/skills/categories/reorder", { method: "POST", body: JSON.stringify({ ids: ids }) });
+        await loadAll();
+      } catch (err) { showMsg("Réordonnancement refusé : " + err.message, true); }
+    });
+    const del = el("button", "Supprimer"); del.type = "button"; del.className = "danger";
+    del.addEventListener("click", async () => {
+      if (!(await confirmDialog("Supprimer la catégorie « " + cat.name + " » ?", "Supprimer"))) return;
+      try {
+        await api("/api/admin/skills/categories/" + encodeURIComponent(cat.id), { method: "DELETE" });
+        showMsg("Catégorie supprimée.");
+        await loadAll();
+      } catch (err) { showMsg("Suppression refusée : " + err.message, true); }
+    });
+    item.append(rename, up, down, del);
+    list.appendChild(item);
+  });
 }
+
+function orderedSkills() {
+  const rank = new Map(skillsAdminState.categories.map((c, i) => [c.id, i]));
+  return [...skillsAdminState.skills].sort((a, b) =>
+    ((rank.get(a.categoryId) ?? 999) - (rank.get(b.categoryId) ?? 999)) || (a.order - b.order)
+  );
+}
+
+function renderSkillList() {
+  const list = $("skill-list");
+  if (!list) return;
+  list.textContent = "";
+  const sel = $("skill-category-id");
+  if (sel) {
+    const current = sel.value;
+    sel.textContent = "";
+    for (const cat of skillsAdminState.categories) {
+      const opt = document.createElement("option");
+      opt.value = cat.id; opt.textContent = cat.name;
+      sel.appendChild(opt);
+    }
+    if (current && skillsAdminState.categories.some((c) => c.id === current)) sel.value = current;
+    sel.disabled = skillsAdminState.categories.length === 0;
+  }
+  const addBtn = $("skill-add-btn");
+  if (addBtn) addBtn.disabled = skillsAdminState.categories.length === 0;
+  if (skillsAdminState.error) {
+    list.appendChild(el("p", "Compétences indisponibles : " + skillsAdminState.error));
+    return;
+  }
+  if (!skillsAdminState.categories.length) {
+    list.appendChild(el("p", "Crée d'abord une catégorie pour pouvoir ajouter des compétences."));
+    return;
+  }
+  const ordered = orderedSkills();
+  if (!ordered.length) {
+    list.appendChild(el("p", "Aucune compétence saisie pour le moment."));
+    return;
+  }
+  list.appendChild(el("h3", "Compétences enregistrées (" + ordered.length + ")"));
+  ordered.forEach((skill) => {
+    const item = el("div");
+    item.className = "item";
+    item.dataset.skillId = skill.id;
+    const heading = el("h3", skill.label + (skill.visible ? "" : " · brouillon"));
+    const row = el("div");
+    row.className = "row";
+    const catSel = selectInput(skillsAdminState.categories.map((c) => [c.id, c.name]), skill.categoryId);
+    const label = textInput(skill.label, 60);
+    const detail = textInput(skill.detail || "", 120);
+    row.append(field("Catégorie", catSel), field("Compétence", label), field("Précision", detail));
+    const visibleCheck = document.createElement("input");
+    visibleCheck.type = "checkbox"; visibleCheck.checked = skill.visible; visibleCheck.className = "inline-check";
+    const visibleLabel = el("label");
+    visibleLabel.append(visibleCheck, document.createTextNode(" Visible sur le site"));
+    const checks = el("div");
+    checks.className = "check-row";
+    checks.appendChild(visibleLabel);
+    const save = el("button", "Enregistrer"); save.type = "button"; save.className = "primary";
+    save.addEventListener("click", async () => {
+      try {
+        await api("/api/admin/skills/" + encodeURIComponent(skill.id), {
+          method: "PUT",
+          body: JSON.stringify({ categoryId: catSel.value, label: label.value, detail: detail.value, visible: visibleCheck.checked }),
+        });
+        showMsg("Compétence enregistrée.");
+        await loadAll();
+      } catch (err) { showMsg("Enregistrement refusé : " + err.message, true); }
+    });
+    const del = el("button", "Supprimer"); del.type = "button"; del.className = "danger";
+    del.addEventListener("click", async () => {
+      if (!(await confirmDialog("Supprimer la compétence « " + skill.label + " » ?", "Supprimer"))) return;
+      try {
+        await api("/api/admin/skills/" + encodeURIComponent(skill.id), { method: "DELETE" });
+        showMsg("Compétence supprimée.");
+        await loadAll();
+      } catch (err) { showMsg("Suppression refusée : " + err.message, true); }
+    });
+    const siblings = ordered.filter((s) => s.categoryId === skill.categoryId);
+    const sibIndex = siblings.findIndex((s) => s.id === skill.id);
+    const moveSibling = async (delta) => {
+      const target = sibIndex + delta;
+      if (target < 0 || target >= siblings.length) return;
+      const other = siblings[target];
+      const ids = ordered.map((s) => s.id);
+      const a = ids.indexOf(skill.id), b = ids.indexOf(other.id);
+      [ids[a], ids[b]] = [ids[b], ids[a]];
+      try {
+        await api("/api/admin/skills/reorder", { method: "POST", body: JSON.stringify({ ids: ids }) });
+        await loadAll();
+      } catch (err) { showMsg("Réordonnancement refusé : " + err.message, true); }
+    };
+    const up = el("button", "Monter"); up.type = "button"; up.disabled = sibIndex <= 0;
+    up.addEventListener("click", () => moveSibling(-1));
+    const down = el("button", "Descendre"); down.type = "button"; down.disabled = sibIndex < 0 || sibIndex >= siblings.length - 1;
+    down.addEventListener("click", () => moveSibling(1));
+    item.append(heading, row, checks, save, del, up, down);
+    list.appendChild(item);
+  });
+}
+
+function renderSkillsAdmin() {
+  renderSkillCategories();
+  renderSkillList();
+}
+
+$("skill-category-add").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  try {
+    await api("/api/admin/skills/categories", { method: "POST", body: JSON.stringify({ name: data.name }) });
+    form.reset();
+    showMsg("Catégorie créée.");
+    await loadAll();
+  } catch (err) { showMsg("Création refusée : " + err.message, true); }
+});
+
+$("skill-add").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  try {
+    await api("/api/admin/skills", {
+      method: "POST",
+      body: JSON.stringify({ categoryId: data.categoryId, label: data.label, detail: data.detail || "", visible: Boolean(data.visible) }),
+    });
+    form.reset();
+    showMsg("Compétence ajoutée.");
+    await loadAll();
+  } catch (err) { showMsg("Ajout refusé : " + err.message, true); }
+});
+
+/* ---------- Expérimentations / pièces 3D ---------- */
+function buildPosterSelect(current) {
+  const sel = document.createElement("select");
+  const none = document.createElement("option");
+  none.value = ""; none.textContent = "Aucune image d'aperçu";
+  sel.appendChild(none);
+  const seen = new Set([""]);
+  for (const img of galleryState || []) {
+    const value = "/api/gallery/" + img.id;
+    seen.add(value);
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = (img.caption || img.id) + (img.visibility === "private" ? " (privée)" : "");
+    if (value === current) opt.selected = true;
+    sel.appendChild(opt);
+  }
+  if (current && !seen.has(current)) {
+    const opt = document.createElement("option");
+    opt.value = current; opt.textContent = current;
+    opt.selected = true;
+    sel.appendChild(opt);
+  }
+  return sel;
+}
+
+function populateExperimentPosterSelect() {
+  const sel = $("exp-poster");
+  if (!sel) return;
+  const current = sel.value;
+  sel.textContent = "";
+  const none = document.createElement("option");
+  none.value = ""; none.textContent = "Aucune image d'aperçu";
+  sel.appendChild(none);
+  for (const img of galleryState || []) {
+    const opt = document.createElement("option");
+    opt.value = "/api/gallery/" + img.id;
+    opt.textContent = (img.caption || img.id) + (img.visibility === "private" ? " (privée)" : "");
+    sel.appendChild(opt);
+  }
+  if (current && [...sel.options].some((o) => o.value === current)) sel.value = current;
+}
+
+async function uploadModelFile(file) {
+  const formData = new FormData();
+  formData.append("file", file);
+  const headers = {};
+  const token = csrf();
+  if (token) headers["x-csrf-token"] = token;
+  const res = await fetch("/api/admin/experiments/upload", { method: "POST", credentials: "same-origin", headers, body: formData });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((data && data.error) || ("HTTP " + res.status));
+  return data;
+}
+
+function renderExperimentsAdmin(items, storage, error) {
+  experimentsState = items || [];
+  experimentsStorage = storage || null;
+  experimentsError = error || "";
+  const storageEl = $("experiments-storage");
+  if (storageEl) {
+    if (experimentsError) storageEl.textContent = "Expérimentations indisponibles : " + experimentsError;
+    else if (experimentsStorage) {
+      const mb = ((experimentsStorage.maxBytes || 0) / 1048576).toFixed(0);
+      storageEl.textContent = "Pièces : " + experimentsState.length + "/" + experimentsStorage.maxItems + " · " + (experimentsStorage.uploaded ?? 0) + " modèle(s) envoyé(s) en KV · " + mb + " Mio max par fichier.";
+    } else storageEl.textContent = "";
+  }
+  populateExperimentPosterSelect();
+  const list = $("experiment-list");
+  if (!list) return;
+  list.textContent = "";
+  if (experimentsError) { list.appendChild(el("p", "Expérimentations indisponibles : " + experimentsError)); return; }
+  if (!experimentsState.length) {
+    list.appendChild(el("p", "Aucune pièce pour le moment. Ajoute un modèle .glb/.gltf ci-dessus ou référence un fichier local de /assets/models/."));
+    return;
+  }
+  experimentsState.forEach((exp, index) => {
+    const item = el("div");
+    item.className = "item";
+    item.dataset.experimentId = exp.id;
+    const heading = el("h3", exp.title + (exp.visible ? "" : " · brouillon"));
+    if (exp.posterUrl) {
+      const thumb = document.createElement("img");
+      thumb.className = "thumb";
+      thumb.src = exp.posterUrl;
+      thumb.alt = "";
+      item.appendChild(thumb);
+    }
+    const row = el("div");
+    row.className = "row";
+    const title = textInput(exp.title, 120);
+    const tags = textInput((exp.tags || []).join(", "), 500);
+    const author = textInput(exp.author || "", 80);
+    const license = textInput(exp.license || "", 80);
+    const poster = buildPosterSelect(exp.posterUrl || "");
+    row.append(field("Titre", title), field("Tags", tags), field("Auteur / source", author), field("Licence", license), field("Image d'aperçu (Galerie)", poster));
+    const summary = document.createElement("textarea");
+    summary.value = exp.summary || ""; summary.maxLength = 400;
+    const sourceText = exp.modelKey
+      ? "Modèle envoyé (." + (exp.modelFormat || "glb") + ") · servi via /api/models/" + exp.id
+      : "Fichier local · " + (exp.fileUrl || "—");
+    const sourceLine = el("p", "Fichier actuel : " + sourceText);
+    sourceLine.className = "small";
+    const replaceRow = el("div");
+    replaceRow.className = "form-grid";
+    const upload = document.createElement("input");
+    upload.type = "file"; upload.accept = ".glb,.gltf,model/gltf-binary,model/gltf+json";
+    const fileUrl = textInput("", 180);
+    fileUrl.placeholder = "/assets/models/mon-modele.glb";
+    replaceRow.append(field("Remplacer par un fichier envoyé (optionnel)", upload), field("…ou un fichier local (optionnel)", fileUrl));
+    const visibleCheck = document.createElement("input");
+    visibleCheck.type = "checkbox"; visibleCheck.checked = exp.visible !== false; visibleCheck.className = "inline-check";
+    const visibleLabel = el("label");
+    visibleLabel.append(visibleCheck, document.createTextNode(" Visible sur le site"));
+    const checks = el("div");
+    checks.className = "check-row";
+    checks.appendChild(visibleLabel);
+    const save = el("button", "Enregistrer"); save.type = "button"; save.className = "primary";
+    save.addEventListener("click", async () => {
+      try {
+        const body = {
+          title: title.value, summary: summary.value || "",
+          tags: tags.value.split(",").map((t) => t.trim()).filter(Boolean),
+          author: author.value, license: license.value,
+          posterUrl: poster.value || null, visible: visibleCheck.checked,
+        };
+        const file = upload.files && upload.files[0];
+        const newUrl = fileUrl.value.trim();
+        if (file && newUrl) throw new Error("Choisis soit un fichier envoyé, soit un fichier local, pas les deux");
+        if (file) {
+          const uploaded = await uploadModelFile(file);
+          body.modelKey = uploaded.modelKey;
+          body.modelFormat = uploaded.format;
+        } else if (newUrl) {
+          body.fileUrl = newUrl;
+        }
+        await api("/api/admin/experiments/" + encodeURIComponent(exp.id), { method: "PUT", body: JSON.stringify(body) });
+        showMsg("Pièce enregistrée.");
+        await loadAll();
+      } catch (err) { showMsg("Enregistrement refusé : " + err.message, true); }
+    });
+    const del = el("button", "Supprimer"); del.type = "button"; del.className = "danger";
+    del.addEventListener("click", async () => {
+      if (!(await confirmDialog("Supprimer la pièce « " + exp.title + " » et son fichier modèle ?", "Supprimer"))) return;
+      try {
+        await api("/api/admin/experiments/" + encodeURIComponent(exp.id), { method: "DELETE" });
+        showMsg("Pièce supprimée.");
+        await loadAll();
+      } catch (err) { showMsg("Suppression refusée : " + err.message, true); }
+    });
+    const up = el("button", "Monter"); up.type = "button"; up.disabled = index === 0;
+    up.addEventListener("click", async () => {
+      if (index === 0) return;
+      const ids = experimentsState.map((e) => e.id);
+      [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
+      try {
+        await api("/api/admin/experiments/reorder", { method: "POST", body: JSON.stringify({ ids: ids }) });
+        await loadAll();
+      } catch (err) { showMsg("Réordonnancement refusé : " + err.message, true); }
+    });
+    const down = el("button", "Descendre"); down.type = "button"; down.disabled = index >= experimentsState.length - 1;
+    down.addEventListener("click", async () => {
+      if (index >= experimentsState.length - 1) return;
+      const ids = experimentsState.map((e) => e.id);
+      [ids[index + 1], ids[index]] = [ids[index], ids[index + 1]];
+      try {
+        await api("/api/admin/experiments/reorder", { method: "POST", body: JSON.stringify({ ids: ids }) });
+        await loadAll();
+      } catch (err) { showMsg("Réordonnancement refusé : " + err.message, true); }
+    });
+    item.append(heading, row, field("Résumé court", summary), sourceLine, replaceRow, checks, save, del, up, down);
+    list.appendChild(item);
+  });
+}
+
+$("experiment-add").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const button = $("exp-add-btn");
+  const data = Object.fromEntries(new FormData(form).entries());
+  const fileInput = $("exp-upload");
+  const file = fileInput && fileInput.files && fileInput.files[0];
+  const staticUrl = String(data.fileUrl || "").trim();
+  if (file && staticUrl) { showMsg("Choisis soit un fichier à envoyer, soit un fichier local, pas les deux.", true); return; }
+  if (!file && !staticUrl) { showMsg("Choisis un fichier .glb/.gltf à envoyer ou un chemin local /assets/models/….", true); return; }
+  button.disabled = true;
+  const oldLabel = button.textContent;
+  button.textContent = "Envoi…";
+  try {
+    const body = {
+      title: data.title, summary: data.summary || "",
+      tags: String(data.tags || "").split(",").map((t) => t.trim()).filter(Boolean),
+      author: data.author || "", license: data.license || "",
+      posterUrl: data.posterUrl || null, visible: Boolean(data.visible),
+    };
+    if (file) {
+      const uploaded = await uploadModelFile(file);
+      body.modelKey = uploaded.modelKey;
+      body.modelFormat = uploaded.format;
+    } else {
+      body.fileUrl = staticUrl;
+    }
+    await api("/api/admin/experiments", { method: "POST", body: JSON.stringify(body) });
+    form.reset();
+    showMsg("Pièce ajoutée.");
+    await loadAll();
+  } catch (err) { showMsg("Ajout refusé : " + err.message, true); }
+  finally { button.disabled = false; button.textContent = oldLabel; }
+});
+
+/* ---------- Aperçu avant publication : jeton court, brouillons inclus ---------- */
+let previewBusy = false;
+async function lancerApercu() {
+  if (previewBusy) return;
+  previewBusy = true;
+  try {
+    const data = await api("/api/admin/preview-token", { method: "POST", body: "{}" });
+    const url = new URL(data.url, location.origin).href;
+    const box = $("preview-link");
+    if (box) {
+      box.hidden = false;
+      box.textContent = "";
+      const link = el("a", "Ouvrir l'aperçu (brouillons inclus) ↗");
+      link.href = url; link.target = "_blank"; link.rel = "noopener";
+      const until = data.expiresAt ? new Date(data.expiresAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
+      box.append(link, el("span", " · valable jusqu'à " + until));
+    }
+    const opened = window.open(url, "_blank", "noopener");
+    showMsg(opened ? "Aperçu ouvert dans un nouvel onglet (valable 1 h)." : "Lien d'aperçu prêt dans le menu : ouvre-le avant expiration (1 h).");
+  } catch (err) { showMsg("Aperçu refusé : " + err.message, true); }
+  finally { previewBusy = false; }
+}
+$("preview-btn").addEventListener("click", lancerApercu);
+$("overview-preview-btn").addEventListener("click", lancerApercu);
 document.addEventListener("input", (event) => {
   if (event.target && event.target.closest && event.target.closest("#dashboard-view")) dashboardDirty = true;
 });
@@ -1431,7 +1898,8 @@ $("profile-form").addEventListener("submit", async (event) => {
 async function loadAll() {
   const loadingEl = $("admin-loading");
   if (loadingEl) loadingEl.textContent = "Chargement…";
-  const [accounts, status, projects, overrides, gallery, security, classes, presence, showcase, profile, appearance] = await Promise.all([
+  const soft = (promise) => promise.then((data) => ({ ok: true, data })).catch((err) => ({ ok: false, error: err.message || "indisponible" }));
+  const [accounts, status, projects, overrides, gallery, security, classes, presence, showcase, profile, appearance, skillsRes, experimentsRes] = await Promise.all([
     api("/api/admin/accounts"),
     api("/api/admin/status"),
     api("/api/public/projects").catch(() => ({ repositories: [] })),
@@ -1443,10 +1911,15 @@ async function loadAll() {
     api("/api/admin/showcase"),
     api("/api/admin/profile").catch(() => ({})),
     api("/api/admin/appearance").catch(() => ({ accent: "#22d3ee", theme: "dark" })),
+    soft(api("/api/admin/skills")),
+    soft(api("/api/admin/experiments")),
   ]);
   $("status-text").value = status.text || "";
   classesState = classes.classes || [];
   galleryState = gallery.items || [];
+  skillsAdminState = skillsRes.ok
+    ? { categories: skillsRes.data.categories || [], skills: skillsRes.data.skills || [], error: "" }
+    : { categories: [], skills: [], error: skillsRes.error };
   populateClassSelects();
   populateAddGallerySelect();
   updateAddImagePreview();
@@ -1457,9 +1930,14 @@ async function loadAll() {
   renderShowcase(showcase.projects || [], gallery.items || [], gallery.storage);
   fillProfile(profile);
   fillAppearance(appearance);
+  renderSkillsAdmin();
+  renderExperimentsAdmin(
+    experimentsRes.ok ? experimentsRes.data.items || [] : [],
+    experimentsRes.ok ? experimentsRes.data.storage : null,
+    experimentsRes.ok ? "" : experimentsRes.error
+  );
   renderSettingsList(accounts.accounts || [], classes.classes || [], presence, showcase.projects || [], gallery);
   renderOverview(accounts.accounts || [], classes.classes || [], presence, showcase.projects || [], gallery, security);
-  renderSkillsAdmin();
   if (loadingEl) loadingEl.textContent = "";
   dashboardDirty = false;
   renderProjects(projects.repositories || [], overrides.overrides || []);

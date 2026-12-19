@@ -192,5 +192,6 @@ export function projectPublicView(row, imageIds = []) {
     links: parseLinks(parseStoredJson(row.links, {})),
     pinned: Boolean(row.pinned),
     order: Number(row.sort_order) || 0,
+    hidden: !row.visible,
   };
 }

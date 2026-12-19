@@ -30,6 +30,23 @@ import { PRESENCE_KEYS, readPresenceSettings } from "../../_lib/presence.js";
 import { parseLinks, parseTags, validateProject } from "../../_lib/showcase.js";
 import { imageStorage } from "../../_lib/storage.js";
 import { MAX_GALLERY_IMAGES, MAX_IMAGE_BYTES, sniffImage } from "../../_lib/gallery.js";
+import { createPreviewToken } from "../../_lib/preview.js";
+import {
+  categoryView,
+  isSkillCategoryId,
+  skillView,
+  slugifySkillCategory,
+  validateSkill,
+  validateSkillCategory,
+} from "../../_lib/skills.js";
+import {
+  MAX_EXPERIMENTS,
+  MAX_MODEL_BYTES,
+  MODEL_KEY_RE,
+  experimentAdminView,
+  sniffModel,
+  validateExperiment,
+} from "../../_lib/experiments.js";
 import { inHours, jsonResponse, nowISO, randomToken, sha256Hex, timingSafeEqualText } from "../../_lib/util.js";
 import {
   credentialCount,
@@ -265,6 +282,38 @@ async function storeRecoveryCodes(db, codes) {
   }
 }
 
+async function skillCategoryExists(db, id) {
+  if (!isSkillCategoryId(id)) return false;
+  try {
+    const row = await db.prepare("SELECT id FROM skill_categories WHERE id = ?").bind(id).first();
+    return Boolean(row);
+  } catch {
+    return false;
+  }
+}
+
+async function uniqueSkillCategoryId(db, base) {
+  const root = slugifySkillCategory(base);
+  let id = root;
+  let suffix = 2;
+  while (await skillCategoryExists(db, id)) {
+    id = `${root.slice(0, 38)}-${suffix++}`;
+    if (suffix > 50) break;
+  }
+  return id;
+}
+
+// Supprime les octets KV d'un modèle uploadé quand plus aucune pièce ne le référence.
+async function releaseUnusedModelKey(db, env, key) {
+  if (!key || !env.GALLERY_KV) return;
+  try {
+    const still = await db.prepare("SELECT COUNT(*) AS n FROM experiments WHERE model_key = ?").bind(key).first();
+    if (!(still?.n > 0)) await env.GALLERY_KV.delete(key);
+  } catch {
+    /* nettoyage au mieux : la ligne D1 fait foi */
+  }
+}
+
 async function checkSetupToken(context, body) {
   const { request, env } = context;
   if (!env.SETUP_TOKEN) return { ok: false, status: 503, error: "Configuration incomplète" };
@@ -433,6 +482,14 @@ export async function onRequest(context) {
     await storeRecoveryCodes(env.DB, codes);
     await audit(env.DB, request, "recovery_codes_regenerated");
     return jsonResponse({ recoveryCodes: codes });
+  }
+
+  // --- Aperçu avant publication : jeton court pour voir les brouillons ---
+  if (route === "preview-token" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const preview = await createPreviewToken(env.DB);
+    await audit(env.DB, request, "preview_started", preview.expiresAt);
+    return jsonResponse({ token: preview.token, url: preview.url, expiresAt: preview.expiresAt });
   }
 
   // --- Comptes ---
@@ -1052,6 +1109,304 @@ export async function onRequest(context) {
     }
     await audit(env.DB, request, "showcase_deleted", rawId);
     await invalidatePublicCache(request, "/api/public/showcase");
+    return jsonResponse({ ok: true });
+  }
+
+  // --- Compétences : catégories et compétences saisies à la main ---
+  if (route === "skills" && request.method === "GET") {
+    try {
+      const [{ results: categories }, { results: skills }] = await Promise.all([
+        env.DB.prepare("SELECT * FROM skill_categories ORDER BY sort_order ASC, created_at ASC").all(),
+        env.DB.prepare("SELECT * FROM skills ORDER BY sort_order ASC, created_at ASC").all(),
+      ]);
+      return jsonResponse({
+        categories: (categories || []).map(categoryView),
+        skills: (skills || []).map(skillView),
+      });
+    } catch {
+      return jsonResponse({ error: "Tables compétences absentes : applique la migration 0004" }, 503);
+    }
+  }
+  if (route === "skills/categories" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    const { name, error } = validateSkillCategory(body);
+    if (error) return jsonResponse({ error }, 400);
+    const id = await uniqueSkillCategoryId(env.DB, name);
+    const maxRow = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM skill_categories").first();
+    await env.DB.prepare("INSERT INTO skill_categories (id, name, sort_order, created_at) VALUES (?, ?, ?, ?)")
+      .bind(id, name, (maxRow?.m ?? -1) + 1, nowISO())
+      .run();
+    await audit(env.DB, request, "skill_category_created", id);
+    await invalidatePublicCache(request, "/api/public/skills");
+    return jsonResponse({ id, name }, 201);
+  }
+  if (route === "skills/categories/reorder" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    if (!Array.isArray(body?.ids)) return jsonResponse({ error: "ids manquants" }, 400);
+    const statements = [];
+    body.ids.forEach((id, i) => {
+      if (isSkillCategoryId(id)) {
+        statements.push(env.DB.prepare("UPDATE skill_categories SET sort_order = ? WHERE id = ?").bind(i, id));
+      }
+    });
+    if (statements.length) await env.DB.batch(statements);
+    await invalidatePublicCache(request, "/api/public/skills");
+    return jsonResponse({ ok: true });
+  }
+  if (segments[0] === "skills" && segments[1] === "categories" && segments[2] && request.method === "PUT") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const id = segments[2];
+    if (!(await skillCategoryExists(env.DB, id))) return jsonResponse({ error: "Catégorie introuvable" }, 404);
+    const body = await bodyJson(request);
+    const { name, error } = validateSkillCategory(body);
+    if (error) return jsonResponse({ error }, 400);
+    await env.DB.prepare("UPDATE skill_categories SET name = ? WHERE id = ?").bind(name, id).run();
+    await audit(env.DB, request, "skill_category_renamed", id);
+    await invalidatePublicCache(request, "/api/public/skills");
+    return jsonResponse({ ok: true, id, name });
+  }
+  if (segments[0] === "skills" && segments[1] === "categories" && segments[2] && request.method === "DELETE") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const id = segments[2];
+    if (!(await skillCategoryExists(env.DB, id))) return jsonResponse({ error: "Catégorie introuvable" }, 404);
+    const countRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM skills WHERE category_id = ?").bind(id).first();
+    if ((countRow?.n || 0) > 0) {
+      return jsonResponse({ error: "Catégorie non vide : déplace ou supprime d'abord ses compétences" }, 409);
+    }
+    await env.DB.prepare("DELETE FROM skill_categories WHERE id = ?").bind(id).run();
+    await audit(env.DB, request, "skill_category_deleted", id);
+    await invalidatePublicCache(request, "/api/public/skills");
+    return jsonResponse({ ok: true });
+  }
+  if (route === "skills" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    const { clean, errors } = validateSkill(body || {});
+    if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
+    if (!(await skillCategoryExists(env.DB, clean.categoryId))) {
+      return jsonResponse({ error: "Catégorie inconnue" }, 400);
+    }
+    const maxRow = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM skills WHERE category_id = ?").bind(clean.categoryId).first();
+    const id = randomToken(12);
+    const now = nowISO();
+    await env.DB.prepare(
+      "INSERT INTO skills (id, category_id, label, detail, visible, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(id, clean.categoryId, clean.label, clean.detail || "", clean.visible, (maxRow?.m ?? -1) + 1, now, now).run();
+    await audit(env.DB, request, "skill_created", clean.label);
+    await invalidatePublicCache(request, "/api/public/skills");
+    return jsonResponse({ id }, 201);
+  }
+  if (route === "skills/reorder" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    if (!Array.isArray(body?.ids)) return jsonResponse({ error: "ids manquants" }, 400);
+    const statements = [];
+    body.ids.forEach((id, i) => {
+      if (typeof id === "string" && /^[A-Za-z0-9_-]{6,40}$/.test(id)) {
+        statements.push(env.DB.prepare("UPDATE skills SET sort_order = ? WHERE id = ?").bind(i, id));
+      }
+    });
+    if (statements.length) await env.DB.batch(statements);
+    await invalidatePublicCache(request, "/api/public/skills");
+    return jsonResponse({ ok: true });
+  }
+  if (segments[0] === "skills" && segments[1] && segments[1] !== "categories" && request.method === "PUT") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const id = segments[1];
+    const existing = await env.DB.prepare("SELECT * FROM skills WHERE id = ?").bind(id).first();
+    if (!existing) return jsonResponse({ error: "Compétence introuvable" }, 404);
+    const body = await bodyJson(request);
+    const { clean, errors } = validateSkill(body || {}, { partial: true });
+    if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
+    if (clean.categoryId !== undefined && !(await skillCategoryExists(env.DB, clean.categoryId))) {
+      return jsonResponse({ error: "Catégorie inconnue" }, 400);
+    }
+    const map = { categoryId: "category_id", label: "label", detail: "detail", visible: "visible" };
+    const fields = Object.keys(clean).filter((key) => map[key]);
+    if (!fields.length) return jsonResponse({ error: "Rien à modifier" }, 400);
+    const sets = fields.map((key) => `${map[key]} = ?`).join(", ");
+    await env.DB.prepare(`UPDATE skills SET ${sets}, updated_at = ? WHERE id = ?`)
+      .bind(...fields.map((key) => clean[key]), nowISO(), id)
+      .run();
+    await invalidatePublicCache(request, "/api/public/skills");
+    return jsonResponse({ ok: true });
+  }
+  if (segments[0] === "skills" && segments[1] && segments[1] !== "categories" && request.method === "DELETE") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    await env.DB.prepare("DELETE FROM skills WHERE id = ?").bind(segments[1]).run();
+    await audit(env.DB, request, "skill_deleted", segments[1]);
+    await invalidatePublicCache(request, "/api/public/skills");
+    return jsonResponse({ ok: true });
+  }
+
+  // --- Pièces 3D / expérimentations (fichier local ou uploadé en KV) ---
+  if (route === "experiments" && request.method === "GET") {
+    try {
+      const { results } = await env.DB.prepare("SELECT * FROM experiments ORDER BY sort_order ASC, created_at ASC").all();
+      const items = (results || []).map(experimentAdminView);
+      return jsonResponse({
+        items,
+        storage: {
+          count: items.length,
+          maxItems: MAX_EXPERIMENTS,
+          maxBytes: MAX_MODEL_BYTES,
+          uploaded: items.filter((item) => item.modelKey).length,
+        },
+      });
+    } catch {
+      return jsonResponse({ error: "Table expérimentations absente : applique la migration 0004" }, 503);
+    }
+  }
+  if (route === "experiments/upload" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    if (!env.GALLERY_KV) return jsonResponse({ error: "Stockage des modèles non configuré (GALLERY_KV)" }, 503);
+    let form;
+    try {
+      form = await request.formData();
+    } catch {
+      return jsonResponse({ error: "Formulaire multipart invalide" }, 400);
+    }
+    const file = form.get("file");
+    if (!file || typeof file === "string") return jsonResponse({ error: "Fichier modèle manquant" }, 400);
+    if (file.size > MAX_MODEL_BYTES) return jsonResponse({ error: "Modèle trop lourd (3 Mio max)" }, 413);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.length > MAX_MODEL_BYTES) return jsonResponse({ error: "Modèle trop lourd (3 Mio max)" }, 413);
+    const sniffed = sniffModel(bytes, file.name || "");
+    if (!sniffed) {
+      return jsonResponse({ error: "Format refusé : seuls les vrais modèles glTF 2.0 (.glb ou .gltf JSON) sont acceptés" }, 400);
+    }
+    const key = "exp/" + (await sha256Hex(bytes));
+    await env.GALLERY_KV.put(key, bytes, { metadata: { contentType: sniffed.mime } });
+    await audit(env.DB, request, "experiment_upload", `${sniffed.format}:${bytes.length}`);
+    return jsonResponse({ modelKey: key, format: sniffed.format, size: bytes.length }, 201);
+  }
+  if (route === "experiments" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    const { clean, errors } = validateExperiment(body || {});
+    if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
+    const countRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM experiments").first();
+    if ((countRow?.n || 0) >= MAX_EXPERIMENTS) {
+      return jsonResponse({ error: `Limite de ${MAX_EXPERIMENTS} pièces atteinte` }, 409);
+    }
+    if (clean.modelKey) {
+      if (!env.GALLERY_KV) return jsonResponse({ error: "Stockage des modèles non configuré" }, 503);
+      const stored = await env.GALLERY_KV.get(clean.modelKey, { type: "arrayBuffer" });
+      if (!stored) return jsonResponse({ error: "Fichier modèle uploadé introuvable" }, 400);
+    }
+    if (clean.posterUrl) {
+      const galleryMatch = /^\/api\/gallery\/([A-Za-z0-9_-]{8,64})$/.exec(clean.posterUrl);
+      if (galleryMatch && !(await imagesExist(env.DB, [galleryMatch[1]]))) {
+        return jsonResponse({ error: "Image de galerie introuvable" }, 400);
+      }
+    }
+    const maxRow = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM experiments").first();
+    const id = randomToken(12);
+    const now = nowISO();
+    await env.DB.prepare(
+      `INSERT INTO experiments (id, title, summary, tags, file_url, model_key, model_format, poster_url, author, license, visible, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      id, clean.title, clean.summary || "", JSON.stringify(clean.tags || []),
+      clean.fileUrl || null, clean.modelKey || null, clean.modelKey ? clean.modelFormat || "glb" : null,
+      clean.posterUrl || null, clean.author || "", clean.license || "", clean.visible,
+      (maxRow?.m ?? -1) + 1, now, now
+    ).run();
+    await audit(env.DB, request, "experiment_created", clean.title);
+    await invalidatePublicCache(request, "/api/public/experiments");
+    return jsonResponse({ id }, 201);
+  }
+  if (route === "experiments/reorder" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    if (!Array.isArray(body?.ids)) return jsonResponse({ error: "ids manquants" }, 400);
+    const statements = [];
+    body.ids.forEach((id, i) => {
+      if (typeof id === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(id)) {
+        statements.push(env.DB.prepare("UPDATE experiments SET sort_order = ? WHERE id = ?").bind(i, id));
+      }
+    });
+    if (statements.length) await env.DB.batch(statements);
+    await invalidatePublicCache(request, "/api/public/experiments");
+    return jsonResponse({ ok: true });
+  }
+  if (segments[0] === "experiments" && segments[1] && request.method === "PUT") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const id = segments[1];
+    const existing = await env.DB.prepare("SELECT * FROM experiments WHERE id = ?").bind(id).first();
+    if (!existing) return jsonResponse({ error: "Pièce introuvable" }, 404);
+    const body = await bodyJson(request);
+    const { clean, errors } = validateExperiment(body || {}, { partial: true });
+    if (errors.length) return jsonResponse({ error: errors.join(" · ") }, 400);
+    if (clean.fileUrl && clean.modelKey) {
+      return jsonResponse({ error: "Choisis soit un fichier uploadé, soit un fichier local, pas les deux" }, 400);
+    }
+    let nextFileUrl = existing.file_url || null;
+    let nextModelKey = existing.model_key || null;
+    let nextModelFormat = existing.model_format || null;
+    if (clean.fileUrl) {
+      nextFileUrl = clean.fileUrl;
+      nextModelKey = null;
+      nextModelFormat = null;
+    } else if (clean.fileUrl === null && clean.modelKey === undefined) {
+      nextFileUrl = null;
+    }
+    if (clean.modelKey) {
+      if (!env.GALLERY_KV) return jsonResponse({ error: "Stockage des modèles non configuré" }, 503);
+      const stored = await env.GALLERY_KV.get(clean.modelKey, { type: "arrayBuffer" });
+      if (!stored) return jsonResponse({ error: "Fichier modèle uploadé introuvable" }, 400);
+      nextModelKey = clean.modelKey;
+      nextModelFormat = clean.modelFormat || "glb";
+      nextFileUrl = null;
+    } else if (clean.modelKey === null && clean.fileUrl === undefined) {
+      nextModelKey = null;
+      nextModelFormat = null;
+    }
+    if (!nextFileUrl && !nextModelKey) {
+      return jsonResponse({ error: "Un fichier de modèle est requis (upload .glb/.gltf ou fichier local /assets/models/…)" }, 400);
+    }
+    if (clean.posterUrl) {
+      const galleryMatch = /^\/api\/gallery\/([A-Za-z0-9_-]{8,64})$/.exec(clean.posterUrl);
+      if (galleryMatch && !(await imagesExist(env.DB, [galleryMatch[1]]))) {
+        return jsonResponse({ error: "Image de galerie introuvable" }, 400);
+      }
+    }
+    const columnMap = { title: "title", summary: "summary", author: "author", license: "license", visible: "visible" };
+    const fields = [];
+    const values = [];
+    for (const key of Object.keys(clean)) {
+      if (columnMap[key]) {
+        fields.push(`${columnMap[key]} = ?`);
+        values.push(clean[key]);
+      } else if (key === "tags") {
+        fields.push("tags = ?");
+        values.push(JSON.stringify(clean.tags || []));
+      } else if (key === "posterUrl") {
+        fields.push("poster_url = ?");
+        values.push(clean.posterUrl || null);
+      }
+    }
+    fields.push("file_url = ?", "model_key = ?", "model_format = ?", "updated_at = ?");
+    values.push(nextFileUrl, nextModelKey, nextModelFormat, nowISO(), id);
+    await env.DB.prepare(`UPDATE experiments SET ${fields.join(", ")} WHERE id = ?`).bind(...values).run();
+    if (existing.model_key && existing.model_key !== nextModelKey) {
+      await releaseUnusedModelKey(env.DB, env, existing.model_key);
+    }
+    await audit(env.DB, request, "experiment_updated", id);
+    await invalidatePublicCache(request, "/api/public/experiments");
+    return jsonResponse({ ok: true, id });
+  }
+  if (segments[0] === "experiments" && segments[1] && request.method === "DELETE") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const id = segments[1];
+    const existing = await env.DB.prepare("SELECT model_key FROM experiments WHERE id = ?").bind(id).first();
+    if (!existing) return jsonResponse({ error: "Pièce introuvable" }, 404);
+    await env.DB.prepare("DELETE FROM experiments WHERE id = ?").bind(id).run();
+    await releaseUnusedModelKey(env.DB, env, existing.model_key);
+    await audit(env.DB, request, "experiment_deleted", id);
+    await invalidatePublicCache(request, "/api/public/experiments");
     return jsonResponse({ ok: true });
   }
 

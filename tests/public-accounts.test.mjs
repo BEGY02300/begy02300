@@ -109,3 +109,78 @@ test("endpoint public : seuls les comptes publics, seuls les champs sûrs, jamai
   });
   assert.equal(res2.status, 304);
 });
+
+test("aperçu : comptes privés et images privées inclus, marqués brouillons, sans cache", async () => {
+  const { createPreviewToken } = await import("../functions/_lib/preview.js");
+  const settings = {};
+  const { token } = await createPreviewToken({
+    prepare: () => ({ bind: (key, value) => ({ run: async () => { settings[key] = value; } }) }),
+    batch: async (stmts) => { for (const stmt of stmts) await stmt.run(); },
+  });
+  const accountRows = [
+    {
+      platform: "GitHub", username: "BEGY02300", url: "https://github.com/BEGY02300",
+      category: "dev", sort_order: 0, visibility: "public", image_source: "mono",
+      image_id: null, image_focus_x: 50, image_focus_y: 50,
+    },
+    {
+      platform: "Discord", username: "pseudo-prive", url: "https://discord.com/users/1",
+      category: "reseaux", sort_order: 1, visibility: "private", image_source: "gallery",
+      image_id: "imageprivee00001", image_focus_x: 50, image_focus_y: 50,
+    },
+  ];
+  const galleryRows = [{ id: "imageprivee00001", visibility: "private" }];
+  const db = {
+    prepare(sql) {
+      const stmt = {
+        args: [],
+        bind(...args) {
+          stmt.args = args;
+          return stmt;
+        },
+        async all() {
+          if (/FROM settings/.test(sql)) {
+            return { results: stmt.args.filter((k) => k in settings).map((key) => ({ key, value: settings[key] })) };
+          }
+          if (/FROM accounts/.test(sql)) {
+            return { results: /WHERE visibility = 'public'/.test(sql)
+              ? accountRows.filter((row) => row.visibility === "public")
+              : accountRows };
+          }
+          if (/FROM gallery_items/.test(sql)) return { results: galleryRows };
+          if (/FROM account_classes/.test(sql)) return { results: [] };
+          throw new Error("table inconnue : " + sql);
+        },
+        async first() {
+          return galleryRows.find((row) => row.id === stmt.args[0]) || null;
+        },
+      };
+      return stmt;
+    },
+  };
+  const res = await publicAccounts({
+    request: new Request("https://site.example/api/public/accounts?preview=" + token),
+    env: { DB: db },
+  });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("Cache-Control") || "", /private, no-store/);
+  assert.equal(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
+  assert.equal(res.headers.get("ETag"), null);
+  const data = await res.json();
+  assert.equal(data.preview, true);
+  assert.equal(data.accounts.length, 2);
+  const github = data.accounts.find((a) => a.platform === "GitHub");
+  assert.equal("hidden" in github, false);
+  const discord = data.accounts.find((a) => a.platform === "Discord");
+  assert.equal(discord.hidden, true);
+  assert.equal(discord.image.source, "gallery");
+  assert.equal(discord.image.url, "/api/gallery/imageprivee00001");
+
+  // Sans jeton d'aperçu, le compte privé reste absent.
+  const pub = await publicAccounts({
+    request: new Request("https://site.example/api/public/accounts"),
+    env: { DB: db },
+  });
+  const pubData = await pub.json();
+  assert.deepEqual(pubData.accounts.map((a) => a.platform), ["GitHub"]);
+});

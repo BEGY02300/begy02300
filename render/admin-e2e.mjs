@@ -256,6 +256,467 @@ try {
     `DELETE ${delRes.status()} puis GET ${afterDelete.status()}`
   );
 
+  // 10c) Compétences, expérimentations, jeton d'aperçu : CRUD admin, upload
+  // de modèle en KV, brouillons visibles uniquement avec le jeton d'aperçu.
+  const anonApi = await browser.newContext();
+  const anonSkills = await anonApi.request.get(BASE + "/api/admin/skills");
+  const anonExps = await anonApi.request.get(BASE + "/api/admin/experiments");
+  const anonToken = await anonApi.request.post(BASE + "/api/admin/preview-token", { data: {} });
+  check(
+    "compétences / expérimentations / aperçu : sans session = 404",
+    anonSkills.status() === 404 && anonExps.status() === 404 && anonToken.status() === 404,
+    `HTTP ${anonSkills.status()} ${anonExps.status()} ${anonToken.status()}`
+  );
+  await anonApi.close();
+
+  // Jeton d'aperçu (une seule fois avant de le régénérer plus bas).
+  const noCsrfPreview = await context.request.post(BASE + "/api/admin/preview-token", { data: {} });
+  check("aperçu : jeton refusé sans CSRF (403)", noCsrfPreview.status() === 403, `HTTP ${noCsrfPreview.status()}`);
+  const tokenRes = await context.request.post(BASE + "/api/admin/preview-token", {
+    headers: { "x-csrf-token": csrf },
+    data: {},
+  });
+  const tokenBody = await tokenRes.json().catch(() => ({}));
+  const previewToken = tokenBody.token || "";
+  check(
+    "aperçu : jeton court généré, valable 1 h",
+    tokenRes.status() === 200 && /^[A-Za-z0-9_-]{32}$/.test(previewToken)
+      && String(tokenBody.url || "") === "/?preview=" + previewToken
+      && Date.parse(tokenBody.expiresAt) > Date.now() + 50 * 60 * 1000,
+    `HTTP ${tokenRes.status()} expiration ${tokenBody.expiresAt}`
+  );
+
+  // Compétences : catégories + compétences (dont un brouillon).
+  const adminGetSkills = await context.request.get(BASE + "/api/admin/skills");
+  const adminSkills0 = await adminGetSkills.json().catch(() => ({}));
+  check(
+    "compétences : lecture admin initiale vide",
+    adminGetSkills.status() === 200 && Array.isArray(adminSkills0.categories)
+      && Array.isArray(adminSkills0.skills) && adminSkills0.categories.length === 0,
+    `HTTP ${adminGetSkills.status()}`
+  );
+
+  const noCsrfSkill = await context.request.post(BASE + "/api/admin/skills/categories", { data: { name: "Sans CSRF" } });
+  check("compétences : écriture refusée sans CSRF (403)", noCsrfSkill.status() === 403, `HTTP ${noCsrfSkill.status()}`);
+
+  const catWebRes = await context.request.post(BASE + "/api/admin/skills/categories", {
+    headers: { "x-csrf-token": csrf },
+    data: { name: "Web test" },
+  });
+  const catWeb = await catWebRes.json().catch(() => ({}));
+  const catIaRes = await context.request.post(BASE + "/api/admin/skills/categories", {
+    headers: { "x-csrf-token": csrf },
+    data: { name: "IA locale test" },
+  });
+  const catIa = await catIaRes.json().catch(() => ({}));
+  check(
+    "compétences : catégories créées (201)",
+    catWebRes.status() === 201 && catIaRes.status() === 201 && catWeb.id === "web-test" && catIa.id === "ia-locale-test",
+    `${catWeb.id}, ${catIa.id}`
+  );
+
+  const badSkill = await context.request.post(BASE + "/api/admin/skills", {
+    headers: { "x-csrf-token": csrf },
+    data: { categoryId: "web-test", label: "" },
+  });
+  const unknownSkill = await context.request.post(BASE + "/api/admin/skills", {
+    headers: { "x-csrf-token": csrf },
+    data: { categoryId: "inconnue", label: "X" },
+  });
+  check(
+    "compétences : libellé vide ou catégorie inconnue refusés (400)",
+    badSkill.status() === 400 && unknownSkill.status() === 400,
+    `HTTP ${badSkill.status()} ${unknownSkill.status()}`
+  );
+
+  const skillVisibleRes = await context.request.post(BASE + "/api/admin/skills", {
+    headers: { "x-csrf-token": csrf },
+    data: { categoryId: "web-test", label: "HTML sémantique test", detail: "Balises et structure", visible: true },
+  });
+  const skillVisible = await skillVisibleRes.json().catch(() => ({}));
+  const skillHiddenRes = await context.request.post(BASE + "/api/admin/skills", {
+    headers: { "x-csrf-token": csrf },
+    data: { categoryId: "web-test", label: "Astro brouillon", detail: "En cours d’apprentissage", visible: false },
+  });
+  const skillHidden = await skillHiddenRes.json().catch(() => ({}));
+  const skillIaRes = await context.request.post(BASE + "/api/admin/skills", {
+    headers: { "x-csrf-token": csrf },
+    data: { categoryId: "ia-locale-test", label: "Ollama test", detail: "Modèles en local", visible: true },
+  });
+  const skillIa = await skillIaRes.json().catch(() => ({}));
+  check(
+    "compétences : créations (visible, brouillon, autre catégorie)",
+    skillVisibleRes.status() === 201 && skillHiddenRes.status() === 201 && skillIaRes.status() === 201
+      && Boolean(skillVisible.id) && Boolean(skillHidden.id) && Boolean(skillIa.id),
+    `HTTP ${skillVisibleRes.status()} ${skillHiddenRes.status()} ${skillIaRes.status()}`
+  );
+
+  const renameCat = await context.request.put(BASE + "/api/admin/skills/categories/ia-locale-test", {
+    headers: { "x-csrf-token": csrf },
+    data: { name: "IA locale (test)" },
+  });
+  const editSkill = await context.request.put(BASE + "/api/admin/skills/" + skillVisible.id, {
+    headers: { "x-csrf-token": csrf },
+    data: { label: "HTML sémantique vérifié", detail: "Balises, structure et accessibilité" },
+  });
+  const reorderCats = await context.request.post(BASE + "/api/admin/skills/categories/reorder", {
+    headers: { "x-csrf-token": csrf },
+    data: { ids: ["ia-locale-test", "web-test"] },
+  });
+  const reorderSkills = await context.request.post(BASE + "/api/admin/skills/reorder", {
+    headers: { "x-csrf-token": csrf },
+    data: { ids: [skillHidden.id, skillVisible.id, skillIa.id] },
+  });
+  const adminSkillsAfter = await (await context.request.get(BASE + "/api/admin/skills")).json();
+  check(
+    "compétences : renommage, édition et réordonnancement persistés",
+    renameCat.status() === 200 && editSkill.status() === 200 && reorderCats.status() === 200 && reorderSkills.status() === 200
+      && adminSkillsAfter.categories.map((c) => c.id).join(",") === "ia-locale-test,web-test"
+      && adminSkillsAfter.categories[0].name === "IA locale (test)"
+      && adminSkillsAfter.skills.map((s) => s.id).join(",") === [skillHidden.id, skillVisible.id, skillIa.id].join(",")
+      && adminSkillsAfter.skills[1].label === "HTML sémantique vérifié",
+    JSON.stringify(adminSkillsAfter.categories.map((c) => c.id))
+  );
+  const deleteBusyCategory = await context.request.delete(BASE + "/api/admin/skills/categories/web-test", {
+    headers: { "x-csrf-token": csrf },
+  });
+  check("compétences : suppression d'une catégorie non vide refusée (409)", deleteBusyCategory.status() === 409, `HTTP ${deleteBusyCategory.status()}`);
+  const catEmptyRes = await context.request.post(BASE + "/api/admin/skills/categories", {
+    headers: { "x-csrf-token": csrf },
+    data: { name: "Catégorie vide test" },
+  });
+  const catEmpty = await catEmptyRes.json().catch(() => ({}));
+  const deleteEmptyCategory = await context.request.delete(BASE + "/api/admin/skills/categories/" + catEmpty.id, {
+    headers: { "x-csrf-token": csrf },
+  });
+  check(
+    "compétences : catégorie vide supprimable (200)",
+    catEmptyRes.status() === 201 && deleteEmptyCategory.status() === 200,
+    `HTTP ${deleteEmptyCategory.status()}`
+  );
+
+  // Expérimentations : upload de modèle (KV), pièce locale, pièce masquée.
+  const adminGetExps = await context.request.get(BASE + "/api/admin/experiments");
+  const adminExps0 = await adminGetExps.json().catch(() => ({}));
+  check(
+    "expérimentations : lecture admin initiale vide + stockage annoncé",
+    adminGetExps.status() === 200 && Array.isArray(adminExps0.items) && adminExps0.items.length === 0
+      && adminExps0.storage?.maxItems === 24 && adminExps0.storage?.maxBytes === 3 * 1024 * 1024,
+    JSON.stringify(adminExps0.storage)
+  );
+
+  function glbBuffer() {
+    const json = Buffer.from(JSON.stringify({ asset: { version: "2.0" }, scenes: [] }), "utf8");
+    const pad = (4 - (json.length % 4)) % 4;
+    const chunkLength = json.length + pad;
+    const total = 12 + 8 + chunkLength;
+    const buf = Buffer.alloc(total, 0x20);
+    buf.writeUInt32LE(0x46546c67, 0);
+    buf.writeUInt32LE(2, 4);
+    buf.writeUInt32LE(total, 8);
+    buf.writeUInt32LE(chunkLength, 12);
+    buf.writeUInt32LE(0x4e4f534a, 16);
+    json.copy(buf, 20);
+    return buf;
+  }
+  const glb = glbBuffer();
+  const noCsrfUpload = await context.request.post(BASE + "/api/admin/experiments/upload", {
+    multipart: { file: { name: "piece.glb", mimeType: "model/gltf-binary", buffer: glb } },
+  });
+  check("expérimentations : upload refusé sans CSRF (403)", noCsrfUpload.status() === 403, `HTTP ${noCsrfUpload.status()}`);
+  const uploadModel = await context.request.post(BASE + "/api/admin/experiments/upload", {
+    headers: { "x-csrf-token": csrf },
+    multipart: { file: { name: "piece.glb", mimeType: "model/gltf-binary", buffer: glb } },
+  });
+  const modelUpload = await uploadModel.json().catch(() => ({}));
+  check(
+    "expérimentations : vrai GLB accepté et stocké en KV (201)",
+    uploadModel.status() === 201 && /^exp\/[a-f0-9]{64}$/.test(modelUpload.modelKey || "") && modelUpload.format === "glb"
+      && modelUpload.size === glb.length,
+    `HTTP ${uploadModel.status()} taille ${modelUpload.size}`
+  );
+  const fakeModel = await context.request.post(BASE + "/api/admin/experiments/upload", {
+    headers: { "x-csrf-token": csrf },
+    multipart: { file: { name: "faux.glb", mimeType: "model/gltf-binary", buffer: Buffer.from("pas un modele glTF") } },
+  });
+  check("expérimentations : faux fichier modèle refusé (400)", fakeModel.status() === 400, `HTTP ${fakeModel.status()}`);
+  const bigModel = await context.request.post(BASE + "/api/admin/experiments/upload", {
+    headers: { "x-csrf-token": csrf },
+    multipart: { file: { name: "enorme.glb", mimeType: "model/gltf-binary", buffer: Buffer.alloc(3 * 1024 * 1024 + 1) } },
+  });
+  check("expérimentations : modèle > 3 Mio refusé (413)", bigModel.status() === 413, `HTTP ${bigModel.status()}`);
+
+  const posterUpload = await context.request.post(BASE + "/api/admin/gallery", {
+    headers: { "x-csrf-token": csrf },
+    multipart: {
+      file: { name: "apercu-prive.png", mimeType: "image/png", buffer: png1x1 },
+      caption: "aperçu privé test",
+      visibility: "private",
+    },
+  });
+  const posterBody = await posterUpload.json().catch(() => ({}));
+  const posterId = posterBody.id || "";
+  check("expérimentations : image d'aperçu privée envoyée en galerie", posterUpload.status() === 201 && Boolean(posterId), `HTTP ${posterUpload.status()}`);
+
+  const localExpRes = await context.request.post(BASE + "/api/admin/experiments", {
+    headers: { "x-csrf-token": csrf },
+    data: {
+      title: "Pièce locale test",
+      summary: "Rendu local de test",
+      tags: "test, local",
+      fileUrl: "/assets/models/test-local.glb",
+      posterUrl: "",
+      author: "Auguste",
+      license: "CC0",
+      visible: true,
+    },
+  });
+  const localExp = await localExpRes.json().catch(() => ({}));
+  const hiddenExpRes = await context.request.post(BASE + "/api/admin/experiments", {
+    headers: { "x-csrf-token": csrf },
+    data: {
+      title: "Pièce masquée test",
+      summary: "Brouillon 3D",
+      tags: "brouillon",
+      modelKey: modelUpload.modelKey,
+      modelFormat: "glb",
+      posterUrl: "/api/gallery/" + posterId,
+      author: "Auteur test",
+      license: "CC-BY 4.0",
+      visible: false,
+    },
+  });
+  const hiddenExp = await hiddenExpRes.json().catch(() => ({}));
+  check(
+    "expérimentations : pièce locale visible + pièce masquée sur modèle uploadé (201)",
+    localExpRes.status() === 201 && hiddenExpRes.status() === 201 && Boolean(localExp.id) && Boolean(hiddenExp.id),
+    `HTTP ${localExpRes.status()} ${hiddenExpRes.status()}`
+  );
+
+  const noSource = await context.request.post(BASE + "/api/admin/experiments", {
+    headers: { "x-csrf-token": csrf },
+    data: { title: "Sans fichier" },
+  });
+  const twoSources = await context.request.post(BASE + "/api/admin/experiments", {
+    headers: { "x-csrf-token": csrf },
+    data: { title: "Double source", fileUrl: "/assets/models/a.glb", modelKey: modelUpload.modelKey },
+  });
+  const badPoster = await context.request.post(BASE + "/api/admin/experiments", {
+    headers: { "x-csrf-token": csrf },
+    data: { title: "Poster pirate", fileUrl: "/assets/models/a.glb", posterUrl: "https://evil.example/x.png" },
+  });
+  const missingUpload = await context.request.post(BASE + "/api/admin/experiments", {
+    headers: { "x-csrf-token": csrf },
+    data: { title: "Clé inconnue", modelKey: "exp/" + "0".repeat(64) },
+  });
+  check(
+    "expérimentations : source manquante, double source, poster externe, upload inconnu refusés (400)",
+    noSource.status() === 400 && twoSources.status() === 400 && badPoster.status() === 400 && missingUpload.status() === 400,
+    `HTTP ${noSource.status()} ${twoSources.status()} ${badPoster.status()} ${missingUpload.status()}`
+  );
+
+  const editLocalExp = await context.request.put(BASE + "/api/admin/experiments/" + localExp.id, {
+    headers: { "x-csrf-token": csrf },
+    data: { title: "Pièce locale modifiée", summary: "Rendu local modifié" },
+  });
+  const conflictPut = await context.request.put(BASE + "/api/admin/experiments/" + localExp.id, {
+    headers: { "x-csrf-token": csrf },
+    data: { fileUrl: "/assets/models/autre.glb", modelKey: modelUpload.modelKey },
+  });
+  const editHiddenExp = await context.request.put(BASE + "/api/admin/experiments/" + hiddenExp.id, {
+    headers: { "x-csrf-token": csrf },
+    data: { summary: "Brouillon 3D modifié" },
+  });
+  const reorderExps = await context.request.post(BASE + "/api/admin/experiments/reorder", {
+    headers: { "x-csrf-token": csrf },
+    data: { ids: [hiddenExp.id, localExp.id] },
+  });
+  const adminExpsAfter = await (await context.request.get(BASE + "/api/admin/experiments")).json();
+  check(
+    "expérimentations : édition, conflit de sources refusé, réordonnancement et stockage à jour",
+    editLocalExp.status() === 200 && conflictPut.status() === 400 && editHiddenExp.status() === 200 && reorderExps.status() === 200
+      && adminExpsAfter.items.map((i) => i.id).join(",") === [hiddenExp.id, localExp.id].join(",")
+      && adminExpsAfter.items[0].visible === false && adminExpsAfter.items[0].modelKey === modelUpload.modelKey
+      && adminExpsAfter.items[0].summary === "Brouillon 3D modifié"
+      && adminExpsAfter.items[1].title === "Pièce locale modifiée"
+      && adminExpsAfter.storage.count === 2 && adminExpsAfter.storage.uploaded === 1,
+    JSON.stringify(adminExpsAfter.storage)
+  );
+
+  // Lecture publique : sans jeton, aucun brouillon ; avec jeton, brouillons marqués et sans cache.
+  const pubReader = await browser.newContext();
+  const pubNoTokenSkills = await (await pubReader.request.get(BASE + "/api/public/skills")).json();
+  const pubNoTokenExps = await (await pubReader.request.get(BASE + "/api/public/experiments")).json();
+  const webSkillsPublic = (pubNoTokenSkills.categories.find((c) => c.id === "web-test") || {}).skills || [];
+  check(
+    "public sans jeton : compétence brouillon et pièce masquée absentes",
+    pubNoTokenSkills.categories.map((c) => c.id).join(",") === "ia-locale-test,web-test"
+      && webSkillsPublic.length === 1 && webSkillsPublic[0].label === "HTML sémantique vérifié"
+      && (pubNoTokenExps.items || []).length === 1 && pubNoTokenExps.items[0].title === "Pièce locale modifiée",
+    JSON.stringify({ skills: webSkillsPublic.map((s) => s.label), exps: (pubNoTokenExps.items || []).map((i) => i.title) })
+  );
+  const pubModelNoToken = await pubReader.request.get(BASE + "/api/models/" + hiddenExp.id);
+  const pubPosterNoToken = await pubReader.request.get(BASE + "/api/gallery/" + posterId);
+  const badgeToken = await pubReader.request.get(BASE + "/api/public/skills?preview=faux-jeton-1234567890");
+  check(
+    "public sans jeton valide : modèle masqué, aperçu privé et faux jeton refusés",
+    pubModelNoToken.status() === 404 && pubPosterNoToken.status() === 404 && badgeToken.status() === 200
+      && (badgeToken.headers()["cache-control"] || "").includes("s-maxage=60")
+      && !(await badgeToken.text()).includes("Astro brouillon"),
+    `HTTP modèle ${pubModelNoToken.status()} poster ${pubPosterNoToken.status()} faux jeton ${badgeToken.status()}`
+  );
+
+  const privSkillsRes = await pubReader.request.get(BASE + "/api/public/skills?preview=" + previewToken);
+  const privSkills = await privSkillsRes.json().catch(() => ({}));
+  const privExpsRes = await pubReader.request.get(BASE + "/api/public/experiments?preview=" + previewToken);
+  const privExps = await privExpsRes.json().catch(() => ({}));
+  const privWeb = (privSkills.categories || []).find((c) => c.id === "web-test") || {};
+  const privHiddenSkill = (privWeb.skills || []).find((s) => s.label === "Astro brouillon");
+  const privHiddenExp = (privExps.items || []).find((i) => i.id === hiddenExp.id);
+  check(
+    "aperçu API : brouillons inclus et marqués, réponses non mises en cache",
+    privSkillsRes.status() === 200 && privSkills.preview === true && privHiddenSkill?.hidden === true
+      && privExpsRes.status() === 200 && privExps.items.length === 2 && privHiddenExp?.hidden === true
+      && privHiddenExp?.fileUrl === "/api/models/" + hiddenExp.id
+      && privExpsRes.headers()["cache-control"] === "private, no-store"
+      && privExpsRes.headers()["x-robots-tag"] === "noindex, nofollow"
+      && privSkillsRes.headers()["vary"] === "Cookie",
+    `HTTP ${privSkillsRes.status()} ${privExpsRes.status()}`
+  );
+  const privModel = await pubReader.request.get(BASE + "/api/models/" + hiddenExp.id + "?preview=" + previewToken);
+  const privModelBuffer = await privModel.body();
+  const privPoster = await pubReader.request.get(BASE + "/api/gallery/" + posterId + "?preview=" + previewToken);
+  check(
+    "aperçu API : modèle KV et image privée servis avec le jeton, sans cache",
+    privModel.status() === 200 && (privModel.headers()["content-type"] || "") === "model/gltf-binary"
+      && privModelBuffer.length === glb.length
+      && (privModel.headers()["cache-control"] || "").includes("private, no-store")
+      && privPoster.status() === 200 && (privPoster.headers()["content-type"] || "").startsWith("image/png"),
+    `HTTP modèle ${privModel.status()} poster ${privPoster.status()}`
+  );
+
+  // Page publique en aperçu : bandeau, brouillons visibles et marqués, image privée chargée.
+  const pvBrowser = await browser.newContext({ viewport: { width: 1100, height: 800 } });
+  const pvPage = await pvBrowser.newPage();
+  const pvErrors = [];
+  pvPage.on("pageerror", (err) => pvErrors.push(err.message));
+  await pvPage.goto(BASE + "/?preview=" + previewToken, { waitUntil: "load", timeout: 30000 });
+  await pvPage.waitForSelector(".preview-bar", { timeout: 15000 });
+  await pvPage.waitForSelector(".experiment-card.is-draft", { timeout: 15000 });
+  // L'image d'aperçu est en chargement différé : on l'amène dans le viewport.
+  await pvPage.locator(".experiment-card.is-draft").scrollIntoViewIfNeeded();
+  await pvPage.waitForFunction(() => {
+    const img = document.querySelector(".experiment-card.is-draft .experiment-media img");
+    return Boolean(img && img.complete && img.naturalWidth > 0);
+  }, null, { timeout: 15000 }).catch(() => {});
+  await pvPage.waitForTimeout(500);
+  const pvView = await pvPage.evaluate(() => {
+    const draftExp = document.querySelector(".experiment-card.is-draft");
+    const img = draftExp?.querySelector(".experiment-media img");
+    return {
+      banner: document.querySelector(".preview-bar-text")?.textContent || "",
+      barFixed: getComputedStyle(document.querySelector(".preview-bar")).position,
+      draftSkill: document.querySelector("#competences .competence-list li.is-draft")?.textContent || "",
+      draftExpTitle: draftExp?.querySelector(".experiment-title")?.textContent || "",
+      draftBadges: document.querySelectorAll(".draft-badge").length,
+      posterSrc: img?.getAttribute("src") || "",
+      posterLoaded: Boolean(img && img.complete && img.naturalWidth > 0),
+      visibleExp: [...document.querySelectorAll(".experiment-card:not(.is-draft) .experiment-title")].map((el) => el.textContent),
+      visibleSkill: [...document.querySelectorAll("#competences .competence-list li:not(.is-draft) .competence-label")].map((el) => el.textContent),
+      hiddenSkillAbsent: !document.querySelector("#competences")?.textContent.includes("Astro brouillon"),
+    };
+  });
+  check(
+    "site en aperçu : bandeau, compétence et pièce brouillons marquées, visible aussi présent",
+    pvView.banner.includes("brouillons") && pvView.barFixed === "fixed"
+      && pvView.draftSkill.includes("Astro brouillon") && pvView.draftExpTitle === "Pièce masquée test"
+      && pvView.draftBadges >= 2
+      && pvView.visibleExp.join("|") === "Pièce locale modifiée"
+      && pvView.visibleSkill.includes("HTML sémantique vérifié")
+      && pvErrors.length === 0,
+    JSON.stringify({ draftSkill: pvView.draftSkill, draftExp: pvView.draftExpTitle, visibleExp: pvView.visibleExp, errors: pvErrors })
+  );
+  check(
+    "site en aperçu : image d'aperçu privée chargée via le jeton",
+    pvView.posterSrc.includes("/api/gallery/" + posterId + "?preview=" + previewToken) && pvView.posterLoaded,
+    `src=${pvView.posterSrc} chargée=${pvView.posterLoaded}`
+  );
+  await pvPage.screenshot({ path: path.join(OUT_DIR, "admin-preview-public.png"), fullPage: true });
+
+  // Dashboard : les modules Compétences et Expérimentations affichent les données,
+  // et le bouton « Prévisualiser » prépare un lien d'aperçu.
+  await page.reload({ waitUntil: "load" });
+  await page.waitForSelector("#dashboard-view:not(.hidden)", { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll("#experiment-list .item").length >= 2, null, { timeout: 15000 });
+  await page.waitForTimeout(400);
+  const adminUi = await page.evaluate(() => ({
+    skillCats: document.querySelectorAll("#skill-category-list > *").length,
+    skillItems: document.querySelectorAll("#skill-list .item").length,
+    expItems: document.querySelectorAll("#experiment-list .item").length,
+    storage: document.getElementById("experiments-storage")?.textContent || "",
+    previewBtn: Boolean(document.getElementById("preview-btn")),
+    previewNav: Boolean(document.querySelector('a[href="#admin-experimentations"]')),
+  }));
+  check(
+    "dashboard : modules compétences et expérimentations remplis",
+    adminUi.skillCats >= 2 && adminUi.skillItems >= 3 && adminUi.expItems === 2
+      && adminUi.storage.includes("Pièces : 2/24") && adminUi.previewBtn && adminUi.previewNav,
+    JSON.stringify(adminUi)
+  );
+  await page.screenshot({ path: path.join(OUT_DIR, "admin-phase1-modules.png"), fullPage: true });
+  await page.click("#preview-btn");
+  await page.waitForSelector("#preview-link a", { timeout: 10000 });
+  const previewHref = await page.getAttribute("#preview-link a", "href");
+  const freshToken = new URL(previewHref, BASE).searchParams.get("preview") || "";
+  check(
+    "dashboard : bouton Prévisualiser génère un lien d'aperçu (nouveau jeton)",
+    /^https?:\/\/.+\/\?preview=[A-Za-z0-9_-]{32}$/.test(previewHref || "") && freshToken !== previewToken,
+    `lien ${previewHref ? "présent" : "absent"}`
+  );
+  await page.waitForTimeout(600);
+  for (const extra of context.pages().filter((p) => p !== page)) await extra.close();
+
+  // Page publique sans jeton : brouillons invisibles, bandeau absent.
+  await pvPage.goto(BASE + "/", { waitUntil: "load", timeout: 30000 });
+  await pvPage.waitForSelector("#competences .competence-col", { timeout: 15000 });
+  await pvPage.waitForSelector("#experimentations .experiment-card", { timeout: 15000 });
+  await pvPage.waitForTimeout(500);
+  const pubView = await pvPage.evaluate(() => ({
+    banner: Boolean(document.querySelector(".preview-bar")),
+    draftBadges: document.querySelectorAll(".draft-badge").length,
+    draftSkillAbsent: !document.querySelector("#competences")?.textContent.includes("Astro brouillon"),
+    draftExpAbsent: !document.querySelector("#experimentations")?.textContent.includes("Pièce masquée test"),
+    visibleSkill: document.querySelector("#competences")?.textContent.includes("HTML sémantique vérifié") || false,
+    visibleExp: [...document.querySelectorAll(".experiment-card .experiment-title")].map((el) => el.textContent),
+  }));
+  check(
+    "site public sans jeton : aucun brouillon, aucun bandeau",
+    !pubView.banner && pubView.draftBadges === 0 && pubView.draftSkillAbsent && pubView.draftExpAbsent
+      && pubView.visibleSkill && pubView.visibleExp.join("|") === "Pièce locale modifiée",
+    JSON.stringify(pubView)
+  );
+  await pvBrowser.close();
+
+  // Suppressions : compétence brouillon, puis pièce masquée (l'accès modèle disparaît).
+  const delHiddenSkill = await context.request.delete(BASE + "/api/admin/skills/" + skillHidden.id, {
+    headers: { "x-csrf-token": csrf },
+  });
+  const delHiddenExp = await context.request.delete(BASE + "/api/admin/experiments/" + hiddenExp.id, {
+    headers: { "x-csrf-token": csrf },
+  });
+  const afterDelModel = await pubReader.request.get(BASE + "/api/models/" + hiddenExp.id + "?preview=" + freshToken);
+  const afterDelExps = await (await context.request.get(BASE + "/api/admin/experiments")).json();
+  const afterDelSkills = await (await context.request.get(BASE + "/api/admin/skills")).json();
+  check(
+    "suppressions : compétence et pièce retirées, modèle supprimé inaccessible",
+    delHiddenSkill.status() === 200 && delHiddenExp.status() === 200
+      && afterDelModel.status() === 404 && afterDelExps.items.length === 1
+      && afterDelExps.storage.uploaded === 0
+      && !afterDelSkills.skills.some((s) => s.id === skillHidden.id),
+    `HTTP ${delHiddenSkill.status()} ${delHiddenExp.status()} modèle ${afterDelModel.status()}`
+  );
+  await pubReader.close();
+
   // 11) Déconnexion puis reconnexion par passkey.
   await page.click("#logout-btn");
   await page.waitForSelector("#login-view:not(.hidden)", { timeout: 15000 });

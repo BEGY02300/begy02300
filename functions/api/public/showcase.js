@@ -3,6 +3,7 @@
 // Seuls les projets visibles sont renvoyés, avec les champs publics uniquement.
 // Cache edge court (60 s) + ETag ; le dashboard invalide à chaque écriture.
 import { fetchPublicRepos } from "../../_lib/githubRepos.js";
+import { isValidPreview, previewHeaders } from "../../_lib/preview.js";
 import { parseLinks, parseTags, projectPublicView } from "../../_lib/showcase.js";
 import { jsonResponse, sha256Hex } from "../../_lib/util.js";
 
@@ -45,6 +46,7 @@ function synthesizedProject(repo, index, override) {
     links,
     pinned: Boolean(override?.pinned),
     order: override?.sort_order ?? 1000 + index,
+    hidden: Boolean(override?.hidden),
   };
 }
 
@@ -53,10 +55,13 @@ export async function onRequest(context) {
   if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405);
   if (!env.DB) return jsonResponse({ error: "Vitrine indisponible" }, 500);
   try {
+    // Aperçu admin : les projets masqués (ligne visible=0 ou dépôt masqué)
+    // sont inclus, sans cache ni indexation.
+    const preview = await isValidPreview(env.DB, request);
     const { projects, imagesByProject, overrides } = await loadRows(env);
     const byRepo = new Map(projects.filter((p) => p.source_repo).map((p) => [p.source_repo, p]));
 
-    const { ok, repos } = await fetchPublicRepos(env, overrides);
+    const { ok, repos } = await fetchPublicRepos(env, overrides, { includeHidden: preview });
     const result = [];
     const seenIds = new Set();
 
@@ -64,7 +69,7 @@ export async function onRequest(context) {
       repos.forEach((repo, index) => {
         const row = byRepo.get(repo.name);
         if (row) {
-          if (!row.visible) return;
+          if (!row.visible && !preview) return;
           const view = projectPublicView(row, imagesByProject.get(row.id) || []);
           if (!view.coverUrl) view.coverUrl = `https://opengraph.githubassets.com/1/BEGY02300/${encodeURIComponent(repo.name)}`;
           if (!view.summary && repo.description) view.summary = repo.description;
@@ -85,13 +90,13 @@ export async function onRequest(context) {
 
     for (const row of projects) {
       if (row.source_repo) {
-        if (!ok && row.visible) {
+        if (!ok && (row.visible || preview)) {
           // GitHub injoignable : les lignes enrichies restent affichées telles quelles.
           result.push(projectPublicView(row, imagesByProject.get(row.id) || []));
         }
         continue;
       }
-      if (!row.visible || seenIds.has(row.id)) continue;
+      if ((!row.visible && !preview) || seenIds.has(row.id)) continue;
       result.push(projectPublicView(row, imagesByProject.get(row.id) || []));
     }
 
@@ -102,6 +107,7 @@ export async function onRequest(context) {
     });
 
     const body = JSON.stringify({ projects: result });
+    if (preview) return jsonResponse({ projects: result, preview: true }, 200, previewHeaders());
     const etag = `"${await sha256Hex(body)}"`;
     const headers = { "Cache-Control": CACHE_CONTROL, ETag: etag };
     if (request.headers.get("If-None-Match") === etag) {

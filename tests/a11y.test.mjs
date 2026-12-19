@@ -121,7 +121,7 @@ test("descriptions : 14 px minimum", () => {
     [".project-summary", site],
     [".about-pillars p", site],
     [".domain-desc", site],
-    [".gallery-card figcaption", site],
+    [".experiment-summary", site],
     [".accounts-empty", site],
     [".lightbox p", site],
   ];

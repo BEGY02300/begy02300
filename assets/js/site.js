@@ -6,11 +6,8 @@
 
 import {
   PROJECTS_FALLBACK,
-  GALLERY_FALLBACK,
   ACCOUNTS_FALLBACK,
   CLASSES_FALLBACK,
-  SKILL_CATEGORIES,
-  SKILL_LABELS,
 } from "./data.js";
 
 const CONFIG = window.PORTFOLIO_CONFIG || {};
@@ -19,6 +16,22 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const isDark = () => document.documentElement.getAttribute("data-theme") === "dark";
 const motionKey = "begy-motion";
 const motionLite = () => document.documentElement.dataset.motion === "lite";
+
+/* Aperçu avant publication : jeton court passé dans l'URL (`/?preview=…`).
+   Il repart vers les API publiques, qui incluent alors les brouillons sans
+   mise en cache. Sans jeton valide, le site se comporte exactement comme avant. */
+const PREVIEW_TOKEN_RE = /^[A-Za-z0-9_-]{16,128}$/;
+const previewToken = (() => {
+  try {
+    const value = new URLSearchParams(location.search).get("preview") || "";
+    return PREVIEW_TOKEN_RE.test(value) ? value : "";
+  } catch { return ""; }
+})();
+const isPreview = Boolean(previewToken);
+function previewUrl(path) {
+  if (!isPreview) return path;
+  return path + (path.includes("?") ? "&" : "?") + "preview=" + encodeURIComponent(previewToken);
+}
 
 const TYPE_LABELS = { code: "Code", impression3d: "Impression 3D", simulation: "Simulation", autre: "Autre" };
 const STATUS_LABELS = { "en-cours": "En cours", termine: "Terminé", pause: "En pause" };
@@ -75,6 +88,10 @@ function monogram(text) {
     .trim().split(/\s+/).map((word) => word[0] || "").join("").slice(0, 2).toUpperCase() || "P";
 }
 
+function draftBadge() {
+  return h("span", { class: "draft-badge", text: "Brouillon" });
+}
+
 function readCache(key, validate) {
   try {
     const raw = localStorage.getItem(key);
@@ -99,8 +116,9 @@ function timeoutSignal(ms) {
 }
 
 async function getJson(path) {
-  const res = await fetch(path, {
+  const res = await fetch(previewUrl(path), {
     cache: "no-store",
+    credentials: "same-origin",
     headers: { Accept: "application/json" },
     signal: timeoutSignal(FETCH_TIMEOUT_MS),
   });
@@ -162,7 +180,7 @@ function sanitizeAccounts(input) {
         image = { source: "github", url: src, focusX, focusY };
       }
     }
-    clean.push({ platform, username, url, category, order: Number.isFinite(order) ? order : index, image, _index: index });
+    clean.push({ platform, username, url, category, order: Number.isFinite(order) ? order : index, image, hidden: Boolean(item.hidden), _index: index });
   });
   clean.sort((a, b) => a.order - b.order || a._index - b._index);
   clean.forEach((entry) => delete entry._index);
@@ -238,23 +256,85 @@ function sanitizeProjects(input) {
       images,
       links,
       pinned: Boolean(item.pinned),
+      hidden: Boolean(item.hidden),
       order: Number.isFinite(Number(item.order)) ? Number(item.order) : index,
     };
   }).filter(Boolean);
 }
 
-function sanitizeGallery(input) {
+// Compétences : catégories ordonnées + compétences saisies dans le dashboard.
+function sanitizeSkills(input) {
   if (!Array.isArray(input)) return null;
-  return input.map((item) => {
-    if (!item || typeof item !== "object") return null;
-    const src = galleryUrl(item.imageUrl);
-    if (!src) return null;
-    return { imageUrl: src, caption: String(item.caption || "").trim().slice(0, 200) };
-  }).filter(Boolean);
+  const clean = [];
+  input.forEach((category) => {
+    if (!category || typeof category !== "object") return;
+    const id = String(category.id || "").trim();
+    const name = String(category.name || "").trim().slice(0, 60);
+    if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(id) || !name || !Array.isArray(category.skills)) return;
+    const skills = [];
+    for (const raw of category.skills) {
+      if (!raw || typeof raw !== "object") continue;
+      const label = String(raw.label || "").trim().slice(0, 60);
+      if (!label) continue;
+      skills.push({
+        id: String(raw.id || "").slice(0, 64),
+        label,
+        detail: String(raw.detail || "").trim().slice(0, 120),
+        hidden: Boolean(raw.hidden),
+      });
+    }
+    if (skills.length) clean.push({ id, name, skills: skills.slice(0, 60) });
+  });
+  return clean.slice(0, 24);
 }
 
-function fallbackGallery() {
-  return sanitizeGallery(GALLERY_FALLBACK) || [];
+function modelUrl(value) {
+  const src = String(value || "");
+  if (/^\/api\/models\/[A-Za-z0-9_-]{8,64}$/.test(src)) return src;
+  if (/^\/assets\/models\/[A-Za-z0-9._-]{1,120}\.(?:glb|gltf)$/.test(src) && !src.includes("..")) return src;
+  return "";
+}
+
+function posterUrl(value) {
+  const src = String(value || "");
+  if (/^\/api\/gallery\/[A-Za-z0-9_-]+$/.test(src)) return src;
+  if (/^\/assets\/[A-Za-z0-9._/-]{1,160}\.(?:png|jpe?g|webp|svg|avif)$/.test(src) && !src.includes("..")) return src;
+  return "";
+}
+
+// Expérimentations : pièces 3D publiées depuis le dashboard (modèle + aperçu).
+function sanitizeExperiments(input) {
+  if (!Array.isArray(input)) return null;
+  const clean = [];
+  input.forEach((item) => {
+    if (!item || typeof item !== "object") return;
+    const title = String(item.title || "").trim().slice(0, 120);
+    const src = modelUrl(item.fileUrl);
+    if (!title || !src) return;
+    const tags = [];
+    const seen = new Set();
+    for (const raw of Array.isArray(item.tags) ? item.tags : []) {
+      const tag = String(raw || "").trim().slice(0, 30);
+      const key = tag.toLocaleLowerCase("fr");
+      if (!tag || seen.has(key)) continue;
+      seen.add(key);
+      tags.push(tag);
+      if (tags.length >= 8) break;
+    }
+    clean.push({
+      id: String(item.id || "").slice(0, 64),
+      title,
+      summary: String(item.summary || "").trim().slice(0, 400),
+      tags,
+      fileUrl: src,
+      format: String(item.format || "").toLowerCase() === "gltf" || /\.gltf$/i.test(src) ? "gltf" : "glb",
+      posterUrl: posterUrl(item.posterUrl),
+      author: String(item.author || "").trim().slice(0, 80),
+      license: String(item.license || "").trim().slice(0, 80),
+      hidden: Boolean(item.hidden),
+    });
+  });
+  return clean.slice(0, 24);
 }
 
 function fallbackAccounts() {
@@ -272,27 +352,30 @@ const state = {
   accounts: [],
   classes: [],
   projects: [],
-  gallery: [],
+  skills: [],
+  experiments: [],
   status: null,
   filter: "tous",
   // Une source en échec est signalée à l'écran, jamais transformée en « 0 ».
-  errors: { status: false, accounts: false, showcase: false, gallery: false },
+  errors: { status: false, accounts: false, showcase: false, skills: false, experiments: false },
   reloading: false,
 };
 
 async function loadAll() {
-  const [status, accounts, showcase, gallery] = await Promise.allSettled([
+  const [status, accounts, showcase, skills, experiments] = await Promise.allSettled([
     getJson("/api/public/status"),
     getJson("/api/public/accounts"),
     getJson("/api/public/showcase"),
-    getJson("/api/public/gallery"),
+    getJson("/api/public/skills"),
+    getJson("/api/public/experiments"),
   ]);
 
   state.errors = {
     status: status.status !== "fulfilled" || !status.value,
     accounts: accounts.status !== "fulfilled" || !accounts.value,
     showcase: showcase.status !== "fulfilled" || !showcase.value,
-    gallery: gallery.status !== "fulfilled" || !gallery.value,
+    skills: skills.status !== "fulfilled" || !skills.value,
+    experiments: experiments.status !== "fulfilled" || !experiments.value,
   };
 
   if (!state.errors.status) state.status = status.value;
@@ -322,19 +405,19 @@ async function loadAll() {
     state.projects = readCache("begy-public-showcase-v1", sanitizeProjects) || fallbackProjects();
   }
 
-  if (!state.errors.gallery) {
-    const next = sanitizeGallery(gallery.value.items);
-    if (next && next.length) {
-      state.gallery = next;
-      writeCache("begy-public-gallery-v1", state.gallery);
-    } else {
-      // Galerie publique vide : on montre les planches d'atelier du dépôt
-      // pour que la section « Expérimentations » ne soit jamais un trou.
-      state.gallery = fallbackGallery();
-    }
-  } else {
-    state.gallery = readCache("begy-public-gallery-v1", sanitizeGallery) || fallbackGallery();
+  if (!state.errors.skills) {
+    const next = sanitizeSkills(skills.value.categories);
+    if (next) state.skills = next;
+    else state.errors.skills = true;
   }
+  if (state.errors.skills) state.skills = [];
+
+  if (!state.errors.experiments) {
+    const next = sanitizeExperiments(experiments.value.items);
+    if (next) state.experiments = next;
+    else state.errors.experiments = true;
+  }
+  if (state.errors.experiments) state.experiments = [];
 }
 
 // Relance complète (boutons « Réessayer ») : une seule à la fois.
@@ -346,7 +429,7 @@ async function reload() {
     applyProfile();
     renderProjects();
     renderSkills();
-    renderGallery();
+    renderExperiments();
     renderAccountsUi();
     renderAbout();
     syncSectionLinks();
@@ -592,13 +675,13 @@ function initNavigation() {
 /* Parallaxe des cartes d'atelier : l'image glisse doucement dans son cadre
    pendant la descente. Coupé si mouvement réduit ou mode léger. Les cartes
    étant recréées à chaque rendu, on interroge le DOM à chaque passe. */
-function initGalleryParallax() {
+function initExperimentsParallax() {
   let pending = false;
   const update = () => {
     pending = false;
     const coupe = reduceMotion.matches || motionLite();
     const vh = window.innerHeight || 1;
-    for (const carte of document.querySelectorAll(".gallery-card")) {
+    for (const carte of document.querySelectorAll(".experiment-card")) {
       if (coupe) {
         carte.style.setProperty("--par", "0px");
         continue;
@@ -872,10 +955,12 @@ function initClock() {
    ------------------------------------------------------------------------- */
 
 function projectCard(project, index) {
+  const draft = isPreview && project.hidden;
   const card = h("article", {
-    class: "project-card",
+    class: "project-card" + (draft ? " is-draft" : ""),
     dataset: { projectId: project.id },
     "data-pinned": String(project.pinned),
+    "data-draft": draft ? "true" : null,
     "data-tilt": "",
     "data-tilt-max": "7",
     style: `--k:${index}`,
@@ -900,7 +985,8 @@ function projectCard(project, index) {
   const body = h("div", { class: "project-body" });
   body.append(h("div", { class: "project-badges" },
     h("span", { class: "badge badge-accent", text: TYPE_LABELS[project.type] }),
-    h("span", { class: "badge", text: STATUS_LABELS[project.status] })
+    h("span", { class: "badge", text: STATUS_LABELS[project.status] }),
+    isPreview && project.hidden ? draftBadge() : null
   ));
   body.append(h("h3", { class: "project-title", text: project.title }));
   if (project.summary) body.append(h("p", { class: "project-summary", text: project.summary }));
@@ -1049,7 +1135,8 @@ function openProject(project, trigger) {
   body.textContent = "";
   body.append(h("div", { class: "project-badges" },
     h("span", { class: "badge badge-accent", text: TYPE_LABELS[project.type] }),
-    h("span", { class: "badge", text: STATUS_LABELS[project.status] })
+    h("span", { class: "badge", text: STATUS_LABELS[project.status] }),
+    isPreview && project.hidden ? draftBadge() : null
   ));
   body.append(h("h3", { class: "detail-title", id: "detail-title", text: project.title }));
   if (project.coverUrl) {
@@ -1192,156 +1279,155 @@ function renderSkills() {
   const section = $("competences");
   const grid = $("competences-grid");
   if (!section || !grid) return;
-  // Chaque technologie est reliée aux projets réels qui l'utilisent : le nom
-  // du projet ouvre son détail, aucune compétence n'est affichée sans preuve.
-  // data.js fournit seulement les libellés propres et le rangement par domaine.
-  const techs = new Map();
-  for (const project of state.projects) {
-    for (const tag of project.tags) {
-      // GitHub renvoie « JavaScript » en langage et « javascript » en topic :
-      // on fusionne sans tenir compte de la casse pour ne pas compter deux fois.
-      const key = tag.toLocaleLowerCase("fr");
-      if (!techs.has(key)) techs.set(key, { label: SKILL_LABELS[key] || tag, projects: [] });
-      const entry = techs.get(key);
-      if (!entry.projects.includes(project)) entry.projects.push(project);
-    }
-  }
-
-  const trier = (a, b) => b.projects.length - a.projects.length || a.label.localeCompare(b.label, "fr");
-  const classesVues = new Set();
-  const groupes = SKILL_CATEGORIES.map((categorie) => {
-    const entries = [];
-    for (const [key, valeur] of techs) {
-      if (!categorie.tags.includes(key)) continue;
-      classesVues.add(key);
-      entries.push(valeur);
-    }
-    return { ...categorie, entries: entries.sort(trier) };
-  }).filter((groupe) => groupe.entries.length > 0);
-
-  // Les tags inconnus restent visibles, mais dans une colonne « Autres ».
-  const autres = [...techs.entries()]
-    .filter(([key]) => !classesVues.has(key))
-    .map(([, valeur]) => valeur)
-    .sort(trier);
-  if (autres.length) groupes.push({ id: "autres", name: "Autres outils", entries: autres });
-
+  const shell = grid.parentElement;
+  clearNotice(shell);
   grid.textContent = "";
-  for (const groupe of groupes) {
+  if (state.errors.skills) {
+    // Une erreur reste visible : la section n'est pas masquée en douce.
+    section.hidden = false;
+    showNotice(shell, "Compétences en direct indisponibles.", reload, grid);
+    grid.append(h("p", { class: "skills-empty", text: "Impossible de charger les compétences pour le moment." }));
+    return;
+  }
+  const categories = state.skills.filter((category) => category.skills.length > 0);
+  section.hidden = categories.length === 0;
+  if (!categories.length) return;
+  for (const category of categories) {
+    const hasDraft = isPreview && category.skills.some((skill) => skill.hidden);
     grid.append(h("div", {
-      class: "competence-col",
+      class: "competence-col" + (hasDraft ? " has-draft" : ""),
       "data-tilt": "",
       "data-tilt-max": "5",
     },
-      h("h3", { text: groupe.name }),
+      h("h3", { text: category.name }),
       h("ul", { class: "competence-list" },
-        groupe.entries.map(({ label, projects }) => h("li", {},
-          h("span", { text: label }),
-          h("span", { class: "competence-count", text: String(projects.length) }),
-          h("ul", { class: "competence-projects" },
-            projects.map((project) => {
-              const button = h("button", {
-                type: "button", class: "competence-project", text: project.title,
-                "aria-label": "Voir le projet " + project.title,
-              });
-              button.addEventListener("click", () => openProject(project, button));
-              return h("li", {}, button);
-            })
-          )
+        category.skills.map((skill) => h("li", {
+          class: skill.hidden ? "is-draft" : null,
+          "data-draft": skill.hidden ? "true" : null,
+        },
+          h("span", { class: "competence-label", text: skill.label }),
+          skill.hidden ? draftBadge() : null,
+          skill.detail ? h("span", { class: "competence-detail", text: skill.detail }) : null
         ))
       )
     ));
   }
-  section.hidden = groupes.length === 0;
 }
 
 /* -------------------------------------------------------------------------
    Expérimentations
    ------------------------------------------------------------------------- */
 
-/* Les planches d'atelier sont des SVG locaux : inlinés, leurs animations
-   respectent le mode léger et prefers-reduced-motion (une <img> fige tout sous
-   Chrome). Échec réseau : repli sur l'image statique, jamais un trou. */
-const labSvgCache = new Map();
-const LAB_SVG_RE = /^\/assets\/lab\/[a-z0-9-]+\.svg$/;
+/* -------------------------------------------------------------------------
+   Expérimentations
+   ------------------------------------------------------------------------- */
 
-function loadLabSvg(url) {
-  // On mémorise la promesse : deux rendus rapprochés ne téléchargent qu'une fois.
-  if (!labSvgCache.has(url)) {
-    const job = (async () => {
-      const res = await fetch(url, { signal: timeoutSignal(FETCH_TIMEOUT_MS), headers: { Accept: "image/svg+xml" } });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return res.text();
-    })();
-    labSvgCache.set(url, job);
-    job.catch(() => labSvgCache.delete(url));
-  }
-  return labSvgCache.get(url);
+function experimentPlaceholder(format) {
+  return h("div", { class: "experiment-placeholder", "aria-hidden": "true" },
+    h("span", { class: "experiment-format-big", text: "." + format }),
+    h("span", { class: "experiment-placeholder-label", text: "Modèle 3D" })
+  );
 }
 
-async function inlineLabSvg(container, url, alt) {
-  try {
-    const text = await loadLabSvg(url);
-    // Pas de garde isConnected ici : au premier rendu la carte n'est pas encore
-    // ajoutée à la grille, et une carte périmée simplement remplie est inoffensive.
-    container.innerHTML = text;
-    const svg = container.querySelector("svg");
-    if (svg) {
-      svg.classList.add("gallery-svg");
-      svg.setAttribute("focusable", "false");
-    }
-  } catch {
-    container.replaceChildren(h("img", { src: url, alt, loading: "lazy", decoding: "async" }));
-  }
+function openExperimentPreview(item, trigger) {
+  const lightbox = $("lightbox");
+  const img = $("lightbox-img");
+  const caption = $("lightbox-caption");
+  if (!lightbox || !img || !item.posterUrl) return;
+  lastLightboxTrigger = trigger;
+  img.src = previewUrl(item.posterUrl);
+  img.alt = "Aperçu de " + item.title;
+  if (caption) caption.textContent = [item.title, item.summary].filter(Boolean).join(" — ");
+  openDialog(lightbox);
 }
 
-function renderGallery() {
+function experimentCard(item) {
+  const draft = isPreview && item.hidden;
+  const card = h("article", {
+    class: "experiment-card" + (draft ? " is-draft" : ""),
+    dataset: { experimentId: item.id },
+    "data-draft": draft ? "true" : null,
+    "data-tilt": "",
+    "data-tilt-max": "4",
+  });
+  const media = h("div", { class: "experiment-media" });
+  if (item.posterUrl) {
+    const openButton = h("button", {
+      type: "button", class: "experiment-media-btn",
+      "aria-label": "Agrandir l’aperçu : " + item.title,
+      "aria-haspopup": "dialog", "aria-controls": "lightbox",
+    },
+      h("img", {
+        src: previewUrl(item.posterUrl), alt: "",
+        loading: "lazy", decoding: "async", width: "480", height: "360",
+      })
+    );
+    openButton.addEventListener("click", () => openExperimentPreview(item, openButton));
+    media.append(openButton);
+  } else {
+    media.append(experimentPlaceholder(item.format));
+  }
+  if (draft) media.append(draftBadge());
+  media.append(h("span", { class: "experiment-format-tag", text: item.format.toUpperCase(), "aria-hidden": "true" }));
+
+  const body = h("div", { class: "experiment-body" });
+  body.append(h("h3", { class: "experiment-title", text: item.title }));
+  if (item.summary) body.append(h("p", { class: "experiment-summary", text: item.summary }));
+  if (item.tags.length) {
+    body.append(h("ul", { class: "experiment-tags", "aria-label": "Tags" },
+      item.tags.map((tag) => h("li", { text: tag }))
+    ));
+  }
+  const credit = [item.author, item.license].filter(Boolean).join(" · ");
+  const foot = h("div", { class: "experiment-foot" });
+  foot.append(h("p", {
+    class: "experiment-credit" + (credit ? "" : " is-empty"),
+    text: credit ? "Crédit : " + credit : "Crédit non renseigné",
+  }));
+  const actions = h("div", { class: "experiment-actions" });
+  if (item.posterUrl) {
+    const zoom = h("button", { type: "button", class: "experiment-action", text: "Voir l’aperçu" });
+    zoom.addEventListener("click", () => openExperimentPreview(item, zoom));
+    actions.append(zoom);
+  }
+  actions.append(h("a", {
+    class: "experiment-action experiment-download",
+    href: previewUrl(item.fileUrl),
+    download: item.id + "." + item.format,
+    "aria-label": "Télécharger le modèle " + item.title + " (" + item.format + ")",
+  }, "Modèle ." + item.format + " ", h("span", { "aria-hidden": "true", text: "↓" })));
+  foot.append(actions);
+  card.append(media, body, foot);
+  return card;
+}
+
+function renderExperiments() {
   const section = $("experimentations");
   const grid = $("experiences-grid");
   const count = $("experiences-count");
   if (!section || !grid) return;
   const shell = grid.parentElement;
   clearNotice(shell);
-  if (state.errors.gallery) {
-    showNotice(shell, "Expérimentations en direct indisponibles : planches d’atelier locales affichées.", reload, grid);
+  if (state.errors.experiments) {
+    showNotice(shell, "Expérimentations en direct indisponibles.", reload, grid);
   }
+  const drafts = isPreview ? state.experiments.filter((item) => item.hidden).length : 0;
   if (count) {
-    count.textContent = state.gallery.length ? String(state.gallery.length) : (state.errors.gallery ? "n/d" : "0");
-    count.title = state.errors.gallery ? "Donnée en direct indisponible" : "";
+    count.textContent = state.experiments.length ? String(state.experiments.length) : (state.errors.experiments ? "n/d" : "0");
+    count.title = state.errors.experiments
+      ? "Donnée en direct indisponible"
+      : (drafts ? drafts + " brouillon(s) inclus dans l’aperçu" : "");
   }
   // Une erreur reste visible : on ne la cache pas en masquant la section.
-  section.hidden = state.gallery.length === 0 && !state.errors.gallery;
+  section.hidden = state.experiments.length === 0 && !state.errors.experiments;
   grid.textContent = "";
-  state.gallery.forEach((item) => {
-    const fig = h("figure", {
-      class: "gallery-card", tabindex: "0", role: "button",
-      "aria-haspopup": "dialog", "aria-controls": "lightbox",
-      "aria-label": "Agrandir : " + (item.caption || "expérimentation"),
-      "data-tilt": "", "data-tilt-max": "4",
-    });
-    const media = h("div", { class: "gallery-media" });
-    const alt = item.caption || "Expérimentation de l’atelier";
-    if (LAB_SVG_RE.test(item.imageUrl)) inlineLabSvg(media, item.imageUrl, alt);
-    else media.append(h("img", { src: item.imageUrl, alt, loading: "lazy", decoding: "async" }));
-    fig.append(media);
-    fig.append(h("figcaption", { text: item.caption || "Sans légende" }));
-    const open = () => {
-      const lightbox = $("lightbox");
-      const img = $("lightbox-img");
-      const caption = $("lightbox-caption");
-      if (!lightbox || !img) return;
-      lastLightboxTrigger = fig;
-      img.src = item.imageUrl;
-      img.alt = item.caption || "Expérimentation";
-      if (caption) caption.textContent = item.caption || "";
-      openDialog(lightbox);
-    };
-    fig.addEventListener("click", open);
-    fig.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); }
-    });
-    grid.append(fig);
-  });
+  if (!state.experiments.length) {
+    if (state.errors.experiments) {
+      grid.append(h("p", { class: "experiments-empty", text: "Impossible de charger les expérimentations pour le moment." }));
+    }
+    return;
+  }
+  state.experiments.forEach((item) => grid.append(experimentCard(item)));
 }
 
 /* -------------------------------------------------------------------------
@@ -1376,7 +1462,10 @@ function renderPreview(account) {
   const media = h("div", { class: "class-preview-media" }, renderAccountThumb(account));
   preview.append(media);
   const body = h("div", { class: "class-preview-body" },
-    h("p", { class: "eyebrow", text: accountLabel(account.category) }),
+    h("p", { class: "eyebrow" },
+      accountLabel(account.category),
+      isPreview && account.hidden ? h("span", { class: "draft-badge", text: "Brouillon" }) : null
+    ),
     h("h3", { text: account.platform, title: account.platform }),
     h("p", { class: "class-preview-user", text: account.username, title: account.username })
   );
@@ -1402,13 +1491,18 @@ function renderClassLinks() {
   list.textContent = "";
   const inClass = accountState.visible.filter((account) => account.category === accountState.slug);
   for (const account of inClass) {
+    const draft = isPreview && account.hidden;
     const link = h("a", {
-      class: "class-link", href: account.url, target: "_blank", rel: "noopener noreferrer",
+      class: "class-link" + (draft ? " is-draft" : ""), href: account.url, target: "_blank", rel: "noopener noreferrer",
+      "data-draft": draft ? "true" : null,
       dataset: { accountKey: accountKey(account) },
-      "aria-label": account.platform + " — " + account.username,
+      "aria-label": account.platform + " - " + account.username + (draft ? " (brouillon)" : ""),
     },
       h("span", { class: "class-link-platform", text: account.platform }),
-      h("span", { class: "class-link-user", text: account.username })
+      h("span", { class: "class-link-user" },
+        account.username,
+        draft ? h("span", { class: "draft-badge", text: "Brouillon" }) : null
+      )
     );
     link.addEventListener("mouseenter", () => selectAccount(account));
     link.addEventListener("focus", () => selectAccount(account));
@@ -1720,10 +1814,28 @@ reduceMotion.addEventListener?.("change", (evenement) => {
    Démarrage
    ------------------------------------------------------------------------- */
 
+function initPreviewBanner() {
+  if (!isPreview) return;
+  document.documentElement.dataset.preview = "on";
+  const exit = h("button", { type: "button", class: "preview-bar-exit", text: "Quitter l’aperçu" });
+  exit.addEventListener("click", () => {
+    const url = new URL(location.href);
+    url.searchParams.delete("preview");
+    location.assign(url.pathname + url.search + url.hash);
+  });
+  const bar = h("div", { class: "preview-bar", role: "status" },
+    h("span", { class: "preview-bar-dot", "aria-hidden": "true" }),
+    h("span", { class: "preview-bar-text", text: "Aperçu — les brouillons sont visibles · lien valable 1 h" }),
+    exit
+  );
+  document.body.append(bar);
+}
+
 initMotionPreference();
 initNavigation();
 initScrollUi();
-initGalleryParallax();
+initExperimentsParallax();
+initPreviewBanner();
 initClock();
 initDialogs();
 initTilt();
@@ -1737,19 +1849,22 @@ function renderAll() {
   applyProfile();
   renderProjects();
   renderSkills();
-  renderGallery();
+  renderExperiments();
   renderAccountsUi();
   renderAbout();
   syncSectionLinks();
 }
 
 /* 1. Premier écran : les tableaux de data.js sont peints immédiatement.
-      Aucun « Chargement… », aucun compteur « — », même si le réseau traîne. */
+      Aucun « Chargement… », aucun compteur « — », même si le réseau traîne.
+      Compétences et expérimentations viennent uniquement de la base : leurs
+      sections restent masquées tant que l'API n'a pas répondu. */
 state.projects = fallbackProjects();
 const repliLocal = fallbackAccounts();
 state.accounts = repliLocal.accounts;
 state.classes = repliLocal.classes;
-state.gallery = fallbackGallery();
+state.skills = [];
+state.experiments = [];
 renderAll();
 openProjectFromHash();
 

@@ -8,6 +8,99 @@ const OUT = path.join(process.env.TEMP || ".", "opencode", "phase1");
 fs.mkdirSync(OUT, { recursive: true });
 const executablePath = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 
+// Jeux de données servis par interception réseau : le rendu des compétences et
+// expérimentations est testé indépendamment du contenu réel de la D1 locale.
+const FIXTURES = {
+  skills: {
+    categories: [
+      {
+        id: "web", name: "Web", order: 0,
+        skills: [
+          { id: "s1", label: "HTML sémantique", detail: "Structure lisible et accessible", order: 0 },
+          { id: "s2", label: "CSS moderne", detail: "Grilles, variables, mouvement mesuré", order: 1 },
+        ],
+      },
+      {
+        id: "python", name: "Python & outils", order: 1,
+        skills: [{ id: "s3", label: "Scripts d’automatisation", detail: "", order: 0 }],
+      },
+    ],
+  },
+  experiments: {
+    items: [
+      {
+        id: "expvisible000001", title: "Supercar low poly",
+        summary: "Étude de volumes et d’appuis pour une supercar.",
+        tags: ["voiture", "low-poly"], fileUrl: "/assets/models/supercar.glb", format: "glb",
+        posterUrl: "/assets/lab/planche-volumes.svg", author: "Auteur test", license: "CC-BY 4.0",
+        hidden: false, order: 0,
+      },
+      {
+        id: "expvisible000002", title: "Circuit", summary: "", tags: [],
+        fileUrl: "/api/models/expvisible000002", format: "glb", posterUrl: "",
+        author: "", license: "", hidden: false, order: 1,
+      },
+    ],
+  },
+};
+
+const PREVIEW_TOKEN = "apercu-test-1234567890abcdef";
+const PREVIEW_FIXTURES = {
+  skills: {
+    categories: [
+      {
+        id: "web", name: "Web", order: 0,
+        skills: [
+          ...FIXTURES.skills.categories[0].skills,
+          { id: "sb", label: "Astro (brouillon)", detail: "En cours d’apprentissage", hidden: true, order: 2 },
+        ],
+      },
+      FIXTURES.skills.categories[1],
+    ],
+  },
+  experiments: {
+    items: [
+      ...FIXTURES.experiments.items,
+      {
+        id: "expbrouillon0001", title: "Avion de ligne (brouillon)",
+        summary: "Essai de fuselage.", tags: ["aviation"], fileUrl: "/api/models/expbrouillon0001",
+        format: "glb", posterUrl: "/assets/lab/planche-trame.svg", author: "Auguste",
+        license: "CC0", hidden: true, order: 2,
+      },
+    ],
+  },
+  accounts: {
+    accounts: [
+      {
+        platform: "GitHub", username: "@BEGY02300", url: "https://github.com/BEGY02300",
+        category: "dev", order: 0, image: { source: "mono", url: null, focusX: 50, focusY: 50 },
+      },
+      {
+        platform: "Discord (brouillon)", username: "@begy-test", url: "https://discord.com/users/1",
+        category: "dev", order: 1, image: { source: "mono", url: null, focusX: 50, focusY: 50 },
+        hidden: true,
+      },
+    ],
+    classes: [{ slug: "dev", name: "Dev", order: 0 }],
+  },
+  projects: {
+    projects: [
+      {
+        id: "public-test", title: "Projet public", summary: "Publié.", description: "",
+        type: "code", tags: ["JavaScript"], status: "en-cours", coverUrl: "",
+        images: [], links: { github: "https://github.com/BEGY02300/begyo02300" },
+        pinned: false, hidden: false, order: 0,
+      },
+      {
+        id: "brouillon-test", title: "Projet brouillon", summary: "Pas encore publié.", description: "",
+        type: "code", tags: ["test"], status: "en-cours", coverUrl: "",
+        images: [], links: { github: "https://github.com/BEGY02300/brouillon-test" },
+        pinned: false, hidden: true, order: 1,
+      },
+    ],
+  },
+};
+
 const results = [];
 const check = (name, ok, detail = "") => {
   results.push({ name, ok: Boolean(ok) });
@@ -22,6 +115,8 @@ try {
   await context.addInitScript(() => {
     try { localStorage.setItem("begy-motion", "full"); } catch { /* stockage indisponible */ }
   });
+  await context.route(/\/api\/public\/skills(\?|$)/, (route) => route.fulfill({ json: FIXTURES.skills }));
+  await context.route(/\/api\/public\/experiments(\?|$)/, (route) => route.fulfill({ json: FIXTURES.experiments }));
   const page = await context.newPage();
   const errors = [];
   const badResponses = [];
@@ -146,21 +241,40 @@ try {
     galleryHidden: document.querySelector("#experimentations")?.hidden,
     cards: document.querySelectorAll(".project-card").length,
     skills: document.querySelectorAll(".competence-col").length,
-    gallery: document.querySelectorAll(".gallery-card").length,
+    skillLabels: [...document.querySelectorAll(".competence-label")].map((el) => el.textContent),
+    skillDetails: [...document.querySelectorAll(".competence-detail")].map((el) => el.textContent),
+    oldSkillButtons: document.querySelectorAll(".competence-project").length,
+    experiments: document.querySelectorAll(".experiment-card").length,
+    experimentTitles: [...document.querySelectorAll(".experiment-title")].map((el) => el.textContent),
+    posters: document.querySelectorAll(".experiment-media img").length,
+    placeholders: document.querySelectorAll(".experiment-placeholder").length,
+    formatTags: [...document.querySelectorAll(".experiment-format-tag")].map((el) => el.textContent),
+    tags: [...document.querySelectorAll(".experiment-tags li")].map((el) => el.textContent),
+    credits: [...document.querySelectorAll(".experiment-credit")].map((el) => el.textContent),
+    downloads: [...document.querySelectorAll(".experiment-download")].map((el) => el.getAttribute("href")),
+    count: document.getElementById("experiences-count")?.textContent || "",
+    oldGallery: document.querySelectorAll(".gallery-card, .gallery-grid").length,
   }));
   check("une seule section projets, anciens ids absents", sections.projects === 1 && sections.old === 0);
   check("cartes projets rendues", sections.cards > 0, `cartes=${sections.cards}`);
-  check("compétences rendues", sections.skills > 0 && sections.skillsHidden === false, `colonnes=${sections.skills}`);
-  const skillButtons = await page.locator(".competence-project").count();
-  check("compétences reliées aux projets", skillButtons > 0, `liens=${skillButtons}`);
-  if (skillButtons) {
-    await page.locator(".competence-project").first().click();
-    await page.waitForTimeout(400);
-    check("compétence : clic sur un projet ouvre son détail", (await page.locator("#showcase-detail[open]").count()) === 1);
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(300);
-  }
-  check("expérimentations rendues", sections.gallery > 0 && sections.galleryHidden === false, `images=${sections.gallery}`);
+  check("compétences D1 rendues (catégories, libellés, détails)",
+    sections.skills === 2 && sections.skillsHidden === false
+      && sections.skillLabels.includes("HTML sémantique") && sections.skillLabels.includes("CSS moderne")
+      && sections.skillDetails.includes("Structure lisible et accessible")
+      && sections.oldSkillButtons === 0,
+    `colonnes=${sections.skills} libellés=${sections.skillLabels.length}`);
+  check("expérimentations D1 rendues (aperçu, placeholder, crédits, tags, téléchargement)",
+    sections.experiments === 2 && sections.galleryHidden === false && sections.count === "2"
+      && sections.experimentTitles.join("|") === "Supercar low poly|Circuit"
+      && sections.posters === 1 && sections.placeholders === 1
+      && sections.formatTags.join(",") === "GLB,GLB"
+      && sections.tags.join(",") === "voiture,low-poly"
+      && sections.credits[0].includes("Auteur test") && sections.credits[0].includes("CC-BY 4.0")
+      && sections.credits[1].includes("non renseigné")
+      && sections.downloads[0] === "/assets/models/supercar.glb"
+      && sections.downloads[1] === "/api/models/expvisible000002"
+      && sections.oldGallery === 0,
+    JSON.stringify({ titres: sections.experimentTitles, posters: sections.posters, credits: sections.credits, hrefs: sections.downloads }));
 
   const fonts = await page.evaluate(() => ({
     loaded: [...document.fonts].every((font) => font.status === "loaded"),
@@ -265,7 +379,7 @@ try {
 
   // Lisibilité : plancher de 12 px, descriptions à 14 px.
   const typography = await page.evaluate(() => {
-    const selectors = [".project-summary", ".about-pillars p", ".domain-desc", ".gallery-card figcaption", ".class-link-user", ".footer-meta", ".console-empty"];
+    const selectors = [".project-summary", ".experiment-summary", ".about-pillars p", ".domain-desc", ".experiment-credit", ".class-link-user", ".footer-meta", ".console-empty"];
     const rows = [];
     for (const selector of selectors) {
       for (const el of document.querySelectorAll(selector)) {
@@ -276,10 +390,12 @@ try {
     return rows;
   });
   const tooSmall = typography.filter(([, px]) => px < 12);
-  const summaries = typography.filter(([selector]) => selector === ".project-summary");
+  const summaries = typography.filter(([selector]) => selector === ".project-summary" || selector === ".experiment-summary");
+  const experimentSummaries = summaries.filter(([selector]) => selector === ".experiment-summary");
   check("aucun texte sous 12 px", tooSmall.length === 0, tooSmall.slice(0, 4).map(([s, px]) => `${s} ${px}px`).join(" | "));
-  check("descriptions à 14 px minimum", summaries.length > 0 && summaries.every(([, px]) => px >= 14),
-    summaries.map(([, px]) => `${px}px`).join(" "));
+  check("descriptions à 14 px minimum",
+    summaries.length > 0 && experimentSummaries.length > 0 && summaries.every(([, px]) => px >= 14),
+    summaries.map(([s, px]) => `${s}:${px}px`).join(" "));
 
   // Zones tactiles : contrôles interactifs du site ≥ 40 px.
   const targets = await page.evaluate(() => {
@@ -296,11 +412,23 @@ try {
   });
   check("zones tactiles ≥ 40 px", targets.length === 0, targets.slice(0, 5).join(" | "));
 
-  // Lightbox
-  await page.locator(".gallery-card").first().click();
+  // Lightbox : l'aperçu d'une expérimentation s'ouvre en grand.
+  await page.locator(".experiment-media-btn").first().click();
   await page.waitForTimeout(500);
-  check("lightbox expérimentation", (await page.locator("#lightbox[open]").count()) === 1);
+  const lightboxState = await page.evaluate(() => ({
+    open: Boolean(document.querySelector("#lightbox[open]")),
+    caption: document.getElementById("lightbox-caption")?.textContent || "",
+    src: document.getElementById("lightbox-img")?.getAttribute("src") || "",
+    alt: document.getElementById("lightbox-img")?.alt || "",
+  }));
+  check("lightbox expérimentation : aperçu et légende",
+    lightboxState.open && lightboxState.caption.includes("Supercar low poly")
+      && lightboxState.caption.includes("Étude de volumes") && lightboxState.src.includes("planche-volumes")
+      && lightboxState.alt === "Aperçu de Supercar low poly",
+    JSON.stringify(lightboxState));
   await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  check("lightbox refermée (Échap)", (await page.locator("#lightbox[open]").count()) === 0);
 
   // Thème
   const initialTheme = await page.getAttribute("html", "data-theme");
@@ -317,6 +445,8 @@ try {
   for (const [w, h] of [[360, 780], [390, 844], [430, 932], [768, 1024], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440]]) {
     for (const theme of ["dark", "light"]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce" });
+      await ctx.route(/\/api\/public\/skills(\?|$)/, (route) => route.fulfill({ json: FIXTURES.skills }));
+      await ctx.route(/\/api\/public\/experiments(\?|$)/, (route) => route.fulfill({ json: FIXTURES.experiments }));
       await ctx.addInitScript((value) => {
         try { localStorage.setItem("begy-theme", value); } catch { /* stockage indisponible */ }
       }, theme);
@@ -423,36 +553,82 @@ try {
   await imPage.mouse.move(20, 20);
   await imContext.close();
 
-  // Repli hors API : les tableaux de data.js prennent le relais. Toutes les
-  // sections restent visibles et numérotées, y compris « Expérimentations »
-  // quand la galerie D1 est vide.
+  // Sections vides (API répond sans contenu) : masquées proprement, navigation
+  // renumérotée sans trou.
+  const emptyContext = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  await emptyContext.route(/\/api\/public\/skills(\?|$)/, (route) => route.fulfill({ json: { categories: [] } }));
+  await emptyContext.route(/\/api\/public\/experiments(\?|$)/, (route) => route.fulfill({ json: { items: [] } }));
+  const emptyPage = await emptyContext.newPage();
+  await emptyPage.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
+  await emptyPage.waitForTimeout(800);
+  const emptyState = await emptyPage.evaluate(() => ({
+    skillsHidden: document.getElementById("competences")?.hidden,
+    experimentsHidden: document.getElementById("experimentations")?.hidden,
+    skillCols: document.querySelectorAll(".competence-col").length,
+    experiments: document.querySelectorAll(".experiment-card").length,
+    pieces: document.getElementById("experiences-count")?.textContent || "",
+    hiddenNav: [...document.querySelectorAll(".main-nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
+    hiddenMobile: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
+    mobileNumbers: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => !a.hidden).map((a) => a.querySelector("span")?.textContent),
+    indexes: [...document.querySelectorAll("main > section[id]:not([hidden]) .index")].map((el) => el.textContent.trim()),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }));
+  check("sections vides masquées sans erreur",
+    emptyState.skillsHidden === true && emptyState.experimentsHidden === true
+      && emptyState.skillCols === 0 && emptyState.experiments === 0 && emptyState.pieces === "0",
+    JSON.stringify({ skillsHidden: emptyState.skillsHidden, experimentsHidden: emptyState.experimentsHidden, pieces: emptyState.pieces }));
+  check("sections masquées : liens de navigation retirés et numérotation continue",
+    emptyState.hiddenNav.join(",") === "#competences,#experimentations"
+      && emptyState.hiddenMobile.join(",") === "#competences,#experimentations"
+      && emptyState.mobileNumbers.join(",") === "01,02,03,04"
+      && emptyState.indexes.join("|") === "01 / Sélection|02 / Le contexte|03 / Contact",
+    `menu=${emptyState.mobileNumbers.join(",")} index=${emptyState.indexes.join("|")}`);
+  check("sections vides sans débordement à 390", emptyState.overflow <= 0, `overflow=${emptyState.overflow}`);
+  await emptyPage.screenshot({ path: path.join(OUT, "sections-vides-390-dark.png"), fullPage: true });
+  await emptyContext.close();
+
+  // Repli data.js (projets + comptes) et erreurs honnêtes pour compétences et
+  // expérimentations : jamais de section muette ni masquée en douce.
   const fbContext = await browser.newContext({ viewport: { width: 360, height: 780 }, reducedMotion: "reduce" });
   const fbPage = await fbContext.newPage();
-  await fbPage.route("**/api/public/showcase", (route) => route.abort());
-  await fbPage.route("**/api/public/gallery", (route) => route.fulfill({ json: { items: [] } }));
+  for (const api of ["showcase", "accounts", "skills", "experiments"]) {
+    await fbPage.route(`**/api/public/${api}*`, (route) => route.abort());
+  }
   await fbPage.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
   await fbPage.waitForTimeout(1200);
   const fallback = await fbPage.evaluate(() => ({
     cards: document.querySelectorAll(".project-card").length,
     titles: [...document.querySelectorAll(".project-title")].map((el) => el.textContent),
-    gallery: document.querySelectorAll(".gallery-card").length,
-    galleryHidden: document.getElementById("experimentations")?.hidden,
-    skills: document.querySelectorAll(".competence-col").length,
+    accounts: document.querySelectorAll(".class-link").length,
+    accountTabs: document.querySelectorAll(".class-tab").length,
+    skillsHidden: document.getElementById("competences")?.hidden,
+    experimentsHidden: document.getElementById("experimentations")?.hidden,
+    skillsEmpty: Boolean(document.querySelector("#competences .skills-empty")),
+    experimentsEmpty: Boolean(document.querySelector("#experimentations .experiments-empty")),
+    notices: [...document.querySelectorAll(".data-notice")].map((el) => el.textContent.trim()),
+    retries: document.querySelectorAll(".data-retry").length,
+    pieces: document.getElementById("experiences-count")?.textContent || "",
     hiddenNav: [...document.querySelectorAll(".main-nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
     hiddenMobile: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
     mobileNumbers: [...document.querySelectorAll(".mobile-menu nav a")].filter((a) => !a.hidden).map((a) => a.querySelector("span")?.textContent),
-    indexes: [...document.querySelectorAll("main > section[id]:not([hidden]) .index")].map((el) => el.textContent),
+    indexes: [...document.querySelectorAll("main > section[id]:not([hidden]) .index")].map((el) => el.textContent.trim()),
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   }));
   check("repli data.js : projets complets hors API",
     fallback.cards >= 4 && fallback.titles.includes("GitHub-Desk") && fallback.titles.includes("termux-data-widget"), `cartes=${fallback.cards}`);
-  check("expérimentations visibles même sans galerie D1",
-    fallback.gallery >= 4 && fallback.galleryHidden === false, `pièces=${fallback.gallery}`);
-  check("compétences visibles en repli", fallback.skills > 0, `colonnes=${fallback.skills}`);
-  check("aucun lien de navigation masqué",
+  check("repli data.js : comptes affichés hors API",
+    fallback.accounts >= 2 && fallback.accountTabs >= 3,
+    `comptes=${fallback.accounts} onglets=${fallback.accountTabs}`);
+  check("erreurs compétences / expérimentations : section visible, notice et bouton Réessayer",
+    fallback.skillsHidden === false && fallback.experimentsHidden === false
+      && fallback.skillsEmpty && fallback.experimentsEmpty && fallback.pieces === "n/d"
+      && fallback.notices.some((t) => t.includes("Compétences")) && fallback.notices.some((t) => t.includes("Expérimentations"))
+      && fallback.retries >= 3,
+    `notices=${fallback.notices.length} boutons=${fallback.retries}`);
+  check("aucun lien de navigation masqué en cas d'erreur",
     fallback.hiddenNav.length === 0 && fallback.hiddenMobile.length === 0,
     `desktop=${fallback.hiddenNav.join(",")} mobile=${fallback.hiddenMobile.join(",")}`);
-  check("numérotation des sections sans trou",
+  check("numérotation des sections sans trou (erreur)",
     fallback.mobileNumbers.join(",") === "01,02,03,04,05,06"
       && fallback.indexes.join("|").startsWith("01 / Sélection|02 / Savoir-faire|03 / Atelier|04 / Le contexte|05 / Contact"),
     `menu=${fallback.mobileNumbers.join(",")} index=${fallback.indexes.join("|")}`);
@@ -460,27 +636,110 @@ try {
   await fbPage.screenshot({ path: path.join(OUT, "fallback-360-dark.png"), fullPage: true });
   await fbContext.close();
 
-  // Erreur d'API : bandeau visible + bouton Réessayer, jamais une section muette.
+  // Erreur d'API totale : bandeaux visibles + boutons Réessayer, jamais une section muette.
   const errContext = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   const errPage = await errContext.newPage();
-  await errPage.route("**/api/public/showcase", (route) => route.abort());
-  await errPage.route("**/api/public/gallery", (route) => route.abort());
-  await errPage.route("**/api/public/accounts", (route) => route.abort());
+  for (const api of ["showcase", "accounts", "skills", "experiments"]) {
+    await errPage.route(`**/api/public/${api}*`, (route) => route.abort());
+  }
   await errPage.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
   await errPage.waitForTimeout(1500);
   const errState = await errPage.evaluate(() => ({
     notices: [...document.querySelectorAll(".data-notice")].map((el) => el.textContent.trim()),
     retries: document.querySelectorAll(".data-retry").length,
-    galleryHidden: document.getElementById("experimentations")?.hidden,
+    skillsHidden: document.getElementById("competences")?.hidden,
+    experimentsHidden: document.getElementById("experimentations")?.hidden,
   }));
   check("erreurs API visibles avec bouton Réessayer",
-    errState.retries >= 2
+    errState.retries >= 3
       && errState.notices.some((t) => t.toLowerCase().includes("vitrine"))
+      && errState.notices.some((t) => t.toLowerCase().includes("compétences"))
       && errState.notices.some((t) => t.toLowerCase().includes("expérimentations")),
     `notices=${errState.notices.length} boutons=${errState.retries}`);
-  check("erreur galerie : section visible, jamais masquée", errState.galleryHidden === false);
+  check("erreurs API : sections compétences et expérimentations visibles, jamais masquées",
+    errState.skillsHidden === false && errState.experimentsHidden === false);
   await errPage.screenshot({ path: path.join(OUT, "erreurs-api-390-dark.png"), fullPage: true });
   await errContext.close();
+
+  // Aperçu avant publication (`/?preview=<jeton>`) : bandeau, brouillons marqués,
+  // puis sortie de l'aperçu qui réaffiche uniquement le contenu public.
+  const pvContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  const isPreviewRequest = (route) => new URL(route.request().url()).searchParams.get("preview") === PREVIEW_TOKEN;
+  await pvContext.route(/\/api\/public\/skills(\?|$)/, (route) =>
+    route.fulfill({ json: isPreviewRequest(route) ? PREVIEW_FIXTURES.skills : FIXTURES.skills }));
+  await pvContext.route(/\/api\/public\/experiments(\?|$)/, (route) =>
+    route.fulfill({ json: isPreviewRequest(route) ? PREVIEW_FIXTURES.experiments : FIXTURES.experiments }));
+  await pvContext.route(/\/api\/public\/accounts(\?|$)/, (route) =>
+    route.fulfill({
+      json: isPreviewRequest(route)
+        ? PREVIEW_FIXTURES.accounts
+        : { accounts: PREVIEW_FIXTURES.accounts.accounts.slice(0, 1), classes: PREVIEW_FIXTURES.accounts.classes },
+    }));
+  await pvContext.route(/\/api\/public\/showcase(\?|$)/, (route) =>
+    route.fulfill({
+      json: isPreviewRequest(route)
+        ? PREVIEW_FIXTURES.projects
+        : { projects: PREVIEW_FIXTURES.projects.projects.slice(0, 1) },
+    }));
+  const pvPage = await pvContext.newPage();
+  const pvErrors = [];
+  pvPage.on("pageerror", (e) => pvErrors.push(e.message));
+  await pvPage.goto(BASE + "/?preview=" + PREVIEW_TOKEN, { waitUntil: "networkidle", timeout: 60000 });
+  await pvPage.waitForTimeout(900);
+  const previewState = await pvPage.evaluate(() => ({
+    banner: Boolean(document.querySelector(".preview-bar")),
+    bannerText: document.querySelector(".preview-bar-text")?.textContent || "",
+    exitLabel: document.querySelector(".preview-bar-exit")?.textContent || "",
+    htmlPreview: document.documentElement.dataset.preview,
+    draftSkills: [...document.querySelectorAll("#competences .is-draft")].map((el) => el.textContent),
+    draftExperiments: [...document.querySelectorAll("#experimentations .experiment-card.is-draft")].map((el) => el.querySelector(".experiment-title")?.textContent),
+    draftProjects: [...document.querySelectorAll("#projets .project-card.is-draft")].map((el) => el.querySelector(".project-title")?.textContent),
+    draftAccounts: [...document.querySelectorAll(".class-link.is-draft")].map((el) => el.textContent),
+    draftBadges: document.querySelectorAll(".draft-badge").length,
+    hiddenDownload: document.querySelector("#experimentations .experiment-card.is-draft .experiment-download")?.getAttribute("href") || "",
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }));
+  check("aperçu : bandeau discret avec sortie et état aperçu",
+    previewState.banner && previewState.bannerText.includes("brouillons") && previewState.exitLabel.includes("Quitter")
+      && previewState.htmlPreview === "on",
+    JSON.stringify({ banner: previewState.banner, text: previewState.bannerText }));
+  check("aperçu : brouillons inclus et marqués (compétence, expérimentation, projet, compte)",
+    previewState.draftSkills.some((t) => t.includes("Astro (brouillon)"))
+      && previewState.draftExperiments.join("|") === "Avion de ligne (brouillon)"
+      && previewState.draftProjects.join("|") === "Projet brouillon"
+      && previewState.draftAccounts.some((t) => t.includes("Discord (brouillon)"))
+      && previewState.draftBadges >= 4
+      && previewState.hiddenDownload.endsWith("/api/models/expbrouillon0001?preview=" + PREVIEW_TOKEN),
+    JSON.stringify({ skills: previewState.draftSkills.length, exps: previewState.draftExperiments, projects: previewState.draftProjects, accounts: previewState.draftAccounts, badges: previewState.draftBadges }));
+  check("aperçu sans débordement ni erreur script", previewState.overflow <= 0 && pvErrors.length === 0, `overflow=${previewState.overflow} ${pvErrors[0] || ""}`);
+  await pvPage.screenshot({ path: path.join(OUT, "apercu-1440-dark.png"), fullPage: true });
+
+  await Promise.all([
+    pvPage.waitForNavigation({ waitUntil: "networkidle" }),
+    pvPage.click(".preview-bar-exit"),
+  ]);
+  await pvPage.waitForTimeout(700);
+  const afterPreview = await pvPage.evaluate(() => ({
+    url: location.search,
+    banner: Boolean(document.querySelector(".preview-bar")),
+    draftBadges: document.querySelectorAll(".draft-badge").length,
+    draftSkills: document.querySelectorAll("#competences .is-draft").length,
+    draftExperiments: document.querySelectorAll("#experimentations .experiment-card.is-draft").length,
+    draftProjects: document.querySelectorAll("#projets .project-card.is-draft").length,
+    draftAccounts: document.querySelectorAll(".class-link.is-draft").length,
+    skillCols: document.querySelectorAll(".competence-col").length,
+    experiments: document.querySelectorAll(".experiment-card").length,
+    projects: document.querySelectorAll(".project-card").length,
+    accounts: document.querySelectorAll(".class-link").length,
+  }));
+  check("sortie de l'aperçu : URL propre et brouillons disparus",
+    afterPreview.url === "" && !afterPreview.banner && afterPreview.draftBadges === 0
+      && afterPreview.draftSkills === 0 && afterPreview.draftExperiments === 0
+      && afterPreview.draftProjects === 0 && afterPreview.draftAccounts === 0
+      && afterPreview.skillCols === 2 && afterPreview.experiments === 2
+      && afterPreview.projects === 1 && afterPreview.accounts === 1,
+    JSON.stringify(afterPreview));
+  await pvContext.close();
 
   // Menu mobile
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
