@@ -583,8 +583,8 @@ function initMotionPreference() {
   // un petit écran tactile est aussi traité comme modeste (scène allégée).
   const tactilePetitEcran = window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 1024;
   const modeste = memoire <= 4 || coeurs <= 4 || tactilePetitEcran;
-  document.documentElement.dataset.motion = economie ? "lite" : "full";
-  document.documentElement.dataset.qualite = modeste ? "reduite" : "haute";
+  document.documentElement.dataset.motion = "full";
+  document.documentElement.dataset.qualite = modeste || economie ? "reduite" : "haute";
 }
 
 /* -------------------------------------------------------------------------
@@ -766,7 +766,7 @@ function initExperimentsParallax() {
   let pending = false;
   const update = () => {
     pending = false;
-    const coupe = reduceMotion.matches || motionLite();
+    const coupe = motionLite();
     const vh = window.innerHeight || 1;
     for (const carte of document.querySelectorAll(".experiment-card")) {
       if (coupe) {
@@ -894,7 +894,7 @@ function initTitleDecode() {
   }
   // Rendue par initScrollUi à l'apparition d'un bloc [data-reveal].
   return function (element) {
-    if (reduceMotion.matches || motionLite()) return;
+    if (motionLite()) return;
     element.querySelectorAll("h2.section-title").forEach((titre) => {
       if (titre.dataset.decode) return;
       titre.dataset.decode = "1";
@@ -917,7 +917,7 @@ function initCursor() {
   let rx = -100;
   let ry = -100;
 
-  const disponible = () => fine.matches && !reduceMotion.matches && !motionLite();
+  const disponible = () => fine.matches && !motionLite();
 
   function boucle() {
     rx += (x - rx) * 0.16;
@@ -1041,7 +1041,7 @@ function initHeroDepth() {
   let pending = false;
   const update = () => {
     pending = false;
-    const coupe = reduceMotion.matches || motionLite();
+    const coupe = motionLite();
     const vh = window.innerHeight || 1;
     const p = coupe ? 0 : Math.max(0, Math.min(1, window.scrollY / vh));
     hero.style.setProperty("--hero-p", p.toFixed(3));
@@ -1063,7 +1063,6 @@ function initHeroDepth() {
    part quand le bloc [data-reveal] parent reçoit .is-in. Pas de découpage en
    mouvement réduit : le texte reste d'un seul tenant. */
 function initTextSplit() {
-  if (reduceMotion.matches) return;
   for (const element of document.querySelectorAll("[data-split]")) {
     const mots = element.textContent.trim().split(/\s+/);
     if (mots.length < 2) continue;
@@ -1413,7 +1412,7 @@ function openProjectFromHash() {
 }
 
 function mouvementAutorise() {
-  return !reduceMotion.matches && !motionLite();
+  return !motionLite();
 }
 
 function annulerFermeture(dialog) {
@@ -1780,10 +1779,23 @@ function renderPreview(account) {
     ),
     h("p", { class: "class-preview-text", text: "Retrouve-moi sur " + account.platform + " sous le pseudo " + account.username + "." })
   );
-  body.append(h("a", {
-    class: "btn btn-ghost", href: account.url, target: "_blank", rel: "noopener noreferrer",
-    text: "Ouvrir le lien ↗", "aria-label": "Ouvrir " + account.platform + " (" + account.username + ")",
-  }));
+  const copier = h("button", { type: "button", class: "btn btn-ghost class-copy", text: "Copier le lien" });
+  copier.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(account.url);
+      copier.textContent = "Copié ✓";
+    } catch {
+      copier.textContent = "Copie impossible";
+    }
+    setTimeout(() => { copier.textContent = "Copier le lien"; }, 1800);
+  });
+  body.append(h("div", { class: "class-preview-actions" },
+    h("a", {
+      class: "btn btn-ghost", href: account.url, target: "_blank", rel: "noopener noreferrer",
+      text: "Ouvrir le lien ↗", "aria-label": "Ouvrir " + account.platform + " (" + account.username + ")",
+    }),
+    copier
+  ));
   preview.append(body);
 }
 
@@ -1827,6 +1839,8 @@ function renderClassLinks() {
   selectAccount(current);
   const panel = $("class-panel");
   if (panel && accountState.slug) panel.setAttribute("aria-labelledby", "class-tab-" + accountState.slug);
+  // Les liens viennent d'être recréés : on les branche sur la révélation.
+  revelerNouveaux();
 }
 
 function selectClass(slug) {
@@ -2059,7 +2073,7 @@ function initBootLine() {
   let timer = 0;
   bootWriter = (texte) => {
     clearTimeout(timer);
-    if (reduceMotion.matches || motionLite()) {
+    if (motionLite()) {
       line.textContent = texte;
       return;
     }
@@ -2133,7 +2147,7 @@ window.addEventListener("begy:motion", (evenement) => activerScene(!evenement.de
 
 function initFooterLottie() {
   const cible = $("footer-lottie");
-  if (!cible || reduceMotion.matches || motionLite()) return;
+  if (!cible || motionLite()) return;
   let lance = false;
   const demarrer = () => {
     if (lance) return;

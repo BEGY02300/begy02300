@@ -133,7 +133,6 @@ function creer(canvas) {
     cible: { x: -0.35, y: 0.5 },
     angle: { x: -0.35, y: 0.5 },
     mixer: null,
-    reduit: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     options: {
       animationEnabled: true,
       animationSpeed: 1,
@@ -249,10 +248,10 @@ function creer(canvas) {
   function dessiner(dt) {
     if (!vue.ouvert) return;
     const speed = Math.max(0, Number(vue.options.animationSpeed) || 0);
-    if (!vue.reduit && !vue.glisse && vue.options.animationEnabled && speed > 0) {
+    if (!vue.glisse && vue.options.animationEnabled && speed > 0) {
       vue.cible.x += dt * 0.18 * speed;
     }
-    if (vue.mixer && vue.options.animationEnabled && !vue.reduit && speed > 0) {
+    if (vue.mixer && vue.options.animationEnabled && speed > 0) {
       vue.mixer.update(dt * speed);
     }
     vue.angle.x += (vue.cible.x - vue.angle.x) * 0.08;

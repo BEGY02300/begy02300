@@ -261,6 +261,10 @@ ol.top b { font-variant-numeric: tabular-nums; }
   .progress { padding: 10px 12px; }
   .nav { padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
   .nav button { width: 46px; height: 46px; }
+  /* Téléphone : moins de flou et de 3D plein écran, la lecture reste fluide. */
+  .stat, ol.top li { backdrop-filter: none; }
+  .slide:not(.on), body[data-dir="arriere"] .slide:not(.on) { transform: translate3d(0, 30px, 0); }
+  .slide-inner { transform: none; }
 }
 @media (max-height: 780px) {
   .chart { height: 140px; }
@@ -412,7 +416,7 @@ ol.top b { font-variant-numeric: tabular-nums; }
   }
 
   function animerCompteurs(slide) {
-    if (!slide || reduit) return;
+    if (!slide) return;
     slide.querySelectorAll(".big, .stat .v").forEach(function (node) {
       var texte = node.getAttribute("data-texte") || node.textContent.trim();
       node.setAttribute("data-texte", texte);
@@ -630,7 +634,7 @@ ol.top b { font-variant-numeric: tabular-nums; }
       var l = canvas3D.clientWidth || window.innerWidth;
       var h = canvas3D.clientHeight || window.innerHeight;
       if (!l || !h) return;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 760 ? 1 : 1.5));
       renderer.setSize(l, h, false);
       camera.aspect = l / h;
       camera.updateProjectionMatrix();
@@ -641,17 +645,26 @@ ol.top b { font-variant-numeric: tabular-nums; }
 
     var dernier = 0;
     var raf = 0;
+    var dernierRendu = 0;
+    // Téléphone : 30 images/s suffisent pour un fond lent et laissent le
+    // processeur respirer (les transitions restent fluides).
+    var intervalle = window.innerWidth < 760 ? 33 : 0;
     function boucle(t) {
       raf = 0;
       if (document.hidden) return;
+      if (intervalle && t - dernierRendu < intervalle) {
+        raf = requestAnimationFrame(boucle);
+        return;
+      }
+      dernierRendu = t;
       var dt = dernier ? Math.min(0.05, (t - dernier) / 1000) : 0;
       dernier = t;
       var temps = t / 1000;
-      var rythme = reduit ? 0.35 : 1;
+      var rythme = reduit ? 0.18 : 0.45;
       doux.x += (souris.x - doux.x) * 0.04;
       doux.y += (souris.y - doux.y) * 0.04;
       rotationSlide += (cibleRotation - rotationSlide) * 0.06;
-      groupe.rotation.y = rotationSlide + temps * 0.06 * rythme + doux.x * 0.35;
+      groupe.rotation.y = rotationSlide + temps * 0.06 * rythme + doux.x * 0.18;
       groupe.rotation.x = doux.y * 0.28 + Math.sin(temps * 0.18) * 0.06;
       fil.rotation.z = temps * 0.05 * rythme;
       noyau.rotation.x = temps * 0.35 * rythme;

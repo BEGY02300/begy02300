@@ -265,25 +265,34 @@ body.dialog-open {
 
 .menu-btn {
   display: none;
+  position: relative;
 }
 
 .menu-btn span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   width: 15px;
   height: 1.5px;
+  margin: 0;
   background: currentColor;
   transition: transform var(--dur-2) var(--ease);
 }
 
-.menu-btn span + span {
-  margin-top: 4px;
+.menu-btn span:first-child {
+  transform: translate(-50%, calc(-50% - 3px));
+}
+
+.menu-btn span:last-child {
+  transform: translate(-50%, calc(-50% + 3px));
 }
 
 .menu-btn[aria-expanded="true"] span:first-child {
-  transform: translateY(2.75px) rotate(45deg);
+  transform: translate(-50%, -50%) rotate(45deg);
 }
 
 .menu-btn[aria-expanded="true"] span:last-child {
-  transform: translateY(-2.75px) rotate(-45deg);
+  transform: translate(-50%, -50%) rotate(-45deg);
 }
 
 .mobile-menu {
@@ -1104,10 +1113,10 @@ body.dialog-open {
 
 .cover-flag {
   position: absolute;
-  z-index: 2;
-  bottom: 10px;
-  left: 12px;
-  padding: 4px 9px;
+  z-index: 3;
+  top: 8px;
+  right: 10px;
+  padding: 3px 9px;
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--accent-ink);
@@ -3912,5 +3921,41 @@ main > .section {
     justify-content: space-between;
     min-height: 38px;
     border-top: 1px solid var(--line);
+  }
+}
+
+/* Actions de l'aperçu de compte (ouvrir / copier) */
+.class-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* La présence du pied de page n'a pas le cadre de la version console. */
+.footer-presence {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.footer-presence .presence-main .sub {
+  display: inline;
+  margin-left: 5px;
+}
+
+.footer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 8px;
+  max-width: 56ch;
+  text-align: center;
+}
+
+@media (max-width: 680px) {
+  .fig-avion,
+  .fig-voiture {
+    zoom: 0.7;
   }
 }
