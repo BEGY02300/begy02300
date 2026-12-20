@@ -311,14 +311,20 @@ export function initHeroScene(canvas) {
      Satellites métalliques en orbite
      --------------------------------------------------------------------- */
   const satellites = [];
-  const formes = compactInit ? [] : [
-    () => new THREE.OctahedronGeometry(0.11, 0),
-    () => new THREE.TetrahedronGeometry(0.12),
-    () => new THREE.BoxGeometry(0.13, 0.13, 0.13),
-    () => new THREE.TorusGeometry(0.09, 0.025, 8, 24),
-    () => new THREE.IcosahedronGeometry(0.09, 0),
-    () => new THREE.ConeGeometry(0.09, 0.18, 6),
-  ];
+  const formes = compactInit
+    ? [
+      () => new THREE.OctahedronGeometry(0.1, 0),
+      () => new THREE.BoxGeometry(0.11, 0.11, 0.11),
+      () => new THREE.TetrahedronGeometry(0.1),
+    ]
+    : [
+      () => new THREE.OctahedronGeometry(0.11, 0),
+      () => new THREE.TetrahedronGeometry(0.12),
+      () => new THREE.BoxGeometry(0.13, 0.13, 0.13),
+      () => new THREE.TorusGeometry(0.09, 0.025, 8, 24),
+      () => new THREE.IcosahedronGeometry(0.09, 0),
+      () => new THREE.ConeGeometry(0.09, 0.18, 6),
+    ];
   const hasardSat = alea(9021);
   formes.forEach((forme, i) => {
     const matiere = new THREE.MeshStandardMaterial({
@@ -338,6 +344,34 @@ export function initHeroScene(canvas) {
     racine.add(mesh);
     satellites.push(mesh);
   });
+
+  /* ---------------------------------------------------------------------
+     Fragments filaires : petits morceaux de « matière web » (fenêtre, cube,
+     équerre) qui flottent autour de la sculpture pour habiter l'espace vide.
+     Quelques arêtes seulement, aucun éclairage : coût négligeable.
+     --------------------------------------------------------------------- */
+  const fragments = [];
+  const defsFragments = [
+    { geo: () => new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.5, 0.32)), position: [3.2, 1.2, -1.1], vitesse: 0.2 },
+    { geo: () => new THREE.EdgesGeometry(new THREE.BoxGeometry(0.24, 0.24, 0.24)), position: [-2.7, 1.7, -0.6], vitesse: -0.16 },
+    { geo: () => new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.36, 0.24)), position: [2.4, -1.4, 0.5], vitesse: 0.14 },
+    { geo: () => new THREE.EdgesGeometry(new THREE.TetrahedronGeometry(0.18)), position: [-3.1, -1.1, 0.7], vitesse: -0.12 },
+  ];
+  const hasardFrag = alea(3311);
+  for (const def of (compactInit ? defsFragments.slice(0, 2) : defsFragments)) {
+    const matiere = new THREE.LineBasicMaterial({
+      color: accent,
+      transparent: true,
+      opacity: 0.32,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const lignes = new THREE.LineSegments(def.geo(), matiere);
+    lignes.position.set(...def.position);
+    lignes.userData = { base: def.position.slice(), vitesse: def.vitesse, phase: hasardFrag() * Math.PI * 2 };
+    racine.add(lignes);
+    fragments.push(lignes);
+  }
 
   /* ---------------------------------------------------------------------
      Particules
@@ -556,6 +590,14 @@ export function initHeroScene(canvas) {
     if (particules) {
       particules.rotation.y += dt * (0.02 + souris.x * 0.04 + defilement * 0.26);
       particules.rotation.x = Math.sin(temps * 0.2) * 0.05 - souris.y * 0.08;
+    }
+
+    for (const fragment of fragments) {
+      const d = fragment.userData;
+      fragment.rotation.x += dt * d.vitesse;
+      fragment.rotation.y += dt * d.vitesse * 1.4;
+      fragment.position.y = d.base[1] + Math.sin(temps * 0.5 + d.phase) * 0.14;
+      fragment.material.opacity = 0.24 + Math.sin(temps * 0.8 + d.phase) * 0.08 + etat.survol * 0.1;
     }
 
     sol.rotation.y = temps * 0.02 + souris.x * 0.08;
