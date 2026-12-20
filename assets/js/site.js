@@ -593,38 +593,31 @@ function initMotionPreference() {
    inclinées sans avoir à réattacher quoi que ce soit. Souris fine seulement.
    ------------------------------------------------------------------------- */
 
-function initTilt() {
+/* Champ de pointeur réutilisable : pour chaque élément du sélecteur, on
+   connaît sa position (mise en cache) et on calcule la distance au pointeur.
+   L'intensité décroît avec la distance, donc les effets commencent quand on
+   s'approche et grandissent en douceur au lieu de démarrer d'un coup au
+   survol. Un seul calcul par image, rectangles remesurés après défilement,
+   redimensionnement ou re-rendu. */
+function champPointeur(selecteur, rayon, appliquer, reinitialiser) {
   const pointeurFin = window.matchMedia("(hover: hover) and (pointer: fine)");
-  // Champ magnétique : les cartes proches du pointeur s'inclinent aussi, avec
-  // une intensité qui décroît avec la distance (pas seulement celle survolée).
-  const RAYON = 190;
   let elements = [];
   let rects = new Map();
   let frame = 0;
   let dernier = null;
   let mesureDirty = true;
+  let remesure = 0;
 
   const autorise = () => pointeurFin.matches && !motionLite();
 
-  function reinitialiser(element) {
-    if (!element) return;
-    if (!element.style.getPropertyValue("--rx") && !element.classList.contains("is-tilting")) return;
-    element.classList.remove("is-tilting");
-    element.style.removeProperty("--rx");
-    element.style.removeProperty("--ry");
-    element.style.removeProperty("--mx");
-    element.style.removeProperty("--my");
-    element.style.removeProperty("--lift");
-  }
-
   function mesurer() {
-    elements = [...document.querySelectorAll("[data-tilt]")];
+    elements = [...document.querySelectorAll(selecteur)];
     rects = new Map();
     for (const element of elements) rects.set(element, element.getBoundingClientRect());
     mesureDirty = false;
   }
 
-  function appliquer() {
+  function boucle() {
     frame = 0;
     if (!dernier) return;
     if (mesureDirty) mesurer();
@@ -636,21 +629,13 @@ function initTilt() {
       const dx = Math.max(rect.left - x, 0, x - rect.right);
       const dy = Math.max(rect.top - y, 0, y - rect.bottom);
       const distance = Math.hypot(dx, dy);
-      const force = Math.max(0, 1 - distance / RAYON);
-      if (force <= 0.02) { reinitialiser(element); continue; }
-      const px = Math.min(1, Math.max(0, (x - rect.left) / rect.width));
-      const py = Math.min(1, Math.max(0, (y - rect.top) / rect.height));
-      const max = Math.min(14, Math.max(2, Number(element.dataset.tiltMax) || 8)) * force;
-      element.style.setProperty("--rx", ((0.5 - py) * max * 2).toFixed(2) + "deg");
-      element.style.setProperty("--ry", ((px - 0.5) * max * 2).toFixed(2) + "deg");
-      element.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
-      element.style.setProperty("--my", (py * 100).toFixed(1) + "%");
-      element.style.setProperty("--lift", (-2 * force).toFixed(1) + "px");
-      element.classList.add("is-tilting");
+      const force = Math.max(0, 1 - distance / rayon);
+      if (force <= 0.015) { reinitialiser(element); continue; }
+      appliquer(element, rect, x, y, force);
     }
   }
 
-  function sortir() {
+  function relacher() {
     dernier = null;
     for (const element of elements) reinitialiser(element);
   }
@@ -658,31 +643,40 @@ function initTilt() {
   document.addEventListener("pointermove", (evenement) => {
     if (!autorise()) return;
     dernier = evenement;
-    if (!frame) frame = requestAnimationFrame(appliquer);
+    if (!frame) frame = requestAnimationFrame(boucle);
   }, { passive: true });
-
-  document.documentElement.addEventListener("pointerleave", sortir, { passive: true });
-  window.addEventListener("blur", sortir);
-  document.addEventListener("pointerdown", (evenement) => {
-    if (evenement.pointerType !== "mouse") sortir();
-  }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", relacher, { passive: true });
+  window.addEventListener("blur", relacher);
   window.addEventListener("scroll", () => { mesureDirty = true; }, { passive: true });
   window.addEventListener("resize", () => { mesureDirty = true; }, { passive: true });
-  // Le contenu (cartes, colonnes) est recréé souvent : on remesure à la demande.
-  let remesure = 0;
   new MutationObserver(() => {
     clearTimeout(remesure);
     remesure = setTimeout(() => { mesureDirty = true; }, 180);
   }).observe(document.body, { childList: true, subtree: true });
-  window.addEventListener("begy:motion", sortir);
 }
 
-/* -------------------------------------------------------------------------
-   Navigation, progression, révélations
-   ------------------------------------------------------------------------- */
+function initTilt() {
+  champPointeur("[data-tilt]", 190, (element, rect, x, y, force) => {
+    const px = Math.min(1, Math.max(0, (x - rect.left) / rect.width));
+    const py = Math.min(1, Math.max(0, (y - rect.top) / rect.height));
+    const max = Math.min(14, Math.max(2, Number(element.dataset.tiltMax) || 8)) * force;
+    element.style.setProperty("--rx", ((0.5 - py) * max * 2).toFixed(2) + "deg");
+    element.style.setProperty("--ry", ((px - 0.5) * max * 2).toFixed(2) + "deg");
+    element.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
+    element.style.setProperty("--my", (py * 100).toFixed(1) + "%");
+    element.style.setProperty("--lift", (-2 * force).toFixed(1) + "px");
+    element.classList.add("is-tilting");
+  }, (element) => {
+    if (!element.style.getPropertyValue("--rx") && !element.classList.contains("is-tilting")) return;
+    element.classList.remove("is-tilting");
+    element.style.removeProperty("--rx");
+    element.style.removeProperty("--ry");
+    element.style.removeProperty("--mx");
+    element.style.removeProperty("--my");
+    element.style.removeProperty("--lift");
+  });
+}
 
-/* Les sections vides sont masquées (Compétences, Expérimentations) : leurs
-   liens de navigation et la numérotation doivent suivre ce qui est visible. */
 function syncSectionLinks() {
   const sections = [...document.querySelectorAll("main > section[id]")];
   for (const link of document.querySelectorAll(".main-nav a[href^='#'], .mobile-menu a[href^='#']")) {
@@ -992,32 +986,24 @@ function initEasterEggs() {
   });
 }
 
+/* Boutons magnétiques : le bouton se décale vers le pointeur, progressivement
+   dès qu'il s'approche (champ délégué, donc les boutons créés après le
+   chargement en profitent aussi). */
 function initMagnetic() {
-  const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
-  const selecteur = ".hero-actions .btn, .contact-actions .btn, .about-card .btn, .icon-btn, .detail-btn, .experiment-action, .showcase-filter, .menu-btn, .dialog-close";
-  const force = 7;
-  let actif = null;
-  const relacher = () => {
-    if (actif) actif.style.transform = "";
-    actif = null;
-  };
-  document.addEventListener("pointermove", (event) => {
-    if (event.pointerType !== "mouse" || !fine.matches || motionLite()) { relacher(); return; }
-    const element = event.target instanceof Element ? event.target.closest(selecteur) : null;
-    if (element !== actif) { relacher(); actif = element; }
-    if (!actif) return;
-    const rect = actif.getBoundingClientRect();
-    const dx = (event.clientX - (rect.left + rect.width / 2)) * 0.24;
-    const dy = (event.clientY - (rect.top + rect.height / 2)) * 0.24;
-    actif.style.transform = `translate(${Math.max(-force, Math.min(force, dx)).toFixed(1)}px, ${Math.max(-force, Math.min(force, dy)).toFixed(1)}px)`;
-  }, { passive: true });
-  document.documentElement.addEventListener("pointerleave", relacher, { passive: true });
-  window.addEventListener("blur", relacher);
+  const forceMax = 7;
+  champPointeur(
+    ".hero-actions .btn, .contact-actions .btn, .about-card .btn, .icon-btn, .detail-btn, .experiment-action, .showcase-filter, .menu-btn, .dialog-close",
+    120,
+    (element, rect, x, y, force) => {
+      const dx = (x - (rect.left + rect.width / 2)) * 0.16 * force;
+      const dy = (y - (rect.top + rect.height / 2)) * 0.16 * force;
+      const borne = (v) => Math.max(-forceMax, Math.min(forceMax, v)).toFixed(1);
+      element.style.transform = `translate(${borne(dx)}px, ${borne(dy)}px)`;
+    },
+    (element) => { element.style.transform = ""; },
+  );
 }
 
-/* Profondeur du hero : le contenu glisse plus lentement que la page pendant
-   la descente (--hero-p va de 0 à 1 sur une hauteur d'écran). Purement
-   décoratif : les positions finales restent celles de la mise en page. */
 function initHeroDepth() {
   const hero = document.querySelector(".hero");
   if (!hero) return;

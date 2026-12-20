@@ -317,6 +317,9 @@ body.dialog-open {
   overflow: hidden;
   padding-block: clamp(26px, 3.4vw, 46px) clamp(34px, 4.4vw, 58px);
   border-bottom: 1px solid var(--line);
+  /* Cliquer sur la 3D ne doit jamais sélectionner le texte du hero. */
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 #hero-canvas {
@@ -2618,7 +2621,7 @@ dialog[open].is-closing {
   :root {
     --header-h: 60px;
   }
-  .brand-text {
+  .brand-alias {
     display: none;
   }
   .icon-btn {
@@ -2634,8 +2637,17 @@ dialog[open].is-closing {
   .hero-slogan {
     font-size: 1.15rem;
   }
+  .hero-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
   .hero-actions .btn {
     width: 100%;
+    min-height: 46px;
+    padding-inline: 10px;
+    font-size: var(--text-xs);
+    white-space: nowrap;
   }
   .hero-facts {
     display: grid;

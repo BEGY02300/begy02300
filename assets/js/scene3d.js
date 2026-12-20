@@ -671,7 +671,7 @@ export function initHeroScene(canvas) {
   const hero = canvas.parentElement;
   hero?.addEventListener("pointermove", surPointeur, { passive: true });
   hero?.addEventListener("pointerleave", surSortie, { passive: true });
-  hero?.addEventListener("pointerdown", surPression, { passive: true });
+  canvas.addEventListener("pointerdown", surPression, { passive: true });
   window.addEventListener("scroll", surDefilement, { passive: true });
   window.addEventListener("resize", ajusterTaille, { passive: true });
 
@@ -726,7 +726,7 @@ export function initHeroScene(canvas) {
       observateurTaille?.disconnect();
       hero?.removeEventListener("pointermove", surPointeur);
       hero?.removeEventListener("pointerleave", surSortie);
-      hero?.removeEventListener("pointerdown", surPression);
+      canvas.removeEventListener("pointerdown", surPression);
       window.removeEventListener("scroll", surDefilement);
       window.removeEventListener("resize", ajusterTaille);
       document.removeEventListener("visibilitychange", surVisibilite);
