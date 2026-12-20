@@ -90,8 +90,7 @@ body.dialog-open {
 }
 
 /* Mode léger : la scène et les reliefs disparaissent, le contenu reste intact. */
-:root[data-motion="lite"] #hero-canvas,
-:root[data-motion="lite"] .hero-3d-hint {
+:root[data-motion="lite"] #hero-canvas {
   display: none;
 }
 
@@ -165,9 +164,10 @@ body.dialog-open {
 }
 
 .main-nav {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: clamp(14px, 2vw, 28px);
+  gap: clamp(12px, 1.6vw, 22px);
   margin-left: auto;
 }
 
@@ -185,27 +185,29 @@ body.dialog-open {
   transition: color var(--dur-1) var(--ease);
 }
 
-.main-nav a::after {
-  content: "";
+.main-nav {
+  position: relative;
+}
+
+.main-nav .nav-glider {
   position: absolute;
-  left: 2px;
-  right: 2px;
-  bottom: 9px;
-  height: 1px;
+  left: 0;
+  bottom: 7px;
+  z-index: 0;
+  width: var(--w, 0);
+  height: 2px;
+  border-radius: 2px;
   background: var(--accent);
-  transform: scaleX(0);
-  transform-origin: 0 50%;
-  transition: transform var(--dur-2) var(--ease);
+  box-shadow: 0 0 10px var(--accent-glow);
+  transform: translateX(var(--x, 0));
+  transition: transform var(--dur-2) var(--ease), width var(--dur-2) var(--ease), opacity 180ms linear;
+  pointer-events: none;
+  opacity: 0;
 }
 
 .main-nav a:hover,
 .main-nav a.is-active {
   color: var(--ink);
-}
-
-.main-nav a:hover::after,
-.main-nav a.is-active::after {
-  transform: scaleX(1);
 }
 
 .header-actions {
@@ -851,19 +853,6 @@ body.dialog-open {
   transform-origin: 50% 0;
 }
 
-.hero-3d-hint {
-  position: absolute;
-  right: var(--gutter);
-  bottom: 22px;
-  z-index: 3;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  color: var(--faint);
-  pointer-events: none;
-}
-
 @keyframes cue {
   0% { transform: scaleY(0.2); opacity: 0; }
   40% { transform: scaleY(1); opacity: 1; }
@@ -1025,8 +1014,13 @@ body.dialog-open {
   min-height: 0;
   flex: 1;
   object-fit: cover;
+  opacity: 0;
   filter: saturate(1) brightness(0.96);
-  transition: transform var(--dur-3) var(--ease), filter var(--dur-3) var(--ease);
+  transition: opacity var(--dur-3) var(--ease), transform var(--dur-3) var(--ease), filter var(--dur-3) var(--ease);
+}
+
+.project-cover.is-loaded {
+  opacity: 1;
 }
 
 .project-cover-wrap::after {
@@ -2119,11 +2113,27 @@ dialog[open].is-closing {
 }
 
 .class-tabs {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
   margin-top: 16px;
   border-bottom: 1px solid var(--line);
+}
+
+.class-tabs .nav-glider {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: var(--w, 0);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+  transform: translateX(var(--x, 0));
+  transition: transform var(--dur-2) var(--ease), width var(--dur-2) var(--ease), opacity 180ms linear;
+  pointer-events: none;
+  opacity: 0;
 }
 
 .class-tab {
@@ -2364,10 +2374,10 @@ dialog[open].is-closing {
 
 .footer-lottie {
   position: absolute;
-  right: clamp(12px, 3vw, 40px);
-  bottom: 4px;
-  width: 84px;
-  height: 84px;
+  right: clamp(10px, 2vw, 26px);
+  bottom: 8px;
+  width: 64px;
+  height: 64px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 600ms var(--ease);
@@ -2761,8 +2771,7 @@ html.cursor-on [role="button"] {
   translate: 0 calc(var(--hero-p) * 26px);
 }
 
-.scroll-cue,
-.hero-3d-hint {
+.scroll-cue {
   opacity: max(0, calc(1 - var(--hero-p) * 2));
 }
 
@@ -3015,10 +3024,6 @@ html {
   font-size: 0.875rem;
   letter-spacing: 0;
   text-transform: none;
-}
-
-.main-nav a::after {
-  bottom: 8px;
 }
 
 /* Titres : casse naturelle, graisse mesurée, plus de grandes capitales. */
@@ -3355,6 +3360,70 @@ html {
   color: var(--accent);
 }
 
+.links-avatar-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  perspective: 700px;
+}
+
+.links-avatar-wrap .links-avatar {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 0;
+}
+
+/* Anneaux 3D animés autour du monogramme : décor léger, purement CSS. */
+.links-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 186px;
+  height: 186px;
+  transform: translate(-50%, -50%);
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.links-orbit i {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--accent-line);
+  border-radius: 50%;
+  animation: links-tumble 16s linear infinite;
+}
+
+.links-orbit i:nth-child(2) {
+  inset: 14%;
+  animation-duration: 22s;
+  animation-direction: reverse;
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.links-orbit i:nth-child(3) {
+  inset: 28%;
+  animation-duration: 28s;
+  border-color: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+@keyframes links-tumble {
+  from { transform: rotateX(64deg) rotateY(0deg) rotateZ(0deg); }
+  to { transform: rotateX(64deg) rotateY(360deg) rotateZ(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .links-orbit i { animation-duration: 60s; }
+}
+
+.links-meta {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
 .links-kicker {
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
@@ -3664,4 +3733,40 @@ main > .section {
     animation: none;
     background: var(--surface);
   }
+}
+
+/* ---------- Œufs de Pâques : mode atelier (code Konami) ---------- */
+.easter-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  z-index: 80;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  box-shadow: var(--shadow-glow);
+  backdrop-filter: blur(8px);
+  animation: easter-in 320ms var(--ease-out);
+}
+
+@keyframes easter-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+}
+
+.is-atelier #hero-canvas {
+  filter: hue-rotate(140deg) saturate(1.4);
+}
+
+.is-atelier .accent-dot {
+  animation: easter-pulse 700ms ease-in-out infinite alternate;
+}
+
+@keyframes easter-pulse {
+  to { opacity: 0.35; }
 }

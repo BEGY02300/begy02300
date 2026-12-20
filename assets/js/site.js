@@ -9,7 +9,7 @@ import {
   ACCOUNTS_FALLBACK,
   CLASSES_FALLBACK,
 } from "./data.js";
-import { initMotion, animateContent } from "./motion.js";
+import { initNavGlider, initTabGlider } from "./nav-glider.js";
 
 const CONFIG = window.PORTFOLIO_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -493,7 +493,6 @@ async function reload() {
     renderAccountsUi();
     renderAbout();
     syncSectionLinks();
-    animateContent();
   } finally {
     state.reloading = false;
   }
@@ -516,9 +515,9 @@ function applyProfile() {
   const alias = $("alias");
   if (alias) alias.textContent = username;
   const bio = $("bio");
-  // La phrase du hero est la signature fixe du portfolio (profile.js) ; le slogan
-  // du dashboard alimente la citation « À propos », pas le hero.
-  if (bio) bio.textContent = CONFIG.bio || "Je crée, je teste, je recommence.";
+  // La phrase du hero suit le slogan saisi dans l'admin (Profil) ; les valeurs
+  // de profile.js ne servent que de repli quand l'admin n'a rien mis.
+  if (bio) bio.textContent = slogan;
   const loc = $("loc");
   if (loc) loc.textContent = location;
   const aboutText = $("about-text");
@@ -600,7 +599,7 @@ function initTilt() {
   let frame = 0;
   let dernier = null;
 
-  const autorise = () => pointeurFin.matches && !reduceMotion.matches && !motionLite();
+  const autorise = () => pointeurFin.matches && !motionLite();
 
   function reinitialiser(element) {
     if (!element) return;
@@ -742,6 +741,29 @@ function initExperimentsParallax() {
   window.addEventListener("begy:motion", schedule);
   reduceMotion.addEventListener?.("change", schedule);
   schedule();
+}
+
+/* Révélation au défilement : mécanisme unique CSS + IntersectionObserver.
+   Les blocs créés après le premier rendu (cartes, colonnes, liens de classes)
+   portent data-reveal et sont observés ici, sans dépendre de GSAP. */
+let observerRevelations = null;
+function revelerNouveaux(racine = document) {
+  const cibles = [...racine.querySelectorAll("[data-reveal]:not(.is-in)")];
+  if (!cibles.length) return;
+  if (!("IntersectionObserver" in window)) {
+    cibles.forEach((element) => element.classList.add("is-in"));
+    return;
+  }
+  if (!observerRevelations) {
+    observerRevelations = new IntersectionObserver((entrees) => {
+      for (const entree of entrees) {
+        if (!entree.isIntersecting) continue;
+        entree.target.classList.add("is-in");
+        observerRevelations.unobserve(entree.target);
+      }
+    }, { rootMargin: "0px 0px -10% 0px", threshold: 0.08 });
+  }
+  cibles.forEach((element) => observerRevelations.observe(element));
 }
 
 function initScrollUi() {
@@ -903,22 +925,71 @@ function initCursor() {
   fine.addEventListener?.("change", demarrer);
 }
 
+/* Boutons magnétiques : le bouton se décale légèrement vers le pointeur.
+   Délégation pour couvrir aussi les boutons créés après le chargement
+   (cartes projets, expérimentations, filtres). */
+/* Œufs de Pâques discrets, dans le thème de l'atelier : un message dans la
+   console et le code Konami qui met la scène en « surrégime » quelques
+   secondes. Aucun impact sur le chargement ni sur l'accessibilité. */
+function initEasterEggs() {
+  try {
+    console.log(
+      "%cBEGY02300 %catelier web, outils et 3D\n%c↑ ↑ ↓ ↓ ← → ← → B A pour le mode atelier.",
+      "color:#22d3ee;font-weight:700",
+      "color:#8ea6b4",
+      "color:#556773;font-family:monospace"
+    );
+  } catch { /* console indisponible */ }
+  const toast = document.createElement("p");
+  toast.className = "easter-toast";
+  toast.setAttribute("role", "status");
+  toast.hidden = true;
+  document.body.appendChild(toast);
+  const sequence = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+  let index = 0;
+  let minuteur = 0;
+  document.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const touche = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (touche === sequence[index]) {
+      index += 1;
+      if (index < sequence.length) return;
+      index = 0;
+      document.documentElement.classList.add("is-atelier");
+      toast.textContent = "Mode atelier : surrégime pendant quelques secondes.";
+      toast.hidden = false;
+      clearTimeout(minuteur);
+      minuteur = setTimeout(() => {
+        document.documentElement.classList.remove("is-atelier");
+        toast.hidden = true;
+      }, 6000);
+    } else {
+      index = touche === sequence[0] ? 1 : 0;
+    }
+  });
+}
+
 function initMagnetic() {
   const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
+  const selecteur = ".hero-actions .btn, .contact-actions .btn, .about-card .btn, .icon-btn, .detail-btn, .experiment-action, .showcase-filter, .menu-btn, .dialog-close";
   const force = 7;
-  document.querySelectorAll(".hero-actions .btn, .contact-actions .btn, .about-card .btn, .icon-btn").forEach((element) => {
-    element.classList.add("magnet");
-    element.addEventListener("pointermove", (event) => {
-      if (event.pointerType !== "mouse" || !fine.matches || reduceMotion.matches || motionLite()) return;
-      const rect = element.getBoundingClientRect();
-      const dx = (event.clientX - (rect.left + rect.width / 2)) * 0.24;
-      const dy = (event.clientY - (rect.top + rect.height / 2)) * 0.24;
-      element.style.transform = `translate(${Math.max(-force, Math.min(force, dx)).toFixed(1)}px, ${Math.max(-force, Math.min(force, dy)).toFixed(1)}px)`;
-    });
-    element.addEventListener("pointerleave", () => {
-      element.style.transform = "";
-    });
-  });
+  let actif = null;
+  const relacher = () => {
+    if (actif) actif.style.transform = "";
+    actif = null;
+  };
+  document.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse" || !fine.matches || motionLite()) { relacher(); return; }
+    const element = event.target instanceof Element ? event.target.closest(selecteur) : null;
+    if (element !== actif) { relacher(); actif = element; }
+    if (!actif) return;
+    const rect = actif.getBoundingClientRect();
+    const dx = (event.clientX - (rect.left + rect.width / 2)) * 0.24;
+    const dy = (event.clientY - (rect.top + rect.height / 2)) * 0.24;
+    actif.style.transform = `translate(${Math.max(-force, Math.min(force, dx)).toFixed(1)}px, ${Math.max(-force, Math.min(force, dy)).toFixed(1)}px)`;
+  }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", relacher, { passive: true });
+  window.addEventListener("blur", relacher);
 }
 
 /* Profondeur du hero : le contenu glisse plus lentement que la page pendant
@@ -1021,6 +1092,7 @@ function projectCard(project, index) {
     "data-draft": draft ? "true" : null,
     "data-tilt": "",
     "data-tilt-max": "7",
+    "data-reveal": "",
     style: `--k:${index}`,
   });
   const cover = h("div", { class: "project-cover-wrap" });
@@ -1036,10 +1108,15 @@ function projectCard(project, index) {
       ));
     }
     const img = h("img", {
-      class: "project-cover" + (github ? " is-github" : ""), src: project.coverUrl,
+      class: "project-cover" + (github ? " is-github" : "") + " is-loading", src: project.coverUrl,
       alt: "Aperçu du projet " + project.title,
       loading: "lazy", decoding: "async", fetchpriority: "low",
     });
+    // Passation sans coupure : l'aperçu apparaît en fondu au-dessus du fond de
+    // la carte au lieu de remplacer d'un coup le cadre vide.
+    const montrer = () => { img.classList.remove("is-loading"); img.classList.add("is-loaded"); };
+    if (img.complete && img.naturalWidth) montrer();
+    else img.addEventListener("load", montrer, { once: true });
     img.addEventListener("error", () => {
       img.remove();
       cover.querySelector(".cover-chrome")?.remove();
@@ -1450,6 +1527,7 @@ function renderSkills() {
       class: "competence-col" + (hasDraft ? " has-draft" : ""),
       "data-tilt": "",
       "data-tilt-max": "5",
+      "data-reveal": "",
     },
       h("h3", { text: category.name }),
       h("ul", { class: "competence-list" },
@@ -1501,6 +1579,7 @@ function experimentCard(item) {
     "data-draft": draft ? "true" : null,
     "data-tilt": "",
     "data-tilt-max": "4",
+    "data-reveal": "",
   });
   const media = h("div", { class: "experiment-media" });
   if (item.posterUrl) {
@@ -1670,6 +1749,7 @@ function renderClassLinks() {
     const draft = isPreview && account.hidden;
     const link = h("a", {
       class: "class-link" + (draft ? " is-draft" : ""), href: account.url, target: "_blank", rel: "noopener noreferrer",
+    "data-reveal": "",
       "data-draft": draft ? "true" : null,
       dataset: { accountKey: accountKey(account) },
       "aria-label": account.platform + " - " + account.username + (draft ? " (brouillon)" : ""),
@@ -1782,6 +1862,7 @@ function renderAccounts(filter = "") {
     });
     tabs.append(tab);
   });
+  initTabGlider(tabs);
   renderClassLinks();
 }
 
@@ -2073,6 +2154,7 @@ function initPreviewBanner() {
 
 initMotionPreference();
 initNavigation();
+initNavGlider(document.querySelector(".main-nav"));
 initScrollUi();
 initExperimentsParallax();
 initPreviewBanner();
@@ -2081,6 +2163,7 @@ initDialogs();
 initTilt();
 initCursor();
 initMagnetic();
+initEasterEggs();
 initHeroDepth();
 initTextSplit();
 initBootLine();
@@ -2095,6 +2178,7 @@ function renderAll() {
   renderAccountsUi();
   renderAbout();
   syncSectionLinks();
+  revelerNouveaux();
 }
 
 /* 1. Premier écran : les tableaux de data.js sont peints immédiatement.
@@ -2138,7 +2222,6 @@ try {
 }
 renderAll();
 openProjectFromHash();
-initMotion();
 
 window.addEventListener("hashchange", () => {
   if (!openProjectFromHash()) {

@@ -98,7 +98,7 @@
   /* Gabarit */
   --shell: 1280px;
   --gutter: clamp(18px, 4vw, 44px);
-  --header-h: 68px;
+  --header-h: 62px;
   --focus: 2px solid var(--accent);
 }
 

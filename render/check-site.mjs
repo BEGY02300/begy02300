@@ -132,8 +132,22 @@ try {
   check("aucune erreur console", errors.length === 0,
     [...errors, ...badResponses].slice(0, 4).join(" | "));
   await page.waitForTimeout(1200);
-  const motionState = await page.evaluate(() => ({ gsap: Boolean(window.gsap), st: Boolean(window.ScrollTrigger) }));
-  check("GSAP + ScrollTrigger chargés à la demande", motionState.gsap && motionState.st, JSON.stringify(motionState));
+  const motionState = await page.evaluate(async () => {
+    const cible = document.querySelector(".project-card[data-reveal]");
+    cible?.scrollIntoView({ block: "center", behavior: "instant" });
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    const infos = {
+      cartes: document.querySelectorAll("[data-reveal]").length,
+      revelee: Boolean(cible?.classList.contains("is-in")),
+      opacite: cible ? getComputedStyle(cible).opacity : "",
+      gsap: Boolean(window.gsap),
+    };
+    window.scrollTo(0, 0);
+    return infos;
+  });
+  check("révélation au défilement sans GSAP (CSS + IntersectionObserver)",
+    motionState.cartes > 0 && motionState.revelee && motionState.opacite === "1" && !motionState.gsap,
+    JSON.stringify(motionState));
   const placeholders = await page.evaluate(() => ({
     presence: document.getElementById("presence-text")?.textContent || "",
   }));

@@ -414,7 +414,7 @@ export function initHeroScene(canvas) {
     if (etat.compact) {
       etat.baseX = 0.55;
       etat.baseY = 0.1;
-      etat.echelle = Math.min(1, Math.max(0.52, largeur / 760));
+      etat.echelle = Math.min(1.08, Math.max(0.62, largeur / 700));
     } else {
       etat.baseX = 2.4;
       etat.baseY = 0;
@@ -514,6 +514,8 @@ export function initHeroScene(canvas) {
     racine.position.x = etat.baseX + souris.x * (etat.compact ? 0.14 : 0.5);
     racine.position.y = etat.baseY - souris.y * (etat.compact ? 0.1 : 0.28) - defilement * 0.35;
     racine.rotation.y = souris.x * 0.14;
+    // Respiration très légère de l'ensemble : la scène ne paraît jamais figée.
+    racine.scale.setScalar(etat.echelle * (1 + Math.sin(temps * 0.6) * 0.012));
 
     coque.rotation.y -= dt * 0.16;
     coque.rotation.z += dt * 0.09;

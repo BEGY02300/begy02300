@@ -773,9 +773,12 @@ export function buildWrappedStoryHtml(stats) {
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
+@font-face { font-family: "Hanken Grotesk"; src: url("../assets/fonts/hanken-grotesk.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Big Shoulders Display"; src: url("../assets/fonts/big-shoulders-display.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../assets/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 body {
   margin: 0; overflow: hidden; background: var(--bg); color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 #bg3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; pointer-events: none; }
@@ -830,12 +833,13 @@ body[data-dir="arriere"] .slide { transform: translate3d(0, -48px, -90px) rotate
 
 /* ---------- Textes ---------- */
 .kicker {
-  font-family: ui-monospace, Consolas, monospace; letter-spacing: .32em; font-size: 12px;
+  font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; letter-spacing: .32em; font-size: 12px;
   color: var(--a1); margin: 0 0 16px; text-transform: uppercase;
 }
-h1 { font-size: clamp(2.1rem, 8.4vw, 4.8rem); line-height: 1.02; margin: 0 0 10px; font-weight: 800; letter-spacing: -.025em; overflow-wrap: anywhere; }
-h2 { font-size: clamp(1.5rem, 5.4vw, 2.6rem); line-height: 1.08; margin: 0 0 26px; font-weight: 800; overflow-wrap: anywhere; }
+h1 { font-family: "Big Shoulders Display", "Hanken Grotesk", sans-serif; font-size: clamp(2.1rem, 8.4vw, 4.8rem); line-height: 1.02; margin: 0 0 10px; font-weight: 800; letter-spacing: .01em; overflow-wrap: anywhere; }
+h2 { font-family: "Big Shoulders Display", "Hanken Grotesk", sans-serif; font-size: clamp(1.5rem, 5.4vw, 2.6rem); line-height: 1.08; margin: 0 0 26px; font-weight: 800; letter-spacing: .01em; overflow-wrap: anywhere; }
 .big {
+  font-family: "Big Shoulders Display", "Hanken Grotesk", sans-serif;
   font-size: clamp(4.4rem, 17vw, 9rem); font-weight: 800; line-height: .95;
   margin: 10px 0 6px; font-variant-numeric: tabular-nums; letter-spacing: -.03em;
   background: linear-gradient(180deg, #ffffff, var(--a1));
@@ -846,7 +850,7 @@ h2 { font-size: clamp(1.5rem, 5.4vw, 2.6rem); line-height: 1.08; margin: 0 0 26p
 .note { color: var(--muted); font-size: .92rem; max-width: 58ch; margin: 26px auto 0; line-height: 1.6; }
 a { color: var(--a1); }
 .hint-swap {
-  margin: 28px 0 0; font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+  margin: 28px 0 0; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px;
   letter-spacing: .2em; text-transform: uppercase; color: var(--muted); opacity: .8;
 }
 
@@ -862,7 +866,7 @@ a { color: var(--a1); }
   background: radial-gradient(130% 100% at 50% 0%, color-mix(in srgb, var(--a1) 16%, transparent), transparent 62%);
 }
 .stat .v { position: relative; display: block; font-size: 2.1rem; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.stat .l { position: relative; display: block; margin-top: 8px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+.stat .l { position: relative; display: block; margin-top: 8px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
 
 /* ---------- Graphiques ---------- */
 .chart-wrap { width: min(680px, 100%); }
@@ -873,7 +877,7 @@ a { color: var(--a1); }
   background: linear-gradient(180deg, var(--a1), color-mix(in srgb, var(--a1) 24%, transparent));
   transform-origin: bottom;
 }
-.col span { font-size: 12px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+.col span { font-size: 12px; color: var(--muted); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
 .col b { font-size: 13px; }
 .chart-hours { height: 130px; margin-top: 26px; }
 .chart-hours .col .bar { max-width: 22px; border-radius: 5px 5px 0 0; background: linear-gradient(180deg, var(--pink), color-mix(in srgb, var(--pink) 22%, transparent)); }
@@ -887,11 +891,28 @@ ol.top li {
   padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px;
   background: var(--panel); backdrop-filter: blur(10px);
 }
-.rank { font-family: ui-monospace, Consolas, monospace; color: var(--a1); font-weight: 700; width: 1.4em; }
+.rank { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; color: var(--a1); font-weight: 700; width: 1.4em; }
 .repo-name { font-weight: 700; min-width: 130px; }
 .bar-track { flex: 1; height: 10px; border-radius: 99px; background: rgb(255 255 255 / .08); overflow: hidden; }
 .bar-fill { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--a1), var(--a2)); transform-origin: left; }
 ol.top b { font-variant-numeric: tabular-nums; }
+
+/* ---------- Bilan : anneau de progression du mois le plus actif ---------- */
+.bilan { position: relative; width: min(236px, 60vw); aspect-ratio: 1; margin: 2px auto 20px; }
+.bilan svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.bilan circle { fill: none; stroke-width: 6; }
+.bilan-track { stroke: rgb(255 255 255 / .08); }
+.bilan-arc {
+  stroke: var(--a1); stroke-linecap: round;
+  stroke-dasharray: 326.7;
+  stroke-dashoffset: calc(326.7 * (1 - var(--part, .45)));
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--a1) 40%, transparent));
+}
+.slide.on .bilan-arc { animation: bilan-trace 1300ms 300ms var(--ease) both; }
+@keyframes bilan-trace { from { stroke-dashoffset: 326.7; } }
+.bilan-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; padding: 0 17%; }
+.bilan-num { font-family: "Big Shoulders Display", "Hanken Grotesk", sans-serif; font-size: clamp(2rem, 7vw, 3.1rem); font-weight: 800; line-height: 1; }
+.bilan-lbl { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); line-height: 1.5; }
 
 /* ---------- Navigation ---------- */
 .nav {
@@ -911,7 +932,7 @@ ol.top b { font-variant-numeric: tabular-nums; }
   box-shadow: 0 12px 30px color-mix(in srgb, var(--a1) 25%, transparent);
 }
 .nav button:disabled { opacity: .3; cursor: default; }
-.counter { pointer-events: none; font-family: ui-monospace, Consolas, monospace; font-size: 12px; letter-spacing: .18em; color: var(--muted); }
+.counter { pointer-events: none; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; letter-spacing: .18em; color: var(--muted); }
 :focus-visible { outline: 3px solid var(--a1); outline-offset: 3px; }
 
 /* ---------- Décor 3D CSS du premier écran ---------- */
@@ -1036,6 +1057,16 @@ ol.top b { font-variant-numeric: tabular-nums; }
   <div class="slide-inner">
     <p class="kicker">Bilan ${stats.year}</p>
     <h2>Le mois le plus actif : ${esc(stats.busiestMonth)}</h2>
+    <div class="bilan" style="--part:${Math.max(0.02, Math.min(1, stats.totalContributions ? stats.busiestMonthCount / stats.totalContributions : 0.45)).toFixed(3)}">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="bilan-track" cx="60" cy="60" r="52"></circle>
+        <circle class="bilan-arc" cx="60" cy="60" r="52"></circle>
+      </svg>
+      <div class="bilan-center">
+        <span class="bilan-num">${nf.format(stats.busiestMonthCount)}</span>
+        <span class="bilan-lbl">contributions en ${esc(stats.busiestMonth)}</span>
+      </div>
+    </div>
     <p class="sub">${nf.format(stats.busiestMonthCount)} contributions ce mois-là. Jour le plus actif : ${esc(stats.busiestWeekday)}. Les commits sont surtout vers ${stats.busiestHour} h.</p>
     <p class="note">Méthode : contributions du calendrier GitHub sur 12 mois glissants ; commits comptés sur tes dépôts (${esc(scopeText)}, bots exclus, doublons retirés), heures en Europe/Paris. Les noms de dépôts privés ne sont jamais affichés.<br><a href="../">Retour au site</a> · <a href="https://github.com/BEGY02300">Profil GitHub</a></p>
   </div>

@@ -644,7 +644,7 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 <div>
 <p class="kicker">Identité</p>
 <h2 class="module-title">Profil<span class="accent-dot">.</span></h2>
-<p class="module-lede">Nom et localisation remplacent les textes par défaut du site public ; le slogan alimente la citation de la section À propos (la phrase du hero est la signature fixe du portfolio).</p>
+<p class="module-lede">Nom et slogan remplacent les textes par défaut du site public (hero et section À propos) ; la localisation complète la fiche technique.</p>
 </div>
 </header>
 <div class="card">
@@ -658,7 +658,7 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 <div>
 <label for="profile-slogan">Slogan</label>
 <input id="profile-slogan" name="slogan" maxlength="160" placeholder="Je crée, je teste, je recommence.">
-<p class="field-help">La citation affichée dans la section À propos, sous le titre.</p>
+<p class="field-help">Affiché dans le hero et la citation de la section À propos.</p>
 </div>
 <div>
 <label for="profile-location">Localisation</label>
