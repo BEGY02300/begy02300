@@ -599,7 +599,7 @@ function initMotionPreference() {
    s'approche et grandissent en douceur au lieu de démarrer d'un coup au
    survol. Un seul calcul par image, rectangles remesurés après défilement,
    redimensionnement ou re-rendu. */
-function champPointeur(selecteur, rayon, appliquer, reinitialiser) {
+function champPointeur(selecteur, rayon, appliquer, reinitialiser, unique = false) {
   const pointeurFin = window.matchMedia("(hover: hover) and (pointer: fine)");
   let elements = [];
   let rects = new Map();
@@ -623,6 +623,12 @@ function champPointeur(selecteur, rayon, appliquer, reinitialiser) {
     if (mesureDirty) mesurer();
     const x = dernier.clientX;
     const y = dernier.clientY;
+    // `unique` : un seul élément (le plus proche) réagit à la fois - deux
+    // boutons voisins ne peuvent donc pas se chevaucher en se déplaçant.
+    let meilleur = null;
+    let meilleurRect = null;
+    let meilleureForce = 0;
+    let meilleureDistance = Infinity;
     for (const element of elements) {
       const rect = rects.get(element);
       if (!rect || !rect.width || !rect.height) { reinitialiser(element); continue; }
@@ -631,8 +637,23 @@ function champPointeur(selecteur, rayon, appliquer, reinitialiser) {
       const distance = Math.hypot(dx, dy);
       const force = Math.max(0, 1 - distance / rayon);
       if (force <= 0.015) { reinitialiser(element); continue; }
-      appliquer(element, rect, x, y, force);
+      if (unique) {
+        if (distance < meilleureDistance) {
+          meilleur = element;
+          meilleurRect = rect;
+          meilleureForce = force;
+          meilleureDistance = distance;
+        }
+      } else {
+        appliquer(element, rect, x, y, force);
+      }
     }
+    if (!unique) return;
+    for (const element of elements) {
+      if (element !== meilleur) reinitialiser(element);
+    }
+    // Courbe douce : effet faible de loin, franchement plus fort en approchant.
+    if (meilleur) appliquer(meilleur, meilleurRect, x, y, Math.pow(meilleureForce, 1.4));
   }
 
   function relacher() {
@@ -665,6 +686,11 @@ function initTilt() {
     element.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
     element.style.setProperty("--my", (py * 100).toFixed(1) + "%");
     element.style.setProperty("--lift", (-2 * force).toFixed(1) + "px");
+    // Halo extérieur : il se déplace du côté du pointeur et s'intensifie à
+    // mesure qu'il s'approche (aucun halo peint à l'intérieur de la carte).
+    element.style.setProperty("--halo-x", ((x - (rect.left + rect.width / 2)) * 0.07 * force).toFixed(1) + "px");
+    element.style.setProperty("--halo-y", ((y - (rect.top + rect.height / 2)) * 0.07 * force).toFixed(1) + "px");
+    element.style.setProperty("--halo", force.toFixed(3));
     element.classList.add("is-tilting");
   }, (element) => {
     if (!element.style.getPropertyValue("--rx") && !element.classList.contains("is-tilting")) return;
@@ -674,6 +700,9 @@ function initTilt() {
     element.style.removeProperty("--mx");
     element.style.removeProperty("--my");
     element.style.removeProperty("--lift");
+    element.style.removeProperty("--halo-x");
+    element.style.removeProperty("--halo-y");
+    element.style.removeProperty("--halo");
   });
 }
 
@@ -1108,12 +1137,17 @@ function projectCard(project, index) {
   if (project.coverUrl) {
     const github = /opengraph\.githubassets\.com/i.test(project.coverUrl);
     if (github) {
+      // Adresse affichée : celle du dépôt du projet, pas toujours le profil.
+      let depot = String(project.sourceRepo || "");
+      if (!depot && project.links && project.links.github) {
+        try { depot = new URL(project.links.github).pathname.replace(/^\/+|\/+$/g, ""); } catch { depot = ""; }
+      }
       cover.classList.add("is-github-preview");
       cover.append(h("div", { class: "cover-chrome", "aria-hidden": "true" },
         h("span", { class: "cover-dot" }),
         h("span", { class: "cover-dot" }),
         h("span", { class: "cover-dot" }),
-        h("span", { class: "cover-url", text: "github.com/BEGY02300" })
+        h("span", { class: "cover-url", text: "github.com/" + (depot || "BEGY02300") })
       ));
     }
     const img = h("img", {
@@ -1123,7 +1157,18 @@ function projectCard(project, index) {
     });
     // Passation sans coupure : l'aperçu apparaît en fondu au-dessus du fond de
     // la carte au lieu de remplacer d'un coup le cadre vide.
-    const montrer = () => { img.classList.remove("is-loading"); img.classList.add("is-loaded"); };
+    const montrer = () => {
+      img.classList.remove("is-loading");
+      img.classList.add("is-loaded");
+      // Aperçu GitHub : on épouse le ratio réel de l'image pour ne jamais
+      // laisser de bande sombre sur le côté (surtout en thème clair).
+      if (github && img.naturalWidth && img.naturalHeight) {
+        cover.style.aspectRatio = "auto";
+        img.style.aspectRatio = img.naturalWidth + " / " + img.naturalHeight;
+        img.style.flex = "none";
+        img.style.height = "auto";
+      }
+    };
     if (img.complete && img.naturalWidth) montrer();
     else img.addEventListener("load", montrer, { once: true });
     img.addEventListener("error", () => {

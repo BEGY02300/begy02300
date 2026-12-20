@@ -771,6 +771,25 @@ export function buildWrappedStoryHtml(stats) {
   --line: rgb(255 255 255 / .1); --ease: cubic-bezier(.2, .7, .2, 1);
   --a1: #22d3ee; --a2: #58a6ff;
 }
+/* Thème clair : l'iframe reprend le thème du site parent (même origine). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eef3f7; --panel: rgb(255 255 255 / .82); --ink: #0b1a24; --muted: #5a707c;
+  --line: rgb(6 20 30 / .12);
+}
+:root[data-theme="light"] .veil {
+  background:
+    radial-gradient(58% 42% at 50% 0%, color-mix(in srgb, var(--a1) 22%, transparent), transparent 72%),
+    radial-gradient(48% 38% at 88% 100%, color-mix(in srgb, var(--a2) 18%, transparent), transparent 72%),
+    linear-gradient(180deg, rgb(238 243 247 / .12), rgb(238 243 247 / .62) 70%, rgb(238 243 247 / .92));
+}
+:root[data-theme="light"] .big {
+  background: linear-gradient(180deg, var(--ink), var(--a1));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+:root[data-theme="light"] .stat,
+:root[data-theme="light"] ol.top li { box-shadow: 0 10px 30px rgb(10 24 34 / .07); }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 @font-face { font-family: "Hanken Grotesk"; src: url("../assets/fonts/hanken-grotesk.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
@@ -815,8 +834,9 @@ body {
   visibility: hidden; opacity: 0;
   transform: translate3d(0, 48px, -90px) rotateX(8deg);
   transition: opacity 520ms var(--ease), transform 780ms var(--ease), visibility 0s linear 780ms;
-  scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .18) transparent;
+  scrollbar-width: none; -ms-overflow-style: none;
 }
+.slide::-webkit-scrollbar { width: 0; height: 0; }
 body[data-dir="arriere"] .slide { transform: translate3d(0, -48px, -90px) rotateX(-8deg); }
 .slide.on {
   visibility: visible; opacity: 1; transform: none;
@@ -1080,6 +1100,25 @@ ol.top b { font-variant-numeric: tabular-nums; }
 <script>
 (function () {
   "use strict";
+
+  // Thème : celui du site parent quand la page est intégrée (même origine),
+  // sinon le choix mémorisé par le visiteur.
+  function themeActuel() {
+    try {
+      if (window.parent && window.parent !== window) {
+        return window.parent.document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      }
+    } catch (e) { /* origine différente */ }
+    try { return localStorage.getItem("begy-theme") === "light" ? "light" : "dark"; } catch (e2) { return "dark"; }
+  }
+  function appliquerTheme() { document.documentElement.setAttribute("data-theme", themeActuel()); }
+  appliquerTheme();
+  try {
+    if (window.parent && window.parent !== window) {
+      new MutationObserver(appliquerTheme).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    }
+  } catch (e) { /* cross-origin : thème figé */ }
+
   var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
   var stage = document.getElementById("stage");
   var bar = document.getElementById("progress");
@@ -1291,6 +1330,18 @@ ol.top b { font-variant-numeric: tabular-nums; }
       color: couleur1, size: 0.07, transparent: true, opacity: 0.8, depthWrite: false, sizeAttenuation: true
     }));
     groupe.add(particules);
+
+    function appliquerTheme3D() {
+      var clair = document.documentElement.getAttribute("data-theme") === "light";
+      fil.material.opacity = clair ? 0.38 : 0.22;
+      noyau.material.opacity = clair ? 0.7 : 0.55;
+      anneau.material.opacity = clair ? 0.55 : 0.45;
+      anneau2.material.opacity = clair ? 0.45 : 0.35;
+      particules.material.opacity = clair ? 0.6 : 0.8;
+      particules.material.size = clair ? 0.09 : 0.07;
+    }
+    appliquerTheme3D();
+    new MutationObserver(appliquerTheme3D).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
     var souris = { x: 0, y: 0 };
     var doux = { x: 0, y: 0 };

@@ -137,6 +137,22 @@ body.dialog-open {
   min-height: 40px;
 }
 
+/* Petit point d'accent qui respire : l'en-tête reste vivant sans bruit. */
+.brand::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 9px var(--accent-glow);
+  animation: brand-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes brand-pulse {
+  50% { opacity: 0.35; transform: scale(0.72); }
+}
+
 .brand-mark {
   display: grid;
   place-items: center;
@@ -519,7 +535,7 @@ body.dialog-open {
   from { opacity: 0; transform: translateY(14px); }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+
   :root:not([data-motion="lite"]) .wm-orbit-a {
     animation: wm-orbit 90s linear infinite;
   }
@@ -540,7 +556,7 @@ body.dialog-open {
   :root:not([data-motion="lite"]) .wm-halo {
     animation: wm-breath 9s ease-in-out infinite;
   }
-}
+
 
 /* Mode léger ou mouvement réduit : tout est figé à son état final. */
 :root[data-motion="lite"] .wm-orbit,
@@ -974,7 +990,7 @@ body.dialog-open {
 
 .project-cover.is-github {
   object-fit: contain;
-  background: #0d1117;
+  background: var(--surface-3);
 }
 
 /* Barre de fenêtre au-dessus des aperçus GitHub : l'image ressemble à une
@@ -1089,7 +1105,7 @@ body.dialog-open {
 .cover-flag {
   position: absolute;
   z-index: 2;
-  top: 12px;
+  bottom: 10px;
   left: 12px;
   padding: 4px 9px;
   border-radius: var(--radius-pill);
@@ -1315,12 +1331,6 @@ dialog::backdrop {
   from { opacity: 0; transform: translateY(10px); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .project-dialog::backdrop,
-  .project-dialog.is-opening .dialog-body > * {
-    animation: none;
-  }
-}
 
 /* Fermeture : la classe `is-closing` est posée par closeDialog(), qui attend
    `animationend` (ou 260 ms) avant de fermer réellement le <dialog>. */
@@ -2272,6 +2282,21 @@ dialog[open].is-closing {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--bg-soft);
+  animation: preview-in 420ms var(--ease-out);
+}
+
+@keyframes preview-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
+}
+
+.class-link {
+  transition: transform 180ms var(--ease), border-color 180ms var(--ease), background 180ms var(--ease);
+}
+
+.class-link:hover,
+.class-link:focus-visible {
+  transform: translateX(3px);
+  border-color: var(--accent-line);
 }
 
 .class-preview-head {
@@ -2447,9 +2472,6 @@ dialog[open].is-closing {
   to { transform: rotate(40deg); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .fig-voiture, .fig-avion, .fig-roue, .fig-aiguille { animation: none; }
-}
 
 :root[data-motion="lite"] .fig-voiture,
 :root[data-motion="lite"] .fig-avion,
@@ -2771,6 +2793,12 @@ html.cursor-on [role="button"] {
   --hero-p: 0;
 }
 
+/* Thème clair : les matériaux additifs de la scène 3D s'effacent sur fond blanc ;
+   ce filtre les rend visibles sans toucher à la géométrie. */
+[data-theme="light"] #hero-canvas {
+  filter: brightness(0.62) saturate(1.5) contrast(1.35);
+}
+
 .hero-main {
   translate: 0 calc(var(--hero-p) * 10px);
 }
@@ -2988,21 +3016,6 @@ html {
   animation: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .split-word {
-    opacity: 1;
-    transform: none;
-  }
-  .about-story .about-quote {
-    clip-path: none;
-  }
-  .project-card:hover .project-cover-wrap::before {
-    animation: none;
-  }
-  .preview-bar {
-    animation: none;
-  }
-}
 
 /* --------------------------------------------------------------------------
    Refonte 2026 - Phase 1 design : moins d'ornements, une seule sans-serif,
@@ -3297,13 +3310,23 @@ html {
   }
 }
 
-/* Halo lumineux à l'extérieur des cartes au survol : le contenu reste net,
-   la lueur déborde autour de la carte au lieu d'être peinte dedans. */
-.project-card:hover,
-.experiment-card:hover {
+/* Halo lumineux à l'extérieur des cartes : il se déplace du côté du pointeur
+   et s'intensifie à mesure qu'il s'approche (variables --halo-* écrites par
+   champPointeur). Rien n'est peint à l'intérieur de la carte. */
+.project-card,
+.experiment-card {
   box-shadow:
-    0 0 0 1px var(--accent-line),
-    0 18px 70px -24px var(--accent-glow),
+    var(--halo-x, 0px) var(--halo-y, 0px) calc(24px + var(--halo, 0) * 64px) calc(-8px - var(--halo, 0) * 18px) color-mix(in srgb, var(--accent) calc(var(--halo, 0) * 45%), transparent),
+    var(--shadow-2);
+}
+
+/* Sur fond clair la lueur cyan se voit moins : on la renforce et on ajoute un
+   liseré sombre pour que la carte reste détachée du fond. */
+[data-theme="light"] .project-card,
+[data-theme="light"] .experiment-card {
+  box-shadow:
+    var(--halo-x, 0px) var(--halo-y, 0px) calc(24px + var(--halo, 0) * 72px) calc(-6px - var(--halo, 0) * 14px) color-mix(in srgb, var(--accent) calc(var(--halo, 0) * 72%), transparent),
+    0 2px 0 rgb(10 24 34 / 0.04),
     var(--shadow-2);
 }
 
@@ -3343,8 +3366,21 @@ html {
 }
 
 .links-main {
+  position: relative;
+  z-index: 1;
   max-width: 720px;
   padding-block: clamp(36px, 6vw, 64px) 44px;
+}
+
+/* Fond 3D décoratif de la page liens (canvas fixe, contenu au-dessus). */
+.links-3d {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .links-intro {
@@ -3376,6 +3412,7 @@ html {
   position: relative;
   display: grid;
   place-items: center;
+  margin-top: 46px;
   margin-bottom: 6px;
   perspective: 700px;
 }
@@ -3424,9 +3461,6 @@ html {
   to { transform: rotateX(64deg) rotateY(360deg) rotateZ(360deg); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .links-orbit i { animation-duration: 60s; }
-}
 
 .links-meta {
   font-family: var(--font-mono);
@@ -3613,9 +3647,6 @@ html {
   color: var(--accent);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .link-row { animation: none; }
-}
 
 :root[data-motion="lite"] .link-row {
   animation: none;
@@ -3690,7 +3721,7 @@ main > .section {
 }
 
 @supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
+  
     main > .section {
       animation: section-enter linear both;
       animation-timeline: view();
@@ -3706,7 +3737,7 @@ main > .section {
         transform: none;
       }
     }
-  }
+  
 }
 
 /* Wrapped : squelette pendant le chargement de l'iframe, puis fondu/zoom doux. */
@@ -3736,16 +3767,6 @@ main > .section {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .wrapped-frame.is-loading iframe {
-    opacity: 1;
-    transform: none;
-  }
-  .wrapped-frame.is-loading::after {
-    animation: none;
-    background: var(--surface);
-  }
-}
 
 /* ---------- Œufs de Pâques : mode atelier (code Konami) ---------- */
 .easter-toast {
