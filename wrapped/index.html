@@ -5,139 +5,575 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GitHub Wrapped 2026 — Auguste BEGY02300</title>
 <meta name="description" content="Mon activité GitHub en 2026 : 236 contributions et 232 commits publics + privés (noms masqués), comptés séparément.">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#050b14">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1117'/%3E%3Ctext x='32' y='44' font-family='sans-serif' font-weight='800' font-size='30' fill='%2358a6ff' text-anchor='middle'%3EW%3C/text%3E%3C/svg%3E">
 <style>
-:root { color-scheme: dark; --bg:#0d1117; --panel:#131a24; --ink:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --accent2:#f778ba; --accent3:#3fb950; --line:#30363d; }
-* { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; overflow:hidden; }
-.progress { position:fixed; top:0; left:0; right:0; display:flex; gap:6px; padding:14px 16px; z-index:10; }
-.progress button { flex:1; height:5px; border:0; border-radius:99px; background:#2a3342; cursor:pointer; padding:0; }
-.progress button.on { background:var(--accent); }
-.slide { min-height:100svh; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:72px 24px 96px; }
-.slide.on { display:flex; }
-.slide .kicker { font-family:ui-monospace,Consolas,monospace; letter-spacing:3px; font-size:13px; color:var(--accent); margin:0 0 14px; text-transform:uppercase; }
-.slide h1 { font-size:clamp(2rem,10vw,5.2rem); line-height:1.02; margin:0 0 10px; font-weight:800; letter-spacing:-.02em; overflow-wrap:anywhere; }
-.slide h2 { font-size:clamp(1.8rem,6vw,3.2rem); line-height:1.05; margin:0 0 22px; font-weight:800; overflow-wrap:anywhere; }
-.big { font-size:clamp(4.5rem,18vw,9rem); font-weight:800; line-height:1; color:var(--accent); margin:6px 0; font-variant-numeric:tabular-nums; }
-.sub { color:var(--muted); font-size:clamp(1rem,2.6vw,1.3rem); margin:0; max-width:36ch; }
-.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; width:min(820px,100%); margin-top:8px; }
-.stat { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px 14px; }
-.stat .v { display:block; font-size:2.15rem; font-weight:800; line-height:1.05; }
-.stat .l { display:block; margin-top:8px; font-family:ui-monospace,Consolas,monospace; font-size:12px; letter-spacing:1.4px; color:var(--muted); text-transform:uppercase; }
-.chart { display:flex; align-items:flex-end; gap:8px; height:190px; width:min(640px,100%); margin-top:10px; }
-.chart-wrap { width:min(640px,100%); }
-.chart-wrap .chart { width:100%; }
-.col { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:6px; min-width:0; height:100%; }
-.col .bar { width:100%; max-width:44px; border-radius:8px 8px 0 0; background:var(--accent); }
-.col span { font-size:12px; color:var(--muted); font-family:ui-monospace,Consolas,monospace; }
-.col b { font-size:13px; }
-.chart-hours { height:130px; margin-top:26px; }
-.chart-hours .col .bar { background:var(--accent2); max-width:22px; border-radius:5px 5px 0 0; }
-.chart-hours .col span { font-size:12px; visibility:hidden; }
-.chart-hours .col:nth-child(3n+1) span { visibility:visible; }
-ol.top { list-style:none; margin:0; padding:0; width:min(640px,100%); display:grid; gap:12px; text-align:left; }
-ol.top li { display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
-.rank { font-family:ui-monospace,Consolas,monospace; color:var(--accent); font-weight:700; width:1.4em; }
-.repo-name { font-weight:700; min-width:130px; }
-.bar-track { flex:1; height:10px; border-radius:99px; background:#21262d; overflow:hidden; }
-.bar-fill { display:block; height:100%; background:var(--accent3); border-radius:99px; }
-ol.top b { font-variant-numeric:tabular-nums; }
-.note { color:var(--muted); font-size:.92rem; max-width:58ch; margin-top:22px; line-height:1.6; }
-a { color:var(--accent); }
-.nav { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:space-between; padding:16px 20px calc(16px + env(safe-area-inset-bottom)); z-index:10; }
-.nav button { width:52px; height:52px; border-radius:50%; border:1px solid var(--line); background:var(--panel); color:var(--ink); font-size:22px; cursor:pointer; }
-.nav button:hover { border-color:var(--accent); color:var(--accent); }
-.nav button:disabled { opacity:.35; cursor:default; }
-:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
-@media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+:root {
+  color-scheme: dark;
+  --bg: #050b14; --panel: rgb(13 24 36 / .78); --ink: #e8f1f6; --muted: #8ea6b4;
+  --accent: #22d3ee; --accent2: #58a6ff; --accent3: #3fb950; --pink: #f778ba;
+  --line: rgb(255 255 255 / .1); --ease: cubic-bezier(.2, .7, .2, 1);
+  --a1: #22d3ee; --a2: #58a6ff;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; overflow: hidden; background: var(--bg); color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+#bg3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; pointer-events: none; }
+.veil {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  transition: background 900ms ease;
+  background:
+    radial-gradient(58% 42% at 50% 0%, color-mix(in srgb, var(--a1) 16%, transparent), transparent 72%),
+    radial-gradient(48% 38% at 88% 100%, color-mix(in srgb, var(--a2) 14%, transparent), transparent 72%),
+    linear-gradient(180deg, rgb(5 11 20 / .18), rgb(5 11 20 / .66) 70%, rgb(5 11 20 / .9));
+}
+
+/* ---------- Progression ---------- */
+.progress { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 6px; padding: 14px 16px; z-index: 10; }
+.progress button {
+  position: relative; flex: 1; height: 5px; padding: 0; border: 0; border-radius: 99px;
+  background: rgb(255 255 255 / .14); cursor: pointer; overflow: hidden;
+  transition: background 300ms ease;
+}
+.progress button::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(90deg, var(--a1), var(--a2));
+  transform: scaleX(0); transform-origin: left;
+  transition: transform 520ms var(--ease);
+}
+.progress button.on { background: rgb(255 255 255 / .08); }
+.progress button.on::after { transform: scaleX(1); }
+.progress button:hover { background: rgb(255 255 255 / .28); }
+
+/* ---------- Scène et slides ---------- */
+.stage { position: fixed; inset: 0; z-index: 1; perspective: 1400px; }
+.slide {
+  position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden;
+  visibility: hidden; opacity: 0;
+  transform: translate3d(0, 48px, -90px) rotateX(8deg);
+  transition: opacity 520ms var(--ease), transform 780ms var(--ease), visibility 0s linear 780ms;
+  scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .18) transparent;
+}
+body[data-dir="arriere"] .slide { transform: translate3d(0, -48px, -90px) rotateX(-8deg); }
+.slide.on {
+  visibility: visible; opacity: 1; transform: none;
+  transition-delay: 70ms, 70ms, 0s;
+}
+.slide-inner {
+  position: relative; min-height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 84px 24px 122px;
+  transform: rotateX(calc(var(--py, 0) * -1.6deg)) rotateY(calc(var(--px, 0) * 2deg));
+  transition: transform 180ms linear;
+  will-change: transform;
+}
+
+/* ---------- Textes ---------- */
+.kicker {
+  font-family: ui-monospace, Consolas, monospace; letter-spacing: .32em; font-size: 12px;
+  color: var(--a1); margin: 0 0 16px; text-transform: uppercase;
+}
+h1 { font-size: clamp(2.1rem, 8.4vw, 4.8rem); line-height: 1.02; margin: 0 0 10px; font-weight: 800; letter-spacing: -.025em; overflow-wrap: anywhere; }
+h2 { font-size: clamp(1.5rem, 5.4vw, 2.6rem); line-height: 1.08; margin: 0 0 26px; font-weight: 800; overflow-wrap: anywhere; }
+.big {
+  font-size: clamp(4.4rem, 17vw, 9rem); font-weight: 800; line-height: .95;
+  margin: 10px 0 6px; font-variant-numeric: tabular-nums; letter-spacing: -.03em;
+  background: linear-gradient(180deg, #ffffff, var(--a1));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 18px 40px color-mix(in srgb, var(--a1) 30%, transparent));
+}
+.sub { color: var(--muted); font-size: clamp(.95rem, 2.4vw, 1.15rem); margin: 0 auto; max-width: 38ch; line-height: 1.55; }
+.note { color: var(--muted); font-size: .92rem; max-width: 58ch; margin: 26px auto 0; line-height: 1.6; }
+a { color: var(--a1); }
+.hint-swap {
+  margin: 28px 0 0; font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+  letter-spacing: .2em; text-transform: uppercase; color: var(--muted); opacity: .8;
+}
+
+/* ---------- Cartes de stats ---------- */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; width: min(760px, 100%); margin-top: 6px; }
+.stat {
+  position: relative; overflow: hidden; padding: 22px 16px;
+  border: 1px solid var(--line); border-radius: 18px;
+  background: var(--panel); backdrop-filter: blur(10px);
+}
+.stat::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(130% 100% at 50% 0%, color-mix(in srgb, var(--a1) 16%, transparent), transparent 62%);
+}
+.stat .v { position: relative; display: block; font-size: 2.1rem; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.stat .l { position: relative; display: block; margin-top: 8px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+
+/* ---------- Graphiques ---------- */
+.chart-wrap { width: min(680px, 100%); }
+.chart { display: flex; align-items: flex-end; gap: 8px; height: 190px; margin-top: 10px; }
+.col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; height: 100%; }
+.col .bar {
+  width: 100%; max-width: 44px; border-radius: 8px 8px 0 0;
+  background: linear-gradient(180deg, var(--a1), color-mix(in srgb, var(--a1) 24%, transparent));
+  transform-origin: bottom;
+}
+.col span { font-size: 12px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+.col b { font-size: 13px; }
+.chart-hours { height: 130px; margin-top: 26px; }
+.chart-hours .col .bar { max-width: 22px; border-radius: 5px 5px 0 0; background: linear-gradient(180deg, var(--pink), color-mix(in srgb, var(--pink) 22%, transparent)); }
+.chart-hours .col span { font-size: 12px; visibility: hidden; }
+.chart-hours .col:nth-child(3n+1) span { visibility: visible; }
+
+/* ---------- Listes ---------- */
+ol.top { list-style: none; margin: 0; padding: 0; width: min(660px, 100%); display: grid; gap: 12px; text-align: left; }
+ol.top li {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--panel); backdrop-filter: blur(10px);
+}
+.rank { font-family: ui-monospace, Consolas, monospace; color: var(--a1); font-weight: 700; width: 1.4em; }
+.repo-name { font-weight: 700; min-width: 130px; }
+.bar-track { flex: 1; height: 10px; border-radius: 99px; background: rgb(255 255 255 / .08); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--a1), var(--a2)); transform-origin: left; }
+ol.top b { font-variant-numeric: tabular-nums; }
+
+/* ---------- Navigation ---------- */
+.nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 16px 20px calc(16px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.nav button {
+  pointer-events: auto; width: 52px; height: 52px; border-radius: 50%;
+  border: 1px solid var(--line); color: var(--ink); font-size: 22px; cursor: pointer;
+  background: color-mix(in srgb, var(--panel) 82%, transparent); backdrop-filter: blur(10px);
+  transition: border-color 200ms, color 200ms, transform 200ms, box-shadow 200ms;
+}
+.nav button:hover:not(:disabled) {
+  border-color: var(--a1); color: var(--a1); transform: translateY(-2px);
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--a1) 25%, transparent);
+}
+.nav button:disabled { opacity: .3; cursor: default; }
+.counter { pointer-events: none; font-family: ui-monospace, Consolas, monospace; font-size: 12px; letter-spacing: .18em; color: var(--muted); }
+:focus-visible { outline: 3px solid var(--a1); outline-offset: 3px; }
+
+/* ---------- Décor 3D CSS du premier écran ---------- */
+.orbit { position: absolute; top: 50%; left: 50%; width: min(88vw, 560px); aspect-ratio: 1; transform: translate(-50%, -50%); z-index: -1; pointer-events: none; opacity: .5; }
+.orbit span { position: absolute; inset: 0; border: 1px solid color-mix(in srgb, var(--a1) 40%, transparent); border-radius: 50%; animation: tumble 18s linear infinite; }
+.orbit span:nth-child(2) { inset: 12%; border-color: color-mix(in srgb, var(--a2) 40%, transparent); animation-duration: 24s; animation-direction: reverse; }
+.orbit span:nth-child(3) { inset: 26%; border-color: color-mix(in srgb, var(--pink) 32%, transparent); animation-duration: 30s; }
+@keyframes tumble {
+  from { transform: rotateX(66deg) rotateY(0deg) rotateZ(0deg); }
+  to { transform: rotateX(66deg) rotateY(360deg) rotateZ(360deg); }
+}
+
+/* ---------- Entrées animées (uniquement la slide active) ---------- */
+@keyframes rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes grow-y { from { transform: scaleY(0); } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+.slide.on .kicker { animation: rise 640ms var(--ease) both; }
+.slide.on h1, .slide.on h2 { animation: rise 720ms 60ms var(--ease) both; }
+.slide.on .big { animation: rise 820ms 120ms var(--ease) both; }
+.slide.on .sub, .slide.on .hint-swap { animation: rise 720ms 180ms var(--ease) both; }
+.slide.on .note { animation: rise 720ms 260ms var(--ease) both; }
+.slide.on .stat { animation: pop 700ms var(--ease) both; }
+.slide.on .stat:nth-child(2) { animation-delay: 90ms; }
+.slide.on .stat:nth-child(3) { animation-delay: 180ms; }
+.slide.on .stat:nth-child(4) { animation-delay: 270ms; }
+.slide.on .col .bar { animation: grow-y 900ms var(--ease) both; }
+.slide.on .chart .col:nth-child(2) .bar { animation-delay: 60ms; }
+.slide.on .chart .col:nth-child(3) .bar { animation-delay: 120ms; }
+.slide.on .chart .col:nth-child(4) .bar { animation-delay: 180ms; }
+.slide.on .chart .col:nth-child(5) .bar { animation-delay: 240ms; }
+.slide.on .chart .col:nth-child(6) .bar { animation-delay: 300ms; }
+.slide.on .chart .col:nth-child(7) .bar { animation-delay: 360ms; }
+.slide.on .chart-hours .col .bar { animation-delay: 220ms; }
+.slide.on .bar-fill { animation: grow-x 1s 140ms var(--ease) both; }
+.slide.on ol.top li { animation: rise 560ms var(--ease) both; }
+.slide.on ol.top li:nth-child(2) { animation-delay: 80ms; }
+.slide.on ol.top li:nth-child(3) { animation-delay: 160ms; }
+.slide.on ol.top li:nth-child(4) { animation-delay: 240ms; }
+.slide.on ol.top li:nth-child(5) { animation-delay: 320ms; }
+
+@media (max-width: 680px) {
+  .slide-inner { padding: 74px 18px 112px; }
+  .repo-name { min-width: 96px; }
+  .chart { gap: 5px; }
+  .chart-hours { gap: 3px; }
+}
+@media (max-height: 720px) {
+  .chart { height: 140px; }
+  .chart-hours { height: 96px; margin-top: 18px; }
+  .slide-inner { padding-top: 64px; }
+  h2 { margin-bottom: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide, .progress button::after { transition-duration: 1ms; }
+  .slide.on *, .orbit span, .progress button.on::after { animation: none !important; }
+  .slide-inner { transform: none; transition: none; }
+}
 </style>
 </head>
 <body>
+<canvas id="bg3d" aria-hidden="true"></canvas>
+<div class="veil" aria-hidden="true"></div>
 <div class="progress" id="progress" role="tablist" aria-label="Slides du Wrapped"></div>
 
-<section class="slide on">
-<p class="kicker">GitHub · 2026</p>
-<h1>Mon année sur GitHub</h1>
-<p class="big">236</p>
-<p class="sub">contributions cette année · 232 commits publics + privés (noms masqués), comptés séparément</p>
+<main class="stage" id="stage">
+<section class="slide on" aria-label="Introduction">
+  <div class="slide-inner">
+    <div class="orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+    <p class="kicker">GitHub · 2026</p>
+    <h1>Mon année sur GitHub</h1>
+    <p class="big">236</p>
+    <p class="sub">contributions cette année · 232 commits publics + privés (noms masqués), comptés séparément</p>
+    <p class="hint-swap" aria-hidden="true">← → ou glisse pour naviguer</p>
+  </div>
 </section>
 
-<section class="slide">
-<p class="kicker">Activité</p>
-<h2>Quelques repères</h2>
-<div class="stats">
-<div class="stat"><span class="v">42</span><span class="l">jours actifs</span></div>
-<div class="stat"><span class="v">7 j</span><span class="l">record de série</span></div>
-<div class="stat"><span class="v">13 décembre</span><span class="l">plus gros jour · 31 contributions</span></div>
-</div>
-<p class="note">Les contributions viennent du calendrier GitHub (12 derniers mois). Les commits sont comptés à part : les deux totaux ne mesurent pas la même chose.</p>
+<section class="slide" aria-label="Quelques repères">
+  <div class="slide-inner">
+    <p class="kicker">Activité</p>
+    <h2>Quelques repères</h2>
+    <div class="stats">
+      <div class="stat"><span class="v">42</span><span class="l">jours actifs</span></div>
+      <div class="stat"><span class="v">7 j</span><span class="l">record de série</span></div>
+      <div class="stat"><span class="v">13 décembre</span><span class="l">plus gros jour · 31 contributions</span></div>
+    </div>
+    <p class="note">Les contributions viennent du calendrier GitHub (12 derniers mois). Les commits sont comptés à part : les deux totaux ne mesurent pas la même chose.</p>
+  </div>
 </section>
 
-<section class="slide">
-<p class="kicker">Rythme</p>
-<h2>Mes jours d’activité</h2>
-<div class="chart-wrap">
-<div class="chart" aria-label="Contributions par jour de semaine"><div class="col"><div class="bar" style="height:50px"></div><span>lun</span><b>29</b></div><div class="col"><div class="bar" style="height:47px"></div><span>mar</span><b>27</b></div><div class="col"><div class="bar" style="height:23px"></div><span>mer</span><b>13</b></div><div class="col"><div class="bar" style="height:30px"></div><span>jeu</span><b>17</b></div><div class="col"><div class="bar" style="height:37px"></div><span>ven</span><b>21</b></div><div class="col"><div class="bar" style="height:104px"></div><span>sam</span><b>60</b></div><div class="col"><div class="bar" style="height:120px"></div><span>dim</span><b>69</b></div></div>
-<div class="chart chart-hours" aria-label="Commits par heure, heure de Paris"><div class="col hour" title="0 h : 11"><div class="bar" style="height:32px"></div><span>0</span></div><div class="col hour" title="1 h : 10"><div class="bar" style="height:29px"></div><span>1</span></div><div class="col hour" title="2 h : 1"><div class="bar" style="height:3px"></div><span>2</span></div><div class="col hour" title="3 h : 0"><div class="bar" style="height:2px"></div><span>3</span></div><div class="col hour" title="4 h : 0"><div class="bar" style="height:2px"></div><span>4</span></div><div class="col hour" title="5 h : 0"><div class="bar" style="height:2px"></div><span>5</span></div><div class="col hour" title="6 h : 0"><div class="bar" style="height:2px"></div><span>6</span></div><div class="col hour" title="7 h : 1"><div class="bar" style="height:3px"></div><span>7</span></div><div class="col hour" title="8 h : 17"><div class="bar" style="height:49px"></div><span>8</span></div><div class="col hour" title="9 h : 2"><div class="bar" style="height:6px"></div><span>9</span></div><div class="col hour" title="10 h : 5"><div class="bar" style="height:14px"></div><span>10</span></div><div class="col hour" title="11 h : 18"><div class="bar" style="height:52px"></div><span>11</span></div><div class="col hour" title="12 h : 9"><div class="bar" style="height:26px"></div><span>12</span></div><div class="col hour" title="13 h : 18"><div class="bar" style="height:52px"></div><span>13</span></div><div class="col hour" title="14 h : 20"><div class="bar" style="height:58px"></div><span>14</span></div><div class="col hour" title="15 h : 4"><div class="bar" style="height:12px"></div><span>15</span></div><div class="col hour" title="16 h : 9"><div class="bar" style="height:26px"></div><span>16</span></div><div class="col hour" title="17 h : 6"><div class="bar" style="height:17px"></div><span>17</span></div><div class="col hour" title="18 h : 14"><div class="bar" style="height:41px"></div><span>18</span></div><div class="col hour" title="19 h : 14"><div class="bar" style="height:41px"></div><span>19</span></div><div class="col hour" title="20 h : 27"><div class="bar" style="height:78px"></div><span>20</span></div><div class="col hour" title="21 h : 1"><div class="bar" style="height:3px"></div><span>21</span></div><div class="col hour" title="22 h : 29"><div class="bar" style="height:84px"></div><span>22</span></div><div class="col hour" title="23 h : 16"><div class="bar" style="height:46px"></div><span>23</span></div></div>
-</div>
-<p class="note">Les barres du haut montrent les contributions par jour. Celles du bas montrent les commits par heure, en heure de Paris : le plus souvent vers <b>22 h</b> (29 commits). 29 % des commits sont entre 22 h et 5 h ; 55 % des contributions tombent le week-end.</p>
+<section class="slide" aria-label="Mes jours d’activité">
+  <div class="slide-inner">
+    <p class="kicker">Rythme</p>
+    <h2>Mes jours d’activité</h2>
+    <div class="chart-wrap">
+      <div class="chart" aria-label="Contributions par jour de semaine"><div class="col"><div class="bar" style="height:50px"></div><span>lun</span><b>29</b></div><div class="col"><div class="bar" style="height:47px"></div><span>mar</span><b>27</b></div><div class="col"><div class="bar" style="height:23px"></div><span>mer</span><b>13</b></div><div class="col"><div class="bar" style="height:30px"></div><span>jeu</span><b>17</b></div><div class="col"><div class="bar" style="height:37px"></div><span>ven</span><b>21</b></div><div class="col"><div class="bar" style="height:104px"></div><span>sam</span><b>60</b></div><div class="col"><div class="bar" style="height:120px"></div><span>dim</span><b>69</b></div></div>
+      <div class="chart chart-hours" aria-label="Commits par heure, heure de Paris"><div class="col hour" title="0 h : 11"><div class="bar" style="height:32px"></div><span>0</span></div><div class="col hour" title="1 h : 10"><div class="bar" style="height:29px"></div><span>1</span></div><div class="col hour" title="2 h : 1"><div class="bar" style="height:3px"></div><span>2</span></div><div class="col hour" title="3 h : 0"><div class="bar" style="height:2px"></div><span>3</span></div><div class="col hour" title="4 h : 0"><div class="bar" style="height:2px"></div><span>4</span></div><div class="col hour" title="5 h : 0"><div class="bar" style="height:2px"></div><span>5</span></div><div class="col hour" title="6 h : 0"><div class="bar" style="height:2px"></div><span>6</span></div><div class="col hour" title="7 h : 1"><div class="bar" style="height:3px"></div><span>7</span></div><div class="col hour" title="8 h : 17"><div class="bar" style="height:49px"></div><span>8</span></div><div class="col hour" title="9 h : 2"><div class="bar" style="height:6px"></div><span>9</span></div><div class="col hour" title="10 h : 5"><div class="bar" style="height:14px"></div><span>10</span></div><div class="col hour" title="11 h : 18"><div class="bar" style="height:52px"></div><span>11</span></div><div class="col hour" title="12 h : 9"><div class="bar" style="height:26px"></div><span>12</span></div><div class="col hour" title="13 h : 18"><div class="bar" style="height:52px"></div><span>13</span></div><div class="col hour" title="14 h : 20"><div class="bar" style="height:58px"></div><span>14</span></div><div class="col hour" title="15 h : 4"><div class="bar" style="height:12px"></div><span>15</span></div><div class="col hour" title="16 h : 9"><div class="bar" style="height:26px"></div><span>16</span></div><div class="col hour" title="17 h : 6"><div class="bar" style="height:17px"></div><span>17</span></div><div class="col hour" title="18 h : 14"><div class="bar" style="height:41px"></div><span>18</span></div><div class="col hour" title="19 h : 14"><div class="bar" style="height:41px"></div><span>19</span></div><div class="col hour" title="20 h : 27"><div class="bar" style="height:78px"></div><span>20</span></div><div class="col hour" title="21 h : 1"><div class="bar" style="height:3px"></div><span>21</span></div><div class="col hour" title="22 h : 29"><div class="bar" style="height:84px"></div><span>22</span></div><div class="col hour" title="23 h : 16"><div class="bar" style="height:46px"></div><span>23</span></div></div>
+    </div>
+    <p class="note">Les barres du haut montrent les contributions par jour. Celles du bas montrent les commits par heure, en heure de Paris : le plus souvent vers <b>22 h</b> (29 commits). 29 % des commits sont entre 22 h et 5 h ; 55 % des contributions tombent le week-end.</p>
+  </div>
 </section>
 
-<section class="slide">
-<p class="kicker">Top dépôts</p>
-<h2>Les dépôts où j’ai le plus contribué</h2>
-<ol class="top"><li><span class="rank">1</span><span class="repo-name">begy02300</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><b>118</b></li><li><span class="rank">2</span><span class="repo-name">GitHub-Desk</span><span class="bar-track"><span class="bar-fill" style="width:6%"></span></span><b>7</b></li><li><span class="rank">3</span><span class="repo-name">adb-toolkit</span><span class="bar-track"><span class="bar-fill" style="width:4%"></span></span><b>5</b></li><li><span class="rank">4</span><span class="repo-name">pixel-lab-snt</span><span class="bar-track"><span class="bar-fill" style="width:3%"></span></span><b>3</b></li><li><span class="rank">5</span><span class="repo-name">deporte-motor</span><span class="bar-track"><span class="bar-fill" style="width:2%"></span></span><b>2</b></li></ol>
-<p class="note">Classement par nombre de commits. Les noms affichés sont ceux des dépôts publics ; les dépôts privés restent anonymes.</p>
+<section class="slide" aria-label="Top dépôts">
+  <div class="slide-inner">
+    <p class="kicker">Top dépôts</p>
+    <h2>Les dépôts où j’ai le plus contribué</h2>
+    <ol class="top"><li><span class="rank">1</span><span class="repo-name">begy02300</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><b>118</b></li><li><span class="rank">2</span><span class="repo-name">GitHub-Desk</span><span class="bar-track"><span class="bar-fill" style="width:6%"></span></span><b>7</b></li><li><span class="rank">3</span><span class="repo-name">adb-toolkit</span><span class="bar-track"><span class="bar-fill" style="width:4%"></span></span><b>5</b></li><li><span class="rank">4</span><span class="repo-name">pixel-lab-snt</span><span class="bar-track"><span class="bar-fill" style="width:3%"></span></span><b>3</b></li><li><span class="rank">5</span><span class="repo-name">deporte-motor</span><span class="bar-track"><span class="bar-fill" style="width:2%"></span></span><b>2</b></li></ol>
+    <p class="note">Classement par nombre de commits. Les noms affichés sont ceux des dépôts publics ; les dépôts privés restent anonymes.</p>
+  </div>
 </section>
 
-<section class="slide">
-<p class="kicker">Genres</p>
-<h2>Langages des dépôts publics</h2>
-<ol class="top"><li><span class="rank">1</span><span class="repo-name">JavaScript</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><b>70.6 %</b></li><li><span class="rank">2</span><span class="repo-name">HTML</span><span class="bar-track"><span class="bar-fill" style="width:18%"></span></span><b>12.6 %</b></li><li><span class="rank">3</span><span class="repo-name">TypeScript</span><span class="bar-track"><span class="bar-fill" style="width:13%"></span></span><b>8.9 %</b></li><li><span class="rank">4</span><span class="repo-name">Python</span><span class="bar-track"><span class="bar-fill" style="width:6%"></span></span><b>4.3 %</b></li><li><span class="rank">5</span><span class="repo-name">CSS</span><span class="bar-track"><span class="bar-fill" style="width:5%"></span></span><b>3.3 %</b></li></ol>
-<p class="note">Répartition calculée à partir des fichiers de code suivis par GitHub ; les fichiers générés sont écartés.</p>
+<section class="slide" aria-label="Langages">
+  <div class="slide-inner">
+    <p class="kicker">Genres</p>
+    <h2>Langages des dépôts publics</h2>
+    <ol class="top"><li><span class="rank">1</span><span class="repo-name">JavaScript</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><b>70.6 %</b></li><li><span class="rank">2</span><span class="repo-name">HTML</span><span class="bar-track"><span class="bar-fill" style="width:18%"></span></span><b>12.6 %</b></li><li><span class="rank">3</span><span class="repo-name">TypeScript</span><span class="bar-track"><span class="bar-fill" style="width:13%"></span></span><b>8.9 %</b></li><li><span class="rank">4</span><span class="repo-name">Python</span><span class="bar-track"><span class="bar-fill" style="width:6%"></span></span><b>4.3 %</b></li><li><span class="rank">5</span><span class="repo-name">CSS</span><span class="bar-track"><span class="bar-fill" style="width:5%"></span></span><b>3.3 %</b></li></ol>
+    <p class="note">Répartition calculée à partir des fichiers de code suivis par GitHub ; les fichiers générés sont écartés.</p>
+  </div>
 </section>
 
-<section class="slide">
-<p class="kicker">Bilan 2026</p>
-<h2>Le mois le plus actif : décembre</h2>
-<p class="sub">106 contributions ce mois-là. Jour le plus actif : dimanche. Les commits sont surtout vers 22 h.</p>
-<p class="note">Méthode : contributions du calendrier GitHub sur 12 mois glissants ; commits comptés sur tes dépôts (publics + privés (noms masqués), bots exclus, doublons retirés), heures en Europe/Paris. Les noms de dépôts privés ne sont jamais affichés.<br><a href="../">Retour au site</a> · <a href="https://github.com/BEGY02300">Profil GitHub</a></p>
+<section class="slide" aria-label="Bilan">
+  <div class="slide-inner">
+    <p class="kicker">Bilan 2026</p>
+    <h2>Le mois le plus actif : décembre</h2>
+    <p class="sub">106 contributions ce mois-là. Jour le plus actif : dimanche. Les commits sont surtout vers 22 h.</p>
+    <p class="note">Méthode : contributions du calendrier GitHub sur 12 mois glissants ; commits comptés sur tes dépôts (publics + privés (noms masqués), bots exclus, doublons retirés), heures en Europe/Paris. Les noms de dépôts privés ne sont jamais affichés.<br><a href="../">Retour au site</a> · <a href="https://github.com/BEGY02300">Profil GitHub</a></p>
+  </div>
 </section>
+</main>
 
 <nav class="nav" aria-label="Navigation entre les slides">
 <button type="button" id="prev" aria-label="Slide précédente">←</button>
+<span class="counter" id="counter" aria-hidden="true">1 / 6</span>
 <button type="button" id="next" aria-label="Slide suivante">→</button>
 </nav>
 
 <script>
 (function () {
+  "use strict";
   var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+  var stage = document.getElementById("stage");
   var bar = document.getElementById("progress");
-  var current = 0;
-  slides.forEach(function (_, i) {
+  var compteur = document.getElementById("counter");
+  var reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var PALETTES = [
+    ["#22d3ee", "#58a6ff"], ["#58a6ff", "#3fb950"], ["#f778ba", "#a78bfa"],
+    ["#3fb950", "#22d3ee"], ["#a78bfa", "#f778ba"], ["#22d3ee", "#f778ba"]
+  ];
+  var current = -1;
+
+  var dots = slides.map(function (_, i) {
     var b = document.createElement("button");
     b.type = "button";
     b.setAttribute("aria-label", "Aller à la slide " + (i + 1));
     b.addEventListener("click", function () { go(i); });
     bar.appendChild(b);
+    return b;
   });
-  var dots = Array.prototype.slice.call(bar.children);
-  function go(i) {
-    current = Math.max(0, Math.min(slides.length - 1, i));
-    slides.forEach(function (s, j) { s.classList.toggle("on", j === current); });
-    dots.forEach(function (d, j) { d.classList.toggle("on", j === current); });
-    document.getElementById("prev").disabled = current === 0;
-    document.getElementById("next").disabled = current === slides.length - 1;
+
+  function reglerPalette(i) {
+    var p = PALETTES[i % PALETTES.length];
+    document.body.style.setProperty("--a1", p[0]);
+    document.body.style.setProperty("--a2", p[1]);
   }
+
+  function animerCompteurs(slide) {
+    if (!slide || reduit) return;
+    slide.querySelectorAll(".big, .stat .v").forEach(function (node) {
+      var texte = node.getAttribute("data-texte") || node.textContent.trim();
+      node.setAttribute("data-texte", texte);
+      var chiffres = texte.replace(/[\s\u00a0\u202f]/g, "");
+      if (!/^\d+$/.test(chiffres)) { node.textContent = texte; return; }
+      var cible = Number(chiffres);
+      if (cible < 10) { node.textContent = texte; return; }
+      var debut = 0;
+      var pas = function (t) {
+        if (!debut) debut = t;
+        var p = Math.min(1, (t - debut) / 1200);
+        var e = 1 - Math.pow(1 - p, 3);
+        node.textContent = String(Math.round(cible * e));
+        if (p < 1) requestAnimationFrame(pas);
+        else node.textContent = texte;
+      };
+      node.textContent = "0";
+      requestAnimationFrame(pas);
+    });
+  }
+
+  function go(i) {
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    if (i === current) return;
+    var direction = i > current ? 1 : -1;
+    document.body.setAttribute("data-dir", direction > 0 ? "avant" : "arriere");
+    current = i;
+    slides.forEach(function (s, j) {
+      s.classList.toggle("on", j === i);
+      if (j === i) s.removeAttribute("aria-hidden");
+      else s.setAttribute("aria-hidden", "true");
+      s.inert = j !== i;
+    });
+    dots.forEach(function (d, j) {
+      d.classList.toggle("on", j === i);
+      if (j === i) d.setAttribute("aria-current", "step");
+      else d.removeAttribute("aria-current");
+    });
+    document.getElementById("prev").disabled = i === 0;
+    document.getElementById("next").disabled = i === slides.length - 1;
+    if (compteur) compteur.textContent = (i + 1) + " / " + slides.length;
+    reglerPalette(i);
+    animerCompteurs(slides[i]);
+    window.dispatchEvent(new CustomEvent("wrapped:slide", { detail: { index: i, direction: direction } }));
+    try { history.replaceState(null, "", "?slide=" + i); } catch (e) { /* iframe restreinte */ }
+  }
+
   document.getElementById("prev").addEventListener("click", function () { go(current - 1); });
   document.getElementById("next").addEventListener("click", function () { go(current + 1); });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(current + 1); }
-    if (e.key === "ArrowLeft") { e.preventDefault(); go(current - 1); }
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var tag = (document.activeElement && document.activeElement.tagName) || "";
+    if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); go(current + 1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(current - 1); }
+    else if (e.key === "Home") { e.preventDefault(); go(0); }
+    else if (e.key === "End") { e.preventDefault(); go(slides.length - 1); }
+    else if (e.key === " " && !/^(A|BUTTON|INPUT|TEXTAREA|SELECT)$/.test(tag)) { e.preventDefault(); go(current + 1); }
   });
-  var startParam = Number(new URLSearchParams(location.search).get("slide"));
-  go(Number.isFinite(startParam) ? startParam : 0);
+
+  // Glissement tactile horizontal (vertical = défilement du contenu).
+  var depart = null;
+  stage.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "mouse") return;
+    depart = { x: e.clientX, y: e.clientY, t: Date.now() };
+  }, { passive: true });
+  stage.addEventListener("pointerup", function (e) {
+    if (!depart) return;
+    var dx = e.clientX - depart.x;
+    var dy = e.clientY - depart.y;
+    var rapide = Date.now() - depart.t < 900;
+    depart = null;
+    if (rapide && Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.3) go(current + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+
+  var debut = Number(new URLSearchParams(location.search).get("slide"));
+  go(Number.isFinite(debut) ? debut : 0);
+
+  // Profondeur réactive : le contenu s'incline légèrement avec le pointeur.
+  if (!reduit) {
+    window.addEventListener("pointermove", function (e) {
+      var x = e.clientX / window.innerWidth - 0.5;
+      var y = e.clientY / window.innerHeight - 0.5;
+      document.body.style.setProperty("--px", x.toFixed(3));
+      document.body.style.setProperty("--py", y.toFixed(3));
+    }, { passive: true });
+  }
+
+  /* ---------- Fond 3D réactif (Three.js vendorisé, chargé à la demande) ---------- */
+  var canvas3D = document.getElementById("bg3d");
+  if (canvas3D) {
+    // L'iframe du Wrapped est parfois chargée en avance par le navigateur : on
+    // ne lance la 3D que quand la section approche vraiment de l'écran, pour ne
+    // pas voler le processeur de la page d'accueil (même origine : accès au
+    // document parent autorisé). Page ouverte seule : démarrage immédiat.
+    quandVisible(function () {
+      import("../assets/js/vendor/three.module.js").then(initFond3D).catch(function () { /* dégradé CSS seul */ });
+    });
+  }
+
+  function quandVisible(callback) {
+    var cadre = null;
+    try { cadre = window.frameElement; } catch (e) { cadre = null; }
+    if (!cadre || !window.parent) { callback(); return; }
+    var lance = false;
+    var prevu = false;
+    function verifier() {
+      prevu = false;
+      if (lance) return;
+      var r = cadre.getBoundingClientRect();
+      var h = window.parent.innerHeight || 800;
+      if (r.top < h + 240 && r.bottom > -240) {
+        lance = true;
+        window.parent.removeEventListener("scroll", planifier);
+        window.parent.removeEventListener("resize", planifier);
+        callback();
+      }
+    }
+    function planifier() {
+      if (prevu || lance) return;
+      prevu = true;
+      requestAnimationFrame(verifier);
+    }
+    window.parent.addEventListener("scroll", planifier, { passive: true });
+    window.parent.addEventListener("resize", planifier, { passive: true });
+    verifier();
+  }
+
+  function initFond3D(THREE) {
+    var renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: canvas3D, alpha: true, antialias: true, powerPreference: "high-performance" });
+    } catch (e) { return; }
+    renderer.setClearColor(0x000000, 0);
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(52, 1, 0.1, 120);
+    camera.position.set(0, 0, 13);
+    var groupe = new THREE.Group();
+    scene.add(groupe);
+
+    var couleur1 = new THREE.Color("#22d3ee");
+    var couleur2 = new THREE.Color("#58a6ff");
+    var cible1 = couleur1.clone();
+    var cible2 = couleur2.clone();
+
+    var fil = new THREE.LineSegments(
+      new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(4.4, 1)),
+      new THREE.LineBasicMaterial({ color: couleur1, transparent: true, opacity: 0.22 })
+    );
+    groupe.add(fil);
+    var noyau = new THREE.LineSegments(
+      new THREE.WireframeGeometry(new THREE.OctahedronGeometry(1.5, 0)),
+      new THREE.LineBasicMaterial({ color: couleur2, transparent: true, opacity: 0.55 })
+    );
+    groupe.add(noyau);
+    var anneau = new THREE.Mesh(
+      new THREE.TorusGeometry(6.2, 0.015, 8, 160),
+      new THREE.MeshBasicMaterial({ color: couleur2, transparent: true, opacity: 0.45 })
+    );
+    anneau.rotation.set(Math.PI * 0.38, 0, Math.PI * 0.12);
+    groupe.add(anneau);
+    var anneau2 = new THREE.Mesh(
+      new THREE.TorusGeometry(4.4, 0.012, 8, 140),
+      new THREE.MeshBasicMaterial({ color: couleur1, transparent: true, opacity: 0.35 })
+    );
+    anneau2.rotation.set(Math.PI * 0.6, 0, Math.PI * 0.3);
+    groupe.add(anneau2);
+
+    var compte = window.innerWidth < 760 ? 140 : 320;
+    var positions = new Float32Array(compte * 3);
+    for (var i = 0; i < compte; i++) {
+      var r = 4.8 + Math.random() * 6.5;
+      var th = Math.random() * Math.PI * 2;
+      var ph = Math.acos(2 * Math.random() - 1);
+      positions[i * 3] = r * Math.sin(ph) * Math.cos(th);
+      positions[i * 3 + 1] = r * Math.cos(ph) * 0.7;
+      positions[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+    }
+    var geoP = new THREE.BufferGeometry();
+    geoP.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    var particules = new THREE.Points(geoP, new THREE.PointsMaterial({
+      color: couleur1, size: 0.07, transparent: true, opacity: 0.8, depthWrite: false, sizeAttenuation: true
+    }));
+    groupe.add(particules);
+
+    var souris = { x: 0, y: 0 };
+    var doux = { x: 0, y: 0 };
+    window.addEventListener("pointermove", function (e) {
+      souris.x = (e.clientX / window.innerWidth - 0.5) * 2;
+      souris.y = (e.clientY / window.innerHeight - 0.5) * 2;
+    }, { passive: true });
+
+    var rotationSlide = 0;
+    var cibleRotation = 0;
+    document.addEventListener("wrapped:slide", function (e) {
+      cibleRotation = e.detail.index * 0.55;
+      var p = PALETTES[e.detail.index % PALETTES.length];
+      cible1.set(p[0]);
+      cible2.set(p[1]);
+    });
+
+    function redimensionner() {
+      var l = canvas3D.clientWidth || window.innerWidth;
+      var h = canvas3D.clientHeight || window.innerHeight;
+      if (!l || !h) return;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(l, h, false);
+      camera.aspect = l / h;
+      camera.updateProjectionMatrix();
+    }
+    if ("ResizeObserver" in window) new ResizeObserver(redimensionner).observe(canvas3D);
+    else window.addEventListener("resize", redimensionner);
+    redimensionner();
+
+    var dernier = 0;
+    var raf = 0;
+    function boucle(t) {
+      raf = 0;
+      if (document.hidden) return;
+      var dt = dernier ? Math.min(0.05, (t - dernier) / 1000) : 0;
+      dernier = t;
+      var temps = t / 1000;
+      var rythme = reduit ? 0.35 : 1;
+      doux.x += (souris.x - doux.x) * 0.04;
+      doux.y += (souris.y - doux.y) * 0.04;
+      rotationSlide += (cibleRotation - rotationSlide) * 0.06;
+      groupe.rotation.y = rotationSlide + temps * 0.06 * rythme + doux.x * 0.35;
+      groupe.rotation.x = doux.y * 0.28 + Math.sin(temps * 0.18) * 0.06;
+      fil.rotation.z = temps * 0.05 * rythme;
+      noyau.rotation.x = temps * 0.35 * rythme;
+      noyau.rotation.y = temps * 0.22 * rythme;
+      particules.rotation.y = -temps * 0.02 * rythme;
+      anneau.rotation.z += dt * 0.05 * rythme;
+      anneau2.rotation.z -= dt * 0.07 * rythme;
+      camera.position.x = doux.x * 0.9;
+      camera.position.y = -doux.y * 0.6;
+      camera.lookAt(0, 0, 0);
+      couleur1.lerp(cible1, 0.03);
+      couleur2.lerp(cible2, 0.03);
+      fil.material.color.copy(couleur1);
+      particules.material.color.copy(couleur1);
+      noyau.material.color.copy(couleur2);
+      anneau.material.color.copy(couleur2);
+      anneau2.material.color.copy(couleur1);
+      renderer.render(scene, camera);
+      raf = requestAnimationFrame(boucle);
+    }
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && !raf) { dernier = 0; raf = requestAnimationFrame(boucle); }
+    });
+    raf = requestAnimationFrame(boucle);
+  }
 })();
 </script>
 </body>

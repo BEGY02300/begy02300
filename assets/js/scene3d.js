@@ -161,8 +161,6 @@ void main() {
 export function initHeroScene(canvas) {
   if (!canvas) return null;
 
-  const reduit = window.matchMedia("(prefers-reduced-motion: reduce)");
-
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({
@@ -346,7 +344,6 @@ export function initHeroScene(canvas) {
      --------------------------------------------------------------------- */
   const etat = {
     actif: true,
-    force: false,
     visible: !document.hidden,
     dansVue: true,
     compact: false,
@@ -575,7 +572,7 @@ export function initHeroScene(canvas) {
   }
 
   function doitTourner() {
-    return etat.actif && etat.visible && etat.dansVue && (etat.force || !reduit.matches);
+    return etat.actif && etat.visible && etat.dansVue;
   }
 
   function boucle(maintenant) {
@@ -627,14 +624,6 @@ export function initHeroScene(canvas) {
   const observateurApparence = new MutationObserver(appliquerApparence);
   observateurApparence.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style"] });
 
-  const observateurReduit = (evenement) => {
-    if (evenement.matches) {
-      etat.actif = false;
-      arreter();
-    }
-  };
-  reduit.addEventListener?.("change", observateurReduit);
-
   const hero = canvas.parentElement;
   hero?.addEventListener("pointermove", surPointeur, { passive: true });
   hero?.addEventListener("pointerleave", surSortie, { passive: true });
@@ -678,12 +667,6 @@ export function initHeroScene(canvas) {
   ajusterTaille();
   ajusterNiveauDetail();
   surDefilement();
-  // Mouvement réduit : une seule image fixe (avec les particules déjà créées),
-  // la scène reste visible mais aucune boucle ne tourne.
-  if (reduit.matches) {
-    defilement = defilementCible;
-    dessiner(0);
-  }
   demarrer();
 
   return {
@@ -692,18 +675,9 @@ export function initHeroScene(canvas) {
       if (etat.actif) demarrer();
       else arreter();
     },
-    // Démarre l'animation malgré « mouvement réduit », sur demande explicite
-    // du visiteur (bouton du hero) : la préférence reste respectée par défaut.
-    setForce(force) {
-      etat.force = Boolean(force);
-      if (etat.force) etat.actif = true;
-      if (doitTourner()) demarrer();
-      else arreter();
-    },
     destroy() {
       arreter();
       observateurApparence.disconnect();
-      reduit.removeEventListener?.("change", observateurReduit);
       observateurVue?.disconnect();
       observateurTaille?.disconnect();
       hero?.removeEventListener("pointermove", surPointeur);

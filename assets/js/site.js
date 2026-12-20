@@ -1027,6 +1027,7 @@ function projectCard(project, index) {
   if (project.coverUrl) {
     const github = /opengraph\.githubassets\.com/i.test(project.coverUrl);
     if (github) {
+      cover.classList.add("is-github-preview");
       cover.append(h("div", { class: "cover-chrome", "aria-hidden": "true" },
         h("span", { class: "cover-dot" }),
         h("span", { class: "cover-dot" }),
@@ -1938,9 +1939,9 @@ function initBootLine() {
 }
 
 async function chargerScene3D() {
-  // Le mode « léger » (économie de données explicite) ne charge rien. En
-  // « mouvement réduit », la scène est créée quand même : elle s'affiche en
-  // image fixe (une seule frame), sans boucle d'animation.
+  // Le mode « léger » (économie de données explicite) ne charge rien. La scène
+  // 3D du hero est animée en permanence : « mouvement réduit » ne la fige plus
+  // (choix du propriétaire du site), le reste de l'interface reste sobre.
   if (sceneDemandee || motionLite()) return;
   const canvas = $("hero-canvas");
   if (!canvas) return;
@@ -1958,12 +1959,7 @@ async function chargerScene3D() {
     if (motionLite()) {
       sceneHero.setEnabled(false);
       bootLine("scène 3D en pause");
-    } else if (reduceMotion.matches) {
-      sceneHero.setEnabled(false);
-      afficherBoutonMouvement(true);
-      bootLine("scène 3D fixe · mouvement réduit");
     } else {
-      afficherBoutonMouvement(false);
       bootLine("scène 3D active");
     }
   } catch (erreur) {
@@ -1976,8 +1972,7 @@ async function chargerScene3D() {
 function activerScene(actif) {
   if (!actif) {
     sceneHero?.setEnabled(false);
-    const raison = reduceMotion.matches ? "mouvement réduit" : "mode léger";
-    bootLine(sceneHero ? "scène 3D en pause" : `animations coupées · ${raison}`);
+    bootLine(sceneHero ? "scène 3D en pause" : "animations coupées · mode léger");
     return;
   }
   if (sceneHero) {
@@ -1992,31 +1987,6 @@ function activerScene(actif) {
 }
 
 window.addEventListener("begy:motion", (evenement) => activerScene(!evenement.detail.lite));
-reduceMotion.addEventListener?.("change", (evenement) => {
-  if (evenement.matches) {
-    sceneHero?.setForce(false);
-    afficherBoutonMouvement(true);
-    activerScene(false);
-  } else {
-    afficherBoutonMouvement(false);
-    if (!motionLite()) activerScene(true);
-  }
-});
-
-/* Le visiteur peut demander explicitement l'animation quand son appareil
-   annonce « mouvement réduit » : la préférence reste respectée par défaut,
-   ce bouton n'apparaît que dans ce cas. */
-const heroMotionToggle = $("hero-motion-toggle");
-function afficherBoutonMouvement(visible) {
-  if (!heroMotionToggle) return;
-  heroMotionToggle.hidden = !(visible && reduceMotion.matches && !motionLite());
-}
-heroMotionToggle?.addEventListener("click", () => {
-  if (!sceneHero) return;
-  sceneHero.setForce(true);
-  heroMotionToggle.hidden = true;
-  bootLine("scène 3D animée");
-});
 
 /* -------------------------------------------------------------------------
    Lottie du pied de page : chargée à la demande, quand la bande d'atelier

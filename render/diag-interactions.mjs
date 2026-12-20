@@ -127,7 +127,8 @@ try {
   ok("mobile : aucune erreur console", errM.length === 0, errM.slice(0, 3).join(" | "));
   await mobile.close();
 
-  // Mouvement réduit : image fixe (pas de boucle), scène visible.
+  // Mouvement réduit : la scène 3D du hero reste animée (choix du site), le
+  // reste de l'interface reste sobre.
   const reduit = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
   const rp = await reduit.newPage();
   await rp.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
@@ -136,7 +137,7 @@ try {
   const rA = await cR.screenshot();
   await rp.waitForTimeout(700);
   const rB = await cR.screenshot();
-  ok("mouvement réduit : scène affichée en image fixe", rA.length > 8000 && rA.equals(rB), `${rA.length} o / ${rB.length} o`);
+  ok("mouvement réduit : la scène 3D du hero reste animée", rA.length > 8000 && !rA.equals(rB), `${rA.length} o / ${rB.length} o`);
   await rp.screenshot({ path: path.join(OUT, "diag-reduced-1440.png") });
   await reduit.close();
 

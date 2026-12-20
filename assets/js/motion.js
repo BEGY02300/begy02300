@@ -39,25 +39,11 @@ async function precharger() {
   return mouvement;
 }
 
-/* Halo qui suit le pointeur : variable CSS --spot-x / --spot-y. */
-function initSpotlight() {
-  if (reduit.matches || window.matchMedia("(hover: none)").matches) return;
-  for (const carte of document.querySelectorAll(".project-card, .experiment-card")) {
-    carte.addEventListener("pointermove", (evenement) => {
-      const rect = carte.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      carte.style.setProperty("--spot-x", Math.round(evenement.clientX - rect.left) + "px");
-      carte.style.setProperty("--spot-y", Math.round(evenement.clientY - rect.top) + "px");
-    }, { passive: true });
-  }
-}
-
 /**
  * Anime ce qui vient d'apparaître (cartes, titres) en respectant les réglages
  * de mouvement. Appelable à nouveau après un re-rendu de contenu.
  */
 export async function animateContent(racine = document) {
-  initSpotlight();
   const contexte = await precharger();
   if (!contexte) return;
   const { gsap, ScrollTrigger } = contexte;

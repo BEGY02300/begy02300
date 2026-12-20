@@ -864,35 +864,6 @@ body.dialog-open {
   pointer-events: none;
 }
 
-.hero-motion-toggle {
-  position: absolute;
-  right: var(--gutter);
-  bottom: 46px;
-  z-index: 4;
-  padding: 7px 14px;
-  border: 1px solid var(--accent-line);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  cursor: pointer;
-  backdrop-filter: blur(6px);
-  transition: border-color 160ms ease, background 160ms ease;
-}
-
-.hero-motion-toggle:hover,
-.hero-motion-toggle:focus-visible {
-  border-color: var(--accent);
-  background: var(--surface-2);
-}
-
-.hero-motion-toggle[hidden] {
-  display: none;
-}
-
 @keyframes cue {
   0% { transform: scaleY(0.2); opacity: 0; }
   40% { transform: scaleY(1); opacity: 1; }
@@ -967,7 +938,7 @@ body.dialog-open {
 .project-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(14px, 1.8vw, 22px);
+  gap: clamp(18px, 2vw, 28px);
 }
 
 .project-card {
@@ -1000,6 +971,18 @@ body.dialog-open {
   overflow: hidden;
   border-bottom: 1px solid var(--line);
   background: var(--surface-3);
+}
+
+/* Aperçu GitHub : l'image générée est en 2:1 et contient du texte jusqu'aux
+   bords. On lui donne son ratio et on l'affiche en entier plutôt que de la
+   recadrer. */
+.project-cover-wrap.is-github-preview {
+  aspect-ratio: 2 / 1;
+}
+
+.project-cover.is-github {
+  object-fit: contain;
+  background: #0d1117;
 }
 
 /* Barre de fenêtre au-dessus des aperçus GitHub : l'image ressemble à une
@@ -1124,10 +1107,10 @@ body.dialog-open {
 .project-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   flex: 1;
   min-width: 0;
-  padding: 16px 18px 18px;
+  padding: 20px 22px 22px;
 }
 
 .project-badges {
@@ -1164,7 +1147,7 @@ body.dialog-open {
 }
 
 .project-tags li {
-  padding: 3px 7px;
+  padding: 4px 9px;
   border: 1px solid var(--line);
   border-radius: var(--radius-xs);
   font-family: var(--font-mono);
@@ -3297,28 +3280,20 @@ html {
   }
 }
 
-/* Halo discret qui suit le pointeur sur les cartes (GSAP/motion.js). */
-.project-card,
-.experiment-card {
-  position: relative;
+/* Halo lumineux à l'extérieur des cartes au survol : le contenu reste net,
+   la lueur déborde autour de la carte au lieu d'être peinte dedans. */
+.project-card:hover,
+.experiment-card:hover {
+  box-shadow:
+    0 0 0 1px var(--accent-line),
+    0 18px 70px -24px var(--accent-glow),
+    var(--shadow-2);
 }
 
-.project-card::after,
-.experiment-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--dur-2) var(--ease);
-  background: radial-gradient(220px circle at var(--spot-x, 50%) var(--spot-y, 50%), var(--accent-soft), transparent 68%);
-}
-
-.project-card:hover::after,
-.experiment-card:hover::after {
-  opacity: 1;
+/* Plus de reflet peint à l'intérieur des cartes : la lueur est dehors. */
+.project-card[data-tilt]::after,
+.experiment-card[data-tilt]::after {
+  display: none;
 }
 
 
