@@ -260,3 +260,10 @@ begy-dashboard --remote`. Ne jamais pousser ni déployer sans validation explici
   - Interface : Paramètres → export téléchargé, import avec confirmation et résumé.
 - Vérifications : `npm test` 113/113, E2E admin 63/63 (base neuve `.wrangler-e2e`), `check-site` 74/74.
 - Rien n'est déployé : la migration distante et la mise en production attendent l'accord de l'utilisateur.
+
+## Environnements séparés : production et preview
+
+- Production : D1 `begy-dashboard`, KV `begy-gallery`, admin sur `begy02300-8dv.pages.dev`.
+- Preview : D1 `begy-preview`, KV `begy-preview-gallery`, admin sur l'alias de branche (`refonte-phase1-admin.begy02300-8dv.pages.dev`). Les mêmes variables d'environnement (`ADMIN_PATH`, `SETUP_TOKEN`) y sont configurées séparément.
+- Les passkeys sont liées à l'origine du site : une passkey s'enregistre une fois par environnement (production et preview), et chaque environnement garde ses propres données. Rien ne se mélange.
+- Chaque écriture du dashboard invalide le cache public de l'endpoint concerné : une modification apparaît immédiatement sur le site du même environnement.
