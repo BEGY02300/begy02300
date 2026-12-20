@@ -20,18 +20,20 @@ export async function onRequest(context) {
       return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     }
     const nonce = b64urlEncode(crypto.getRandomValues(new Uint8Array(16)));
+    const turnstileSiteKey = env.TURNSTILE_SITE_KEY || "";
     const csp = [
       "default-src 'none'",
-      `script-src 'nonce-${nonce}'`,
+      `script-src 'nonce-${nonce}'` + (turnstileSiteKey ? " https://challenges.cloudflare.com" : ""),
       `style-src 'nonce-${nonce}'`,
       "img-src 'self' data: blob: https://github.com https://avatars.githubusercontent.com",
       "font-src 'self'",
-      "connect-src 'self'",
+      "connect-src 'self'" + (turnstileSiteKey ? " https://challenges.cloudflare.com" : ""),
       "form-action 'self'",
-      "base-uri 'none'",
+      "frame-src" + (turnstileSiteKey ? " https://challenges.cloudflare.com" : " 'none'"),
       "frame-ancestors 'none'",
+      "base-uri 'none'",
     ].join("; ");
-    return new Response(renderAdminPage(nonce), {
+    return new Response(renderAdminPage(nonce, turnstileSiteKey), {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",

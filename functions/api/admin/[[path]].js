@@ -29,6 +29,7 @@ import { fetchPublicRepos } from "../../_lib/githubRepos.js";
 import { PRESENCE_KEYS, readPresenceSettings } from "../../_lib/presence.js";
 import { parseLinks, parseTags, validateProject } from "../../_lib/showcase.js";
 import { imageStorage } from "../../_lib/storage.js";
+import { verifierTurnstile } from "../../_lib/turnstile.js";
 import { MAX_GALLERY_IMAGES, MAX_IMAGE_BYTES, sniffImage } from "../../_lib/gallery.js";
 import { createPreviewToken } from "../../_lib/preview.js";
 import {
@@ -397,6 +398,9 @@ export async function onRequest(context) {
     if ((await credentialCount(env.DB)) > 0) return jsonResponse({ error: "Enregistrement initial désactivé" }, 403);
     const key = await attemptKey(request, "setup");
     if (await isLocked(env.DB, key)) return jsonResponse({ error: "Trop de tentatives" }, 429);
+    // Anti-bot invisible : vérifié côté serveur, jamais côté client seul.
+    const antiBot = await verifierTurnstile(request, env, "admin");
+    if (!antiBot.ok) return jsonResponse({ error: antiBot.error }, 403);
     const body = await bodyJson(request);
     const check = await checkSetupToken(context, body);
     if (!check.ok) {
@@ -455,6 +459,8 @@ export async function onRequest(context) {
     if ((await credentialCount(env.DB)) === 0) return notFound();
     const key = await attemptKey(request, "login");
     if (await isLocked(env.DB, key)) return jsonResponse({ error: "Trop de tentatives, réessaie plus tard" }, 429);
+    const antiBot = await verifierTurnstile(request, env, "admin");
+    if (!antiBot.ok) return jsonResponse({ error: antiBot.error }, 403);
     const rpID = new URL(request.url).hostname;
     const { options, challengeId } = await issueAuthenticationOptions(env.DB, rpID);
     return jsonResponse({ options, challengeId });
@@ -491,6 +497,8 @@ export async function onRequest(context) {
   if (request.method === "POST" && route === "auth/recovery") {
     const key = await attemptKey(request, "recovery");
     if (await isLocked(env.DB, key)) return jsonResponse({ error: "Trop de tentatives, réessaie plus tard" }, 429);
+    const antiBot = await verifierTurnstile(request, env, "admin");
+    if (!antiBot.ok) return jsonResponse({ error: antiBot.error }, 403);
     const body = await bodyJson(request);
     const code = String(body?.code || "").toUpperCase().replace(/[^A-Z2-9]/g, "");
     if (!code) return jsonResponse({ error: "Code manquant" }, 400);

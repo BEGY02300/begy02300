@@ -2,7 +2,7 @@
 // Aucun secret n'est contenu ici : ni le chemin, ni les jetons (ils arrivent
 // par l'API après authentification passkey).
 
-export function renderAdminPage(nonce) {
+export function renderAdminPage(nonce, turnstileSiteKey = "") {
   return `<!doctype html>
 <html lang="fr">
 <head>
@@ -11,6 +11,7 @@ export function renderAdminPage(nonce) {
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="dark">
 <title>Dashboard privé — BEGY02300</title>
+${turnstileSiteKey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>' : ""}
 <style nonce="${nonce}">
 @font-face { font-family:"Big Shoulders Display"; src:url("/assets/fonts/big-shoulders-display.woff2") format("woff2"); font-weight:100 900; font-style:normal; font-display:swap; }
 @font-face { font-family:"Hanken Grotesk"; src:url("/assets/fonts/hanken-grotesk.woff2") format("woff2"); font-weight:100 900; font-style:normal; font-display:swap; }
@@ -298,7 +299,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 input::placeholder, textarea::placeholder { color:var(--faint); }
 input:disabled, select:disabled, textarea:disabled { opacity:.55; }
 .field-help { margin:5px 0 0; font-size:11.5px; line-height:1.5; color:var(--faint); }
-.req { color:var(--bad); }
+.turnstile-box { position:fixed; right:0; bottom:0; width:1px; height:1px; overflow:hidden; opacity:0; pointer-events:none; }.req { color:var(--bad); }
 
 .form-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0 14px; }
 .form-grid > * { min-width:0; }
@@ -518,6 +519,7 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 <div id="global-msg" class="msg hidden" role="status" aria-live="polite"></div>
 
 <section id="login-view" class="auth-view">
+<div id="turnstile-box" class="turnstile-box" aria-hidden="true"></div>
   <div class="auth-shell">
     <aside class="auth-brand">
       <div class="auth-top">
@@ -1146,6 +1148,7 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 </dialog>
 <script type="module" nonce="${nonce}">
 const $ = (id) => document.getElementById(id);
+const TURNSTILE_SITE_KEY = ${JSON.stringify(turnstileSiteKey)};
 function csrf() {
   const match = document.cookie.split(";").map((s) => s.trim()).find((s) => s.startsWith("begy_csrf="));
   return match ? match.slice("begy_csrf=".length) : "";
@@ -1187,6 +1190,54 @@ function confirmDialog(message, confirmLabel = "Confirmer") {
     dialog.showModal();
     $("confirm-cancel").focus();
   });
+}
+/* ---------- Anti-bot invisible (Cloudflare Turnstile) ----------
+   Le jeton n'est demandé qu'au moment de l'appel concerné ; sans clé
+   publique configurée, tout reste comme avant. */
+let turnstileWidget = null;
+let turnstileChargement = null;
+let turnstileResolve = null;
+function chargerTurnstile() {
+  if (!TURNSTILE_SITE_KEY) return Promise.resolve();
+  if (turnstileWidget !== null) return Promise.resolve();
+  if (turnstileChargement) return turnstileChargement;
+  turnstileChargement = new Promise((resolve) => {
+    const attendre = () => {
+      if (!window.turnstile || !document.getElementById("turnstile-box")) { setTimeout(attendre, 120); return; }
+      window.turnstile.ready(() => {
+        turnstileWidget = window.turnstile.render("#turnstile-box", {
+          sitekey: TURNSTILE_SITE_KEY,
+          size: "invisible",
+          action: "admin",
+          callback: (jeton) => { if (turnstileResolve) { turnstileResolve(jeton); turnstileResolve = null; } },
+          "error-callback": () => { if (turnstileResolve) { turnstileResolve(""); turnstileResolve = null; } },
+        });
+        resolve();
+      });
+    };
+    attendre();
+  });
+  return turnstileChargement;
+}
+async function jetonTurnstile() {
+  if (!TURNSTILE_SITE_KEY) return "";
+  await chargerTurnstile();
+  if (turnstileWidget === null) return "";
+  return new Promise((resolve) => {
+    turnstileResolve = resolve;
+    try { window.turnstile.execute(turnstileWidget); } catch { resolve(""); }
+    setTimeout(() => { if (turnstileResolve) { turnstileResolve(""); turnstileResolve = null; } }, 8000);
+  });
+}
+async function apiTurnstile(path, options = {}) {
+  const jeton = await jetonTurnstile();
+  const headers = { ...(options.headers || {}) };
+  if (jeton) headers["x-turnstile-token"] = jeton;
+  try {
+    return await api(path, { ...options, headers });
+  } finally {
+    if (turnstileWidget !== null) { try { window.turnstile.reset(turnstileWidget); } catch { /* rien */ } }
+  }
 }
 async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
@@ -1308,7 +1359,7 @@ async function enterDashboard() {
 $("passkey-btn").addEventListener("click", async () => {
   try {
     showMsg("");
-    const { options, challengeId } = await api("/api/admin/auth/login/options", { method: "POST", body: "{}" });
+    const { options, challengeId } = await apiTurnstile("/api/admin/auth/login/options", { method: "POST", body: "{}" });
     const cred = await navigator.credentials.get({
       publicKey: {
         challenge: b64ToBytes(options.challenge),
@@ -1330,7 +1381,7 @@ $("recovery-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   try {
     showMsg("");
-    await api("/api/admin/auth/recovery", { method: "POST", body: JSON.stringify({ code: $("recovery-code").value }) });
+    await apiTurnstile("/api/admin/auth/recovery", { method: "POST", body: JSON.stringify({ code: $("recovery-code").value }) });
     await enterDashboard();
   } catch (err) {
     showMsg("Code refusé : " + err.message, true);
@@ -1342,7 +1393,7 @@ $("setup-btn").addEventListener("click", async () => {
     showMsg("");
     const token = $("setup-token").value.trim();
     const headers = { "x-setup-token": token };
-    const { options, challengeId } = await api("/api/admin/auth/setup/options", { method: "POST", headers, body: "{}" });
+    const { options, challengeId } = await apiTurnstile("/api/admin/auth/setup/options", { method: "POST", headers, body: "{}" });
     const cred = await navigator.credentials.create({
       publicKey: {
         challenge: b64ToBytes(options.challenge),
