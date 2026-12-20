@@ -513,7 +513,8 @@ export function initHeroScene(canvas) {
     survolCible = 0;
   }
 
-  function surPression() {
+  function surPression(evenement) {
+    evenement.preventDefault();
     impulsion = Math.min(2.8, impulsion + 1.1);
   }
 
@@ -671,7 +672,7 @@ export function initHeroScene(canvas) {
   const hero = canvas.parentElement;
   hero?.addEventListener("pointermove", surPointeur, { passive: true });
   hero?.addEventListener("pointerleave", surSortie, { passive: true });
-  canvas.addEventListener("pointerdown", surPression, { passive: true });
+  canvas.addEventListener("pointerdown", surPression);
   window.addEventListener("scroll", surDefilement, { passive: true });
   window.addEventListener("resize", ajusterTaille, { passive: true });
 

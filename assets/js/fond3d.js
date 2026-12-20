@@ -87,12 +87,12 @@ export async function initFond3D(canvas) {
     const clair = theme.clair;
     // Sur fond clair, l'addition de lumière devient invisible : on baisse
     // l'opacité et on garde une couleur franche.
-    fil.material.opacity = clair ? 0.32 : 0.2;
-    noyau.material.opacity = clair ? 0.65 : 0.5;
-    anneau.material.opacity = clair ? 0.5 : 0.4;
-    anneau2.material.opacity = clair ? 0.4 : 0.3;
-    particules.material.opacity = clair ? 0.55 : 0.8;
-    particules.material.size = clair ? 0.09 : 0.07;
+    fil.material.opacity = clair ? 0.55 : 0.2;
+    noyau.material.opacity = clair ? 0.9 : 0.5;
+    anneau.material.opacity = clair ? 0.75 : 0.4;
+    anneau2.material.opacity = clair ? 0.6 : 0.3;
+    particules.material.opacity = clair ? 0.9 : 0.8;
+    particules.material.size = clair ? 0.12 : 0.07;
   };
   appliquerTheme();
   new MutationObserver(appliquerTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style"] });

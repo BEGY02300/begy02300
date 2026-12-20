@@ -244,11 +244,15 @@ ol.top b { font-variant-numeric: tabular-nums; }
   .chart { gap: 5px; }
   .chart-hours { gap: 3px; }
 }
-@media (max-height: 720px) {
+@media (max-height: 780px) {
   .chart { height: 140px; }
   .chart-hours { height: 96px; margin-top: 18px; }
-  .slide-inner { padding-top: 64px; }
+  .slide-inner { padding-top: 64px; padding-bottom: 96px; }
   h2 { margin-bottom: 18px; }
+  .bilan { width: min(184px, 48vw); margin-bottom: 12px; }
+  .note { margin-top: 16px; font-size: .86rem; }
+  .big { font-size: clamp(3.8rem, 14vw, 7rem); }
+  .stat { padding: 16px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .slide-inner { transition: none; }

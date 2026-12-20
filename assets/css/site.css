@@ -333,9 +333,6 @@ body.dialog-open {
   overflow: hidden;
   padding-block: clamp(26px, 3.4vw, 46px) clamp(34px, 4.4vw, 58px);
   border-bottom: 1px solid var(--line);
-  /* Cliquer sur la 3D ne doit jamais sélectionner le texte du hero. */
-  user-select: none;
-  -webkit-user-select: none;
 }
 
 #hero-canvas {
@@ -345,8 +342,11 @@ body.dialog-open {
   width: 100%;
   height: 100%;
   opacity: 1;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: crosshair;
   filter: saturate(1.08);
+  /* Fond doux derrière la scène : la zone vide reste habitée. */
+  background: radial-gradient(58% 62% at 70% 46%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 72%);
   /* Sur écran large, la scène vit à droite : le masque ne protège que la
      colonne de texte. Le modèle est centré vers 70 % de la largeur, donc
      entièrement dans la zone visible. Le masque vertical de <= 1024px
@@ -2283,6 +2283,33 @@ dialog[open].is-closing {
   border-radius: var(--radius-md);
   background: var(--bg-soft);
   animation: preview-in 420ms var(--ease-out);
+  transition: border-color 220ms var(--ease), box-shadow 220ms var(--ease);
+}
+
+.class-preview:hover {
+  border-color: var(--accent-line);
+  box-shadow: 0 16px 40px -22px var(--accent-glow);
+}
+
+/* Lueur discrète qui respire derrière le panneau des comptes. */
+.accounts-panel {
+  position: relative;
+  overflow: hidden;
+}
+
+.accounts-panel::after {
+  content: "";
+  position: absolute;
+  inset: -30% -10% auto;
+  height: 70%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(55% 60% at 82% 0%, var(--accent-soft), transparent 70%);
+  animation: panel-breath 7s ease-in-out infinite;
+}
+
+@keyframes panel-breath {
+  50% { opacity: 0.45; transform: translateY(8px); }
 }
 
 @keyframes preview-in {
@@ -2813,6 +2840,24 @@ html.cursor-on [role="button"] {
 
 .scroll-cue {
   opacity: max(0, calc(1 - var(--hero-p) * 2));
+}
+
+/* Un clic ou un double-clic sur un lien/bouton ne doit jamais laisser une
+   sélection de texte bleue derrière lui. */
+a,
+button {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Les textes de contenu restent sélectionnables (copier-coller). */
+.detail-text,
+.detail-summary,
+.project-summary,
+.model-scene-text,
+.about-copy {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* 2. Texte progressif : mots enveloppés par initTextSplit(), révélés quand
@@ -3383,6 +3428,11 @@ html {
   pointer-events: none;
 }
 
+/* Sur fond clair, les tracés lumineux s'effacent : on les densifie. */
+[data-theme="light"] .links-3d {
+  filter: brightness(0.62) saturate(1.5) contrast(1.25);
+}
+
 .links-intro {
   display: flex;
   flex-direction: column;
@@ -3468,6 +3518,14 @@ html {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--faint);
+  opacity: 0;
+  transition: opacity 240ms var(--ease);
+}
+
+/* La ligne technique n'apparaît qu'au survol de l'intro : rien en permanence. */
+.links-intro:hover .links-meta,
+.links-meta:focus-within {
+  opacity: 1;
 }
 
 .links-kicker {

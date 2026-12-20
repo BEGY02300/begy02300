@@ -1019,13 +1019,13 @@ function initEasterEggs() {
    dès qu'il s'approche (champ délégué, donc les boutons créés après le
    chargement en profitent aussi). */
 function initMagnetic() {
-  const forceMax = 7;
+  const forceMax = 4;
   champPointeur(
     ".hero-actions .btn, .contact-actions .btn, .about-card .btn, .icon-btn, .detail-btn, .experiment-action, .showcase-filter, .menu-btn, .dialog-close",
     120,
     (element, rect, x, y, force) => {
-      const dx = (x - (rect.left + rect.width / 2)) * 0.16 * force;
-      const dy = (y - (rect.top + rect.height / 2)) * 0.16 * force;
+      const dx = (x - (rect.left + rect.width / 2)) * 0.1 * force;
+      const dy = (y - (rect.top + rect.height / 2)) * 0.1 * force;
       const borne = (v) => Math.max(-forceMax, Math.min(forceMax, v)).toFixed(1);
       element.style.transform = `translate(${borne(dx)}px, ${borne(dy)}px)`;
     },
