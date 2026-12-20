@@ -929,6 +929,7 @@ export async function onRequest(context) {
     await setSetting(env.DB, "profile_name", name);
     await setSetting(env.DB, "profile_slogan", slogan);
     await setSetting(env.DB, "profile_location", location);
+    await invalidatePublicCache(request, "/api/public/status");
     await audit(env.DB, request, "profile_updated", name);
     return jsonResponse({ name, slogan, location });
   }
@@ -950,6 +951,7 @@ export async function onRequest(context) {
     if (!["dark", "light"].includes(theme)) return jsonResponse({ error: "Thème invalide (dark ou light)" }, 400);
     await setSetting(env.DB, "appearance_accent", accent.toLowerCase());
     await setSetting(env.DB, "appearance_theme", theme);
+    await invalidatePublicCache(request, "/api/public/status");
     await audit(env.DB, request, "appearance_updated", theme);
     return jsonResponse({ accent: accent.toLowerCase(), theme });
   }
@@ -968,6 +970,7 @@ export async function onRequest(context) {
     )
       .bind(text)
       .run();
+    await invalidatePublicCache(request, "/api/public/status");
     return jsonResponse({ text });
   }
 
@@ -988,6 +991,8 @@ export async function onRequest(context) {
         ).bind(name, i)
       );
     if (statements.length) await env.DB.batch(statements);
+    await invalidatePublicCache(request, "/api/public/showcase");
+    await invalidatePublicCache(request, "/api/public/projects");
     return jsonResponse({ ok: true });
   }
   if (segments[0] === "projects" && segments[1] && request.method === "PUT") {
@@ -1002,6 +1007,8 @@ export async function onRequest(context) {
     )
       .bind(name, pinned, hidden, existing?.sort_order ?? null)
       .run();
+    await invalidatePublicCache(request, "/api/public/showcase");
+    await invalidatePublicCache(request, "/api/public/projects");
     return jsonResponse({ ok: true });
   }
 
@@ -1626,6 +1633,7 @@ export async function onRequest(context) {
       .bind(id, key, caption || null, visibility, (maxRow?.m ?? -1) + 1, bytes.length, nowISO())
       .run();
     await audit(env.DB, request, "gallery_uploaded", key.slice(0, 16));
+    await invalidatePublicCache(request, "/api/public/gallery");
     return jsonResponse({ id }, 201);
   }
   if (segments[0] === "gallery" && segments[1] && request.method === "PUT") {
@@ -1637,6 +1645,7 @@ export async function onRequest(context) {
     await env.DB.prepare("UPDATE gallery_items SET caption = ?, visibility = ?, sort_order = COALESCE(?, sort_order) WHERE id = ?")
       .bind(caption || null, visibility, sortOrder, segments[1])
       .run();
+    await invalidatePublicCache(request, "/api/public/gallery");
     return jsonResponse({ ok: true });
   }
   if (segments[0] === "gallery" && segments[1] && request.method === "DELETE") {
@@ -1646,6 +1655,7 @@ export async function onRequest(context) {
     await env.DB.prepare("UPDATE accounts SET image_source = 'mono', image_id = NULL WHERE image_id = ?").bind(segments[1]).run().catch(() => null);
     await env.DB.prepare("DELETE FROM project_images WHERE image_id = ?").bind(segments[1]).run().catch(() => null);
     await invalidatePublicCache(request, "/api/public/showcase");
+    await invalidatePublicCache(request, "/api/public/gallery");
     await env.DB.prepare("DELETE FROM gallery_items WHERE id = ?").bind(segments[1]).run();
     if (row?.storage_key && env.GALLERY_KV) {
       const remaining = await env.DB.prepare("SELECT COUNT(*) AS n FROM gallery_items WHERE storage_key = ?").bind(row.storage_key).first();
