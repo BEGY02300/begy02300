@@ -1226,11 +1226,14 @@ async function jetonTurnstile() {
   return new Promise((resolve) => {
     turnstileResolve = resolve;
     try { window.turnstile.execute(turnstileWidget); } catch { resolve(""); }
-    setTimeout(() => { if (turnstileResolve) { turnstileResolve(""); turnstileResolve = null; } }, 8000);
+    setTimeout(() => { if (turnstileResolve) { turnstileResolve(""); turnstileResolve = null; } }, 20000);
   });
 }
 async function apiTurnstile(path, options = {}) {
   const jeton = await jetonTurnstile();
+  if (TURNSTILE_SITE_KEY && !jeton) {
+    throw new Error("Vérification anti-bot incomplète : réessaie ou recharge la page");
+  }
   const headers = { ...(options.headers || {}) };
   if (jeton) headers["x-turnstile-token"] = jeton;
   try {
