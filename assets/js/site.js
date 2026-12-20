@@ -688,9 +688,11 @@ function initTilt() {
     element.style.setProperty("--lift", (-2 * force).toFixed(1) + "px");
     // Halo extérieur : il se déplace du côté du pointeur et s'intensifie à
     // mesure qu'il s'approche (aucun halo peint à l'intérieur de la carte).
+    const dedans = x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
     element.style.setProperty("--halo-x", ((x - (rect.left + rect.width / 2)) * 0.07 * force).toFixed(1) + "px");
     element.style.setProperty("--halo-y", ((y - (rect.top + rect.height / 2)) * 0.07 * force).toFixed(1) + "px");
-    element.style.setProperty("--halo", force.toFixed(3));
+    // Sur le bord ou à côté, le halo reste discret : plein seulement à l'intérieur.
+    element.style.setProperty("--halo", (force * (dedans ? 1 : 0.38)).toFixed(3));
     element.classList.add("is-tilting");
   }, (element) => {
     if (!element.style.getPropertyValue("--rx") && !element.classList.contains("is-tilting")) return;

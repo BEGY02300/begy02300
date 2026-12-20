@@ -2673,6 +2673,9 @@ dialog[open].is-closing {
   .brand-alias {
     display: none;
   }
+  .brand::after {
+    display: none;
+  }
   .icon-btn {
     width: 40px;
     height: 40px;
@@ -2962,7 +2965,9 @@ button {
   inset: 9px;
   z-index: 4;
   pointer-events: none;
-  opacity: 0;
+  /* Coins techniques : ils s'allument progressivement avec l'approche du
+     pointeur (--halo), au lieu d'apparaître d'un coup au survol. */
+  opacity: calc(var(--halo, 0) * 0.9);
   background:
     linear-gradient(var(--accent), var(--accent)) left top / 14px 1px,
     linear-gradient(var(--accent), var(--accent)) left top / 1px 14px,
@@ -2973,14 +2978,7 @@ button {
     linear-gradient(var(--accent), var(--accent)) right bottom / 14px 1px,
     linear-gradient(var(--accent), var(--accent)) right bottom / 1px 14px;
   background-repeat: no-repeat;
-  transition: opacity var(--dur-2) var(--ease);
 }
-
-.project-card:hover::before {
-  opacity: 0.85;
-}
-
-/* 6. Micro-interactions : pression des boutons, légende de galerie, tags. */
 .btn:active,
 .showcase-filter:active,
 .detail-btn:active,
@@ -3860,4 +3858,59 @@ main > .section {
 
 @keyframes easter-pulse {
   to { opacity: 0.35; }
+}
+
+/* --------------------------------------------------------------------------
+   Mobile : menu et pied de page lisibles (20/12/2026)
+   -------------------------------------------------------------------------- */
+@media (max-width: 680px) {
+  .mobile-menu {
+    padding: 10px var(--gutter) 20px;
+  }
+  .mobile-menu nav {
+    gap: 0;
+    counter-reset: menu;
+  }
+  .mobile-menu a {
+    padding: 11px 2px;
+    font-size: 1.18rem;
+    letter-spacing: 0.02em;
+    gap: 12px;
+  }
+  .mobile-menu a::before {
+    counter-increment: menu;
+    content: "0" counter(menu);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    color: var(--accent);
+  }
+
+  .footer-atelier {
+    padding-top: 8px;
+  }
+  .atelier-svg {
+    height: 54px;
+    opacity: 0.8;
+  }
+  .footer-lottie {
+    display: none;
+  }
+  .footer-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .footer-row p {
+    margin: 0;
+  }
+  .footer-meta {
+    display: grid;
+    gap: 2px;
+    color: var(--muted);
+  }
+  .footer-row a {
+    justify-content: space-between;
+    min-height: 38px;
+    border-top: 1px solid var(--line);
+  }
 }

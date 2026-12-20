@@ -828,7 +828,7 @@ body {
 .progress button:hover { background: rgb(255 255 255 / .28); }
 
 /* ---------- Scène et slides ---------- */
-.stage { position: fixed; inset: 0; z-index: 1; perspective: 1400px; }
+.stage { position: fixed; inset: 0; z-index: 1; perspective: 1400px; touch-action: pan-y; }
 .slide {
   position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden;
   visibility: hidden; opacity: 0;
@@ -999,6 +999,24 @@ ol.top b { font-variant-numeric: tabular-nums; }
   .repo-name { min-width: 96px; }
   .chart { gap: 5px; }
   .chart-hours { gap: 3px; }
+}
+@media (max-width: 560px) {
+  .slide-inner { padding: 68px 16px 104px; }
+  h1 { font-size: clamp(1.9rem, 9vw, 2.6rem); }
+  h2 { font-size: clamp(1.45rem, 6.4vw, 2rem); margin-bottom: 16px; }
+  .big { font-size: clamp(3.4rem, 19vw, 5.4rem); }
+  .sub { font-size: .95rem; }
+  .kicker { letter-spacing: .22em; }
+  .chart { height: 128px; gap: 4px; }
+  .chart-hours { height: 82px; margin-top: 14px; gap: 2px; }
+  .col b { font-size: 12px; }
+  ol.top li { padding: 10px 12px; gap: 8px; }
+  .repo-name { min-width: 84px; }
+  .note { font-size: .82rem; }
+  .bilan { width: min(168px, 46vw); }
+  .progress { padding: 10px 12px; }
+  .nav { padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .nav button { width: 46px; height: 46px; }
 }
 @media (max-height: 780px) {
   .chart { height: 140px; }
@@ -1222,8 +1240,9 @@ ol.top b { font-variant-numeric: tabular-nums; }
     var dy = e.clientY - depart.y;
     var rapide = Date.now() - depart.t < 900;
     depart = null;
-    if (rapide && Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.3) go(current + (dx < 0 ? 1 : -1));
+    if (rapide && Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.2) go(current + (dx < 0 ? 1 : -1));
   }, { passive: true });
+  stage.addEventListener("pointercancel", function () { depart = null; }, { passive: true });
 
   var debut = Number(new URLSearchParams(location.search).get("slide"));
   go(Number.isFinite(debut) ? debut : 0);

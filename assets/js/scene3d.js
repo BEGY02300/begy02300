@@ -447,8 +447,8 @@ export function initHeroScene(canvas) {
     camera.updateProjectionMatrix();
     if (etat.compact) {
       etat.baseX = 0.55;
-      etat.baseY = 0.1;
-      etat.echelle = Math.min(1.08, Math.max(0.62, largeur / 700));
+      etat.baseY = 0.35;
+      etat.echelle = Math.min(1.15, Math.max(0.74, largeur / 620));
     } else {
       etat.baseX = 2.4;
       etat.baseY = 0;
