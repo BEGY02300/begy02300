@@ -216,23 +216,7 @@ try {
     fullMode.motion === "full" && fullMode.display !== "none",
     JSON.stringify(fullMode));
 
-  // Immersion (18/12/2026) : curseur d'accent, anneau réactif, aimant.
-  await page.mouse.move(700, 420);
-  await page.waitForTimeout(120);
-  const curseur = await page.evaluate(() => ({
-    actif: document.documentElement.classList.contains("cursor-on"),
-    dot: Boolean(document.querySelector(".cursor-dot")),
-    ring: Boolean(document.querySelector(".cursor-ring")),
-    transform: document.querySelector(".cursor-ring")?.style.transform || "",
-  }));
-  check("curseur d'accent actif au pointeur fin",
-    curseur.actif && curseur.dot && curseur.ring && curseur.transform.includes("translate3d"),
-    JSON.stringify(curseur));
-  const lien = await page.locator(".main-nav a").first().boundingBox();
-  await page.mouse.move(lien.x + lien.width / 2, lien.y + lien.height / 2);
-  await page.waitForTimeout(120);
-  check("anneau élargi sur un élément interactif",
-    await page.evaluate(() => document.documentElement.classList.contains("cursor-hot")));
+  // Immersion (18/12/2026) : boutons aimantés par le pointeur.
   const aimant = await page.locator(".hero-actions .btn-primary").first().boundingBox();
   await page.mouse.move(aimant.x + aimant.width / 2 + 3, aimant.y + aimant.height / 2 + 2);
   await page.waitForTimeout(120);
@@ -245,8 +229,8 @@ try {
     window.dispatchEvent(new CustomEvent("begy:motion", { detail: { lite: true } }));
   });
   await page.waitForTimeout(300);
-  check("mode léger : curseur d'accent coupé",
-    await page.evaluate(() => !document.documentElement.classList.contains("cursor-on")));
+  check("mode léger : bouton non aimanté",
+    await page.evaluate(() => !document.querySelector(".hero-actions .btn-primary")?.style.transform));
   await page.evaluate(() => {
     localStorage.setItem("begy-motion", "full");
     document.documentElement.dataset.motion = "full";

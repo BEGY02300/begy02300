@@ -2430,31 +2430,10 @@ dialog[open].is-closing {
   color: var(--faint);
 }
 
-.atelier-svg {
+.atelier-canvas {
   display: block;
   width: 100%;
-  height: clamp(68px, 8vw, 96px);
-}
-
-.footer-lottie {
-  position: absolute;
-  right: clamp(10px, 2vw, 26px);
-  bottom: 8px;
-  width: 64px;
-  height: 64px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 600ms var(--ease);
-}
-
-.footer-lottie.is-on {
-  opacity: 1;
-}
-
-.footer-lottie svg {
-  display: block;
-  width: 100%;
-  height: 100%;
+  height: clamp(112px, 13vw, 168px);
 }
 
 .atelier-note {
@@ -2743,75 +2722,7 @@ dialog[open].is-closing {
 /* Le bloc `prefers-reduced-motion` général vit dans tokens.css (partagé avec
    le dashboard) : pas de doublon ici. */
 
-/* -------------------------------------------------------------------------
-   Immersion (18/12/2026) : curseur d'accent, boutons aimantés.
-   Créés par site.js (initCursor / initMagnetic) uniquement au pointeur fin,
-   en mouvement complet ; rien n'existe en mode léger ou mouvement réduit.
-   ------------------------------------------------------------------------- */
-
-.cursor-dot,
-.cursor-ring {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 9999;
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0;
-  will-change: transform;
-}
-
-.cursor-dot {
-  width: 5px;
-  height: 5px;
-  margin: -2.5px 0 0 -2.5px;
-  background: var(--accent);
-  transition: opacity 180ms var(--ease);
-}
-
-.cursor-ring {
-  width: 34px;
-  height: 34px;
-  margin: -17px 0 0 -17px;
-  border: 1px solid var(--accent-line);
-  transition:
-    width 220ms var(--ease),
-    height 220ms var(--ease),
-    margin 220ms var(--ease),
-    border-color 220ms var(--ease),
-    background 220ms var(--ease),
-    opacity 180ms var(--ease);
-}
-
-html.cursor-on .cursor-dot,
-html.cursor-on .cursor-ring {
-  opacity: 1;
-}
-
-/* Pointeur sur un élément interactif : l'anneau s'ouvre. */
-html.cursor-on.cursor-hot .cursor-ring {
-  width: 54px;
-  height: 54px;
-  margin: -27px 0 0 -27px;
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-}
-
-/* Le curseur natif reste sur les champs de saisie (caret de texte). */
-html.cursor-on,
-html.cursor-on a,
-html.cursor-on button,
-html.cursor-on summary,
-html.cursor-on [role="button"] {
-  cursor: none;
-}
-
-@media (hover: none), (pointer: coarse) {
-  .cursor-dot,
-  .cursor-ring {
-    display: none;
-  }
-}
+/* Immersion : boutons aimantés par le pointeur. */
 
 .magnet {
   will-change: transform;
@@ -3897,12 +3808,8 @@ main > .section {
   .footer-atelier {
     padding-top: 8px;
   }
-  .atelier-svg {
-    height: 54px;
-    opacity: 0.8;
-  }
-  .footer-lottie {
-    display: none;
+  .atelier-canvas {
+    height: 104px;
   }
   .footer-row {
     flex-direction: column;

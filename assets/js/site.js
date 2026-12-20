@@ -905,80 +905,6 @@ function initTitleDecode() {
   };
 }
 
-function initCursor() {
-  const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
-  const root = document.documentElement;
-  let dot = null;
-  let ring = null;
-  let frame = 0;
-  let visible = false;
-  let x = -100;
-  let y = -100;
-  let rx = -100;
-  let ry = -100;
-
-  const disponible = () => fine.matches && !motionLite();
-
-  function boucle() {
-    rx += (x - rx) * 0.16;
-    ry += (y - ry) * 0.16;
-    ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
-    dot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    frame = disponible() ? requestAnimationFrame(boucle) : 0;
-  }
-
-  function cacher() {
-    visible = false;
-    root.classList.remove("cursor-on", "cursor-hot");
-  }
-
-  function arreter() {
-    if (frame) cancelAnimationFrame(frame);
-    frame = 0;
-    cacher();
-  }
-
-  function demarrer() {
-    if (!disponible()) return arreter();
-    if (!dot) {
-      dot = document.createElement("div");
-      ring = document.createElement("div");
-      dot.className = "cursor-dot";
-      ring.className = "cursor-ring";
-      dot.setAttribute("aria-hidden", "true");
-      ring.setAttribute("aria-hidden", "true");
-      document.body.append(dot, ring);
-      const chaud = "a, button, [role='button'], summary, input, select, textarea, label, .project-card";
-      window.addEventListener("pointermove", (event) => {
-        if (event.pointerType !== "mouse" || !disponible()) return;
-        x = event.clientX;
-        y = event.clientY;
-        if (!visible) {
-          visible = true;
-          root.classList.add("cursor-on");
-        }
-        const cible = event.target instanceof Element ? event.target.closest(chaud) : null;
-        root.classList.toggle("cursor-hot", Boolean(cible));
-        if (!frame) frame = requestAnimationFrame(boucle);
-      }, { passive: true });
-      document.addEventListener("pointerleave", cacher);
-      window.addEventListener("blur", cacher);
-    }
-    return undefined;
-  }
-
-  demarrer();
-  window.addEventListener("begy:motion", demarrer);
-  reduceMotion.addEventListener?.("change", demarrer);
-  fine.addEventListener?.("change", demarrer);
-}
-
-/* Boutons magnétiques : le bouton se décale légèrement vers le pointeur.
-   Délégation pour couvrir aussi les boutons créés après le chargement
-   (cartes projets, expérimentations, filtres). */
-/* Œufs de Pâques discrets, dans le thème de l'atelier : un message dans la
-   console et le code Konami qui met la scène en « surrégime » quelques
-   secondes. Aucun impact sur le chargement ni sur l'accessibilité. */
 function initEasterEggs() {
   try {
     console.log(
@@ -2145,28 +2071,16 @@ window.addEventListener("begy:motion", (evenement) => activerScene(!evenement.de
    réduit ; l'animation est un simple anneau pointillé (assets/lottie/).
    ------------------------------------------------------------------------- */
 
-function initFooterLottie() {
-  const cible = $("footer-lottie");
-  if (!cible || motionLite()) return;
+function initFooterAtelier() {
+  const canvas = $("atelier-canvas");
+  if (!canvas || motionLite()) return;
   let lance = false;
   const demarrer = () => {
     if (lance) return;
     lance = true;
-    const script = document.createElement("script");
-    script.src = "/assets/js/vendor/lottie.min.js";
-    script.onload = () => {
-      try {
-        window.lottie.loadAnimation({
-          container: cible,
-          renderer: "svg",
-          loop: true,
-          autoplay: true,
-          path: "/assets/lottie/atelier.json",
-        });
-        cible.classList.add("is-on");
-      } catch { /* décor indisponible, la page reste complète */ }
-    };
-    document.head.append(script);
+    import("./atelier3d.js")
+      .then((module) => module.initAtelier3D(canvas))
+      .catch(() => { /* décor indisponible, la page reste complète */ });
   };
   if ("IntersectionObserver" in window) {
     const observateur = new IntersectionObserver(([entree]) => {
@@ -2174,7 +2088,7 @@ function initFooterLottie() {
       observateur.disconnect();
       demarrer();
     }, { rootMargin: "240px" });
-    observateur.observe(cible);
+    observateur.observe(canvas);
   } else {
     demarrer();
   }
@@ -2231,13 +2145,12 @@ initPreviewBanner();
 initClock();
 initDialogs();
 initTilt();
-initCursor();
 initMagnetic();
 initEasterEggs();
 initHeroDepth();
 initTextSplit();
 initBootLine();
-initFooterLottie();
+initFooterAtelier();
 initWrappedFrame();
 
 function renderAll() {

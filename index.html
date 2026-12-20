@@ -202,35 +202,7 @@
 
     <footer class="site-footer">
       <div class="footer-atelier" aria-hidden="true">
-        <svg class="atelier-svg" viewBox="0 0 1200 120" focusable="false">
-          <defs>
-            <linearGradient id="atelier-piste" x1="0" x2="1">
-              <stop offset="0" stop-color="currentColor" stop-opacity="0"></stop>
-              <stop offset="0.18" stop-color="currentColor" stop-opacity="0.28"></stop>
-              <stop offset="0.82" stop-color="currentColor" stop-opacity="0.28"></stop>
-              <stop offset="1" stop-color="currentColor" stop-opacity="0"></stop>
-            </linearGradient>
-          </defs>
-          <line class="atelier-piste" x1="0" y1="88" x2="1200" y2="88" stroke="url(#atelier-piste)"></line>
-          <g class="fig-avion">
-            <path d="M0 34h30l7-7h7l-4 7h12l5 3H5Z" fill="currentColor" opacity="0.5"></path>
-            <path d="M22 34l6 6h5l-3-6Z" fill="currentColor" opacity="0.3"></path>
-          </g>
-          <g class="fig-voiture">
-            <path d="M0 78h7l5-11h19l7 8h15l5 3v7H0Z" fill="currentColor" opacity="0.55"></path>
-            <path d="M15 68h12l4 6H12Z" fill="var(--bg)" opacity="0.7"></path>
-            <g class="fig-roue">
-              <circle cx="14" cy="85" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
-              <path d="M14 81.6v6.8M10.6 85h6.8" stroke="currentColor" stroke-width="0.9"></path>
-            </g>
-            <g class="fig-roue">
-              <circle cx="41" cy="85" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
-              <path d="M41 81.6v6.8M37.6 85h6.8" stroke="currentColor" stroke-width="0.9"></path>
-            </g>
-          </g>
-          <text class="atelier-note" x="14" y="112">ATELIER · BEGY02300</text>
-        </svg>
-        <span class="footer-lottie lottie" id="footer-lottie" data-lottie aria-hidden="true"></span>
+        <canvas class="atelier-canvas" id="atelier-canvas" aria-hidden="true"></canvas>
       </div>
       <div class="shell footer-row">
         <p>© <span id="foot-year">2026</span> <span id="foot-name">Auguste</span> · BEGY02300</p>
