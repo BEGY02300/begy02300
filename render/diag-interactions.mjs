@@ -21,6 +21,7 @@ try {
   page.on("pageerror", (e) => erreurs.push("pageerror: " + e.message));
   page.on("console", (m) => { if (m.type() === "error") erreurs.push("console: " + m.text()); });
   await page.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
+  await page.mouse.move(600, 420);
   await page.waitForFunction(() => document.getElementById("hero-canvas")?.dataset.engine, null, { timeout: 12000 });
   await page.waitForTimeout(1200);
 
@@ -113,6 +114,7 @@ try {
   mp.on("pageerror", (e) => errM.push(e.message));
   mp.on("console", (m) => { if (m.type() === "error") errM.push(m.text()); });
   await mp.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
+  await mp.tap("body").catch(() => {});
   await mp.waitForTimeout(3500);
   const etatMobile = await mp.evaluate(() => ({
     motion: document.documentElement.dataset.motion,

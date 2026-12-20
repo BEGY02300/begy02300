@@ -164,6 +164,65 @@ export function initAtelier3D(canvas) {
   const avion = creerAvion();
   scene.add(avion);
 
+  /* ---------- Deux pièces d'atelier animées, à gauche et à droite ---------- */
+  function creerCristal() {
+    const groupe = new THREE.Group();
+    const coeur = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 0.35 }));
+    const coque = new THREE.Mesh(new THREE.IcosahedronGeometry(1.05, 0), mat(PALETTE.acier, { wireframe: true, transparent: true, opacity: 0.5 }));
+    groupe.add(coeur, coque);
+    const satellites = [];
+    for (let i = 0; i < 3; i += 1) {
+      const petit = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), mat(i % 2 ? PALETTE.clair : PALETTE.cyan));
+      petit.userData = { phase: (i / 3) * Math.PI * 2, rayon: 1.35 + i * 0.12 };
+      groupe.add(petit);
+      satellites.push(petit);
+    }
+    groupe.userData.satellites = satellites;
+    groupe.userData.coque = coque;
+    return groupe;
+  }
+
+  function creerEngrenage() {
+    const groupe = new THREE.Group();
+    const disque = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.26, 12), mat(PALETTE.acier));
+    disque.rotation.x = Math.PI / 2;
+    groupe.add(disque);
+    for (let i = 0; i < 8; i += 1) {
+      const dent = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.3), mat(PALETTE.acier));
+      const angle = (i / 8) * Math.PI * 2;
+      dent.position.set(Math.cos(angle) * 0.82, Math.sin(angle) * 0.82, 0);
+      dent.rotation.z = angle;
+      groupe.add(dent);
+    }
+    const moyeu = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.09, 6, 12), mat(PALETTE.cyan, { emissive: PALETTE.cyan, emissiveIntensity: 0.4 }));
+    groupe.add(moyeu);
+    const eclat = new THREE.Mesh(new THREE.TetrahedronGeometry(0.2), mat(PALETTE.clair));
+    eclat.position.set(0, 0, 0.4);
+    groupe.add(eclat);
+    groupe.userData.eclat = eclat;
+    return groupe;
+  }
+
+  const pieceGauche = creerCristal();
+  pieceGauche.position.set(-8.5, 1.7, -1);
+  const pieceDroite = creerEngrenage();
+  pieceDroite.position.set(8.5, 1.6, -1);
+  scene.add(pieceGauche, pieceDroite);
+
+  /* Réaction au pointeur (souris) et au doigt (tactile) : les pièces
+     s'orientent vers lui et grossissent à son approche. Le reste continue
+     d'animer sans pointeur, donc rien ne dépend du survol. */
+  const pointeur = { x: 0, y: 0, actif: false };
+  canvas.addEventListener("pointermove", (evenement) => {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    pointeur.x = ((evenement.clientX - rect.left) / rect.width) * 2 - 1;
+    pointeur.y = ((evenement.clientY - rect.top) / rect.height) * 2 - 1;
+    pointeur.actif = true;
+  }, { passive: true });
+  canvas.addEventListener("pointerleave", () => { pointeur.actif = false; }, { passive: true });
+  canvas.addEventListener("pointercancel", () => { pointeur.actif = false; }, { passive: true });
+
   /* ---------- Décor simplifié sur petit écran ---------- */
   const decor = new THREE.Group();
   scene.add(decor);
@@ -241,6 +300,27 @@ export function initAtelier3D(canvas) {
 
     pointilles.rotation.y = Math.sin(temps * 0.3) * 0.01;
     lueur.position.x = 6 + Math.sin(temps * 0.5) * 2;
+
+    // Pièces d'atelier : rotation continue et réaction douce au pointeur.
+    const cible = pointeur.actif ? pointeur : { x: 0, y: 0 };
+    const procheG = Math.max(0, 1 - Math.hypot(cible.x + 0.55, cible.y) * 0.9);
+    const procheD = Math.max(0, 1 - Math.hypot(cible.x - 0.55, cible.y) * 0.9);
+    pieceGauche.rotation.y = temps * 0.5 + cible.x * 0.9 * procheG;
+    pieceGauche.rotation.x = Math.sin(temps * 0.6) * 0.25 + cible.y * 0.5 * procheG;
+    pieceGauche.scale.setScalar(1 + procheG * 0.35 + Math.sin(temps * 1.1) * 0.03);
+    pieceGauche.userData.coque.rotation.y -= dt * 0.3;
+    for (const [i, satellite] of pieceGauche.userData.satellites.entries()) {
+      const a = temps * (0.7 + i * 0.25) + satellite.userData.phase;
+      satellite.position.set(Math.cos(a) * satellite.userData.rayon, Math.sin(a * 1.3) * 0.5, Math.sin(a) * satellite.userData.rayon);
+      satellite.rotation.x = a;
+      satellite.rotation.y = a * 1.4;
+    }
+    pieceDroite.rotation.z = temps * 0.4;
+    pieceDroite.rotation.y = cible.x * 0.8 * procheD;
+    pieceDroite.rotation.x = -cible.y * 0.5 * procheD;
+    pieceDroite.scale.setScalar(1 + procheD * 0.3);
+    pieceDroite.userData.eclat.rotation.x = temps * 2;
+    pieceDroite.userData.eclat.rotation.y = temps * 1.3;
   }
 
   function boucle(ts) {

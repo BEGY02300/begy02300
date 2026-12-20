@@ -40,6 +40,7 @@ try {
     page.on("response", (r) => { if (r.status() >= 400) requetesKo.push(r.status() + " " + r.url()); });
 
     await page.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
+    await page.mouse.move(600, 420);
     await page.waitForTimeout(1500);
 
     const hauteur = await page.evaluate(() => document.documentElement.scrollHeight);

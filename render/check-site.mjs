@@ -168,6 +168,8 @@ try {
     JSON.stringify(glued));
 
   // Scène 3D Three.js : canvas réellement dimensionné, module vendor local chargé.
+  // La 3D démarre à la première interaction : on bouge la souris comme un visiteur.
+  await page.mouse.move(600, 420);
   const sceneReady = await page.waitForFunction(() => {
     const canvas = document.getElementById("hero-canvas");
     return Boolean(canvas && !canvas.hidden && canvas.width > 100 && canvas.height > 100);

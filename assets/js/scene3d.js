@@ -550,7 +550,7 @@ export function initHeroScene(canvas) {
     racine.position.y = etat.baseY - souris.y * (etat.compact ? 0.1 : 0.28) - defilement * 0.35;
     racine.rotation.y = souris.x * 0.14;
     // Respiration très légère de l'ensemble : la scène ne paraît jamais figée.
-    racine.scale.setScalar(etat.echelle * (1 + Math.sin(temps * 0.6) * 0.012));
+    racine.scale.setScalar(etat.echelle * (1 + Math.sin(temps * 0.6) * 0.012 + impulsion * 0.08));
 
     coque.rotation.y -= dt * 0.16;
     coque.rotation.z += dt * 0.09;
@@ -568,10 +568,10 @@ export function initHeroScene(canvas) {
 
     /* Anneaux : vitesses modulées, jamais deux fois le même rythme. */
     for (const anneau of anneaux) {
-      anneau.rotation.z += dt * (anneau.userData.vitesse + Math.sin(temps * 0.33 + anneau.userData.base) * 0.02);
+      anneau.rotation.z += dt * (anneau.userData.vitesse + Math.sin(temps * 0.33 + anneau.userData.base) * 0.02 + impulsion * 0.45);
       anneau.rotation.x += dt * anneau.userData.vitesse * 0.22;
       anneau.rotation.y = souris.x * 0.3 + defilement * 1.1;
-      anneau.material.opacity = anneau.userData.opacite * (1 + etat.survol * 0.5 + proche * 0.4 + defilement * 0.3);
+      anneau.material.opacity = anneau.userData.opacite * (1 + etat.survol * 0.5 + proche * 0.4 + defilement * 0.3 + impulsion * 0.6);
     }
 
     /* Satellites : orbites indépendantes, inclinaison propre, rotation locale. */

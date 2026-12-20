@@ -946,14 +946,51 @@ function initEasterEggs() {
 /* Boutons magnétiques : le bouton se décale vers le pointeur, progressivement
    dès qu'il s'approche (champ délégué, donc les boutons créés après le
    chargement en profitent aussi). */
+function initDiviseurContact() {
+  const divider = document.querySelector(".contact-divider");
+  if (!divider) return;
+  const section = divider.closest(".section") || divider.parentElement;
+  let frame = 0;
+  const maj = () => {
+    frame = 0;
+    const rect = section.getBoundingClientRect();
+    const vh = window.innerHeight || 1;
+    // 0 quand la section pointe sous l'écran, 1 quand elle est en haut :
+    // l'orbe avance le long du trait à mesure qu'on la regarde.
+    const p = Math.max(0, Math.min(1, 1 - rect.top / vh));
+    divider.style.setProperty("--p", p.toFixed(3));
+  };
+  const planifier = () => { if (!frame) frame = requestAnimationFrame(maj); };
+  window.addEventListener("scroll", planifier, { passive: true });
+  window.addEventListener("resize", planifier, { passive: true });
+  window.addEventListener("pointermove", (evenement) => {
+    divider.style.setProperty("--mx", ((evenement.clientX / (window.innerWidth || 1)) - 0.5).toFixed(3));
+    divider.style.setProperty("--my", ((evenement.clientY / (window.innerHeight || 1)) - 0.5).toFixed(3));
+  }, { passive: true });
+  maj();
+}
+
 function initMagnetic() {
   const forceMax = 4;
   champPointeur(
     ".hero-actions .btn, .contact-actions .btn, .about-card .btn, .icon-btn, .detail-btn, .experiment-action, .showcase-filter, .menu-btn, .dialog-close",
     120,
     (element, rect, x, y, force) => {
-      const dx = (x - (rect.left + rect.width / 2)) * 0.1 * force;
+      let dx = (x - (rect.left + rect.width / 2)) * 0.1 * force;
       const dy = (y - (rect.top + rect.height / 2)) * 0.1 * force;
+      // Répulsion : jamais à moins de 8 px d'un bouton voisin de la même ligne.
+      const marge = 8;
+      if (element.parentElement) {
+        for (const frere of element.parentElement.children) {
+          if (frere === element || typeof frere.getBoundingClientRect !== "function") continue;
+          const r = frere.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          const memeLigne = Math.abs((r.top + r.height / 2) - (rect.top + rect.height / 2)) < (rect.height + r.height) / 2;
+          if (!memeLigne) continue;
+          if (dx > 0 && r.left >= rect.right) dx = Math.min(dx, Math.max(0, r.left - rect.right - marge));
+          else if (dx < 0 && r.right <= rect.left) dx = Math.max(dx, -Math.max(0, rect.left - r.right - marge));
+        }
+      }
       const borne = (v) => Math.max(-forceMax, Math.min(forceMax, v)).toFixed(1);
       element.style.transform = `translate(${borne(dx)}px, ${borne(dy)}px)`;
     },
@@ -2146,6 +2183,7 @@ initClock();
 initDialogs();
 initTilt();
 initMagnetic();
+initDiviseurContact();
 initEasterEggs();
 initHeroDepth();
 initTextSplit();
@@ -2180,15 +2218,21 @@ openProjectFromHash();
 /* 2. La scène 3D se charge après le premier rendu, quand le navigateur respire :
    après l'événement load, en temps mort, pour ne jamais retarder le contenu. */
 function planifierScene3D() {
+  // La 3D est décorative et lourde à compiler : elle démarre à la première
+  // interaction (presque immédiate pour un visiteur) ou après 8 s sans
+  // interaction, en temps mort. Le contenu et le premier écran ne l'attendent
+  // jamais.
+  let arme = false;
+  const interactions = ["pointerdown", "pointermove", "touchstart", "scroll", "keydown", "wheel"];
   const lancer = () => {
-    if ("requestIdleCallback" in window) {
-      requestIdleCallback(() => chargerScene3D(), { timeout: 2200 });
-    } else {
-      setTimeout(() => chargerScene3D(), 1600);
-    }
+    if (arme) return;
+    arme = true;
+    for (const nom of interactions) window.removeEventListener(nom, lancer);
+    if ("requestIdleCallback" in window) requestIdleCallback(() => chargerScene3D(), { timeout: 2000 });
+    else setTimeout(() => chargerScene3D(), 300);
   };
-  if (document.readyState === "complete") lancer();
-  else window.addEventListener("load", lancer, { once: true });
+  for (const nom of interactions) window.addEventListener(nom, lancer, { passive: true });
+  setTimeout(lancer, 8000);
 }
 planifierScene3D();
 

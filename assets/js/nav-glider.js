@@ -37,7 +37,13 @@ function brancherGlisseur(conteneur, items, estActif) {
   conteneur.addEventListener("pointerleave", replacer);
   window.addEventListener("resize", replacer, { passive: true });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(replacer).catch(() => {});
-  new MutationObserver(() => requestAnimationFrame(replacer)).observe(conteneur, {
+  // Plusieurs mutations arrivent d'affilée pendant un rendu : on attend la fin
+  // (160 ms) avant de mesurer, sinon chaque lecture force une mise en page.
+  let minuteur = 0;
+  new MutationObserver(() => {
+    clearTimeout(minuteur);
+    minuteur = setTimeout(() => requestAnimationFrame(replacer), 160);
+  }).observe(conteneur, {
     subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden"],
   });
 }
