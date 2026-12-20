@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    Décor 3D procédural - Auguste (BEGY02300)
    --------------------------------------------------------------------------
    Petites scènes Three.js réutilisables, sans aucune image : cristal de la
@@ -359,51 +359,130 @@ export function initFrise(canvas) {
    et cristaux cyan ; lévite et s'incline au survol.
    -------------------------------------------------------------------------- */
 export function initContact3D(canvas) {
-  const base = creerScene(canvas, { camera: [0, 3.4, 11], cible: [0, 0.8, 0], fov: 36 });
+  const base = creerScene(canvas, { camera: [0, 3.8, 9.8], cible: [0, 0.7, 0], fov: 36 });
   if (!base) return null;
   const ile = new THREE.Group();
   base.groupe.add(ile);
 
-  const socle = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.5, 0.5, 6), matiere(PALETTE.sol));
-  const dessous = new THREE.Mesh(new THREE.ConeGeometry(1.5, 1.4, 6), matiere(PALETTE.sombre));
-  dessous.position.y = -0.95;
+  /* Îlot hexagonal flottant */
+  const socle = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 1.55, 0.5, 6), matiere(PALETTE.sol));
+  const dessous = new THREE.Mesh(new THREE.ConeGeometry(1.55, 1.6, 6), matiere(PALETTE.sombre));
+  dessous.position.y = -1.0;
   dessous.rotation.x = Math.PI;
-  const anneau = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.03, 4, 36), neon());
+  const anneau = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.03, 4, 36), neon());
   anneau.rotation.x = Math.PI / 2;
-  anneau.position.y = 0.28;
-  ile.add(socle, dessous, anneau);
+  anneau.position.y = 0.3;
+  const anneauHaut = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.018, 4, 28), neon(PALETTE.clair, 0.6));
+  anneauHaut.rotation.x = Math.PI / 2;
+  anneauHaut.position.y = 0.34;
+  ile.add(socle, dessous, anneau, anneauHaut);
 
+  /* Petite tour / bâtiment tech */
+  const tour = new THREE.Group();
+  const corpsTour = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.1, 0.62), matiere(PALETTE.acier));
+  corpsTour.position.y = 0.55;
+  const toit = new THREE.Mesh(new THREE.ConeGeometry(0.52, 0.4, 4), matiere(PALETTE.clair));
+  toit.position.y = 1.3;
+  toit.rotation.y = Math.PI / 4;
+  tour.add(corpsTour, toit);
+  const fenetres = [];
+  for (let i = 0; i < 3; i += 1) {
+    const fenetre = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.02), neon(PALETTE.cyan, 1.2));
+    fenetre.position.set(0, 0.35 + i * 0.28, 0.32);
+    tour.add(fenetre);
+    fenetres.push(fenetre);
+  }
+  tour.position.set(-0.35, 0.25, -0.5);
+  ile.add(tour);
+
+  /* Antenne parabolique */
   const antenne = new THREE.Group();
-  const pied = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 1.1, 5), matiere(PALETTE.acier));
-  pied.position.y = 0.55;
+  const pied = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.1, 1.05, 5), matiere(PALETTE.acier));
+  pied.position.y = 0.52;
   const parabole = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 4, 0, Math.PI * 2, 0, Math.PI / 3), matiere(PALETTE.clair, { side: THREE.DoubleSide }));
-  parabole.position.y = 1.2;
-  parabole.rotation.x = Math.PI * 0.7;
-  antenne.add(pied, parabole);
-  antenne.position.set(-1.1, 0.25, 0.2);
+  parabole.position.y = 1.15;
+  parabole.rotation.x = Math.PI * 0.72;
+  const tige = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 4), neon());
+  tige.position.set(0, 1.15, 0.26);
+  tige.rotation.x = Math.PI * 0.3;
+  antenne.add(pied, parabole, tige);
+  antenne.position.set(-1.35, 0.25, 0.3);
   ile.add(antenne);
 
-  // Avion en papier : deux triangles facettés.
+  /* Panneau solaire */
+  const panneau = new THREE.Group();
+  const piedPanneau = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 0.5, 4), matiere(PALETTE.acier));
+  piedPanneau.position.y = 0.25;
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.55), matiere(0x123a52, { metalness: 0.5 }));
+  plaque.position.y = 0.56;
+  plaque.rotation.x = -0.45;
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.02, 0.48), neon(0x2f7fa8, 0.7));
+  grille.position.y = 0.58;
+  grille.rotation.x = -0.45;
+  panneau.add(piedPanneau, plaque, grille);
+  panneau.position.set(1.25, 0.25, -0.55);
+  ile.add(panneau);
+
+  /* Bureau / console */
+  const bureau = new THREE.Group();
+  const plateau = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.45), matiere(PALETTE.acier));
+  plateau.position.y = 0.36;
+  const ecran = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.04), neon(PALETTE.cyan, 0.8));
+  ecran.position.set(0, 0.58, -0.1);
+  ecran.rotation.x = -0.18;
+  const pieds = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.08), matiere(PALETTE.sombre));
+  pieds.position.set(0, 0.18, 0.1);
+  bureau.add(plateau, ecran, pieds);
+  bureau.position.set(0.55, 0.25, 0.55);
+  ile.add(bureau);
+
+  /* Avion en papier géométrique */
   const avion = new THREE.Group();
   const aileG = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.9, 3), matiere(PALETTE.clair));
   aileG.rotation.z = Math.PI / 2;
   aileG.rotation.x = Math.PI / 2;
-  avion.add(aileG);
   const aileD = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 3), matiere(PALETTE.cyan));
   aileD.rotation.z = Math.PI / 2;
   aileD.rotation.x = -Math.PI / 2;
   aileD.position.z = 0.12;
-  avion.add(aileD);
-  avion.position.set(1.2, 1.5, 0.1);
+  avion.add(aileG, aileD);
   ile.add(avion);
 
+  /* Cristaux et cubes flottants */
   const cristaux = [];
   for (let i = 0; i < 3; i += 1) {
-    const cristal = creerCristal(0.26 + i * 0.06);
-    cristal.position.set(0.6 - i * 0.5, 0.5, 0.5 + (i % 2) * 0.4);
+    const cristal = creerCristal(0.24 + i * 0.05);
+    cristal.position.set(0.9 - i * 0.55, 0.45, 0.7 + (i % 2) * 0.35);
     ile.add(cristal);
     cristaux.push(cristal);
   }
+  const cubes = [];
+  for (let i = 0; i < 3; i += 1) {
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), neon(i % 2 ? PALETTE.clair : PALETTE.cyan));
+    ile.add(cube);
+    cubes.push(cube);
+  }
+
+  /* Poussière lumineuse autour de l'îlot */
+  const nombre = 60;
+  const positions = new Float32Array(nombre * 3);
+  for (let i = 0; i < nombre; i += 1) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 2.2 + Math.random() * 1.6;
+    positions[i * 3] = Math.cos(a) * r;
+    positions[i * 3 + 1] = -0.6 + Math.random() * 2.6;
+    positions[i * 3 + 2] = Math.sin(a) * r * 0.7;
+  }
+  const geoPoussiere = new THREE.BufferGeometry();
+  geoPoussiere.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  const poussiere = new THREE.Points(geoPoussiere, new THREE.PointsMaterial({
+    color: PALETTE.cyan, size: 0.045, transparent: true, opacity: 0.8, depthWrite: false,
+  }));
+  ile.add(poussiere);
+
+  const halo = new THREE.PointLight(PALETTE.cyan, 14, 10, 2);
+  halo.position.set(0, -0.6, 0);
+  ile.add(halo);
 
   base.definirAnimation(({ dt, temps, pointeur }) => {
     const survol = pointeur.actif ? 1 : 0;
@@ -413,17 +492,25 @@ export function initContact3D(canvas) {
     ile.rotation.z = Math.sin(temps * 0.3) * 0.04;
     ile.scale.setScalar(1 + survol * 0.05);
     antenne.rotation.y = temps * 0.4;
-    avion.position.y = 1.5 + Math.sin(temps * 0.9) * 0.14;
-    avion.position.x = 1.2 + Math.cos(temps * 0.7) * 0.25;
+    fenetres.forEach((fenetre, i) => { fenetre.material.emissiveIntensity = 0.6 + Math.abs(Math.sin(temps * 1.6 + i)) * 0.9; });
+    avion.position.set(1.35 + Math.cos(temps * 0.7) * 0.3, 1.55 + Math.sin(temps * 0.9) * 0.14, 0.1 + Math.sin(temps * 0.5) * 0.2);
     avion.rotation.z = Math.sin(temps * 0.8) * 0.25;
     avion.rotation.y = temps * 0.3;
     cristaux.forEach((cristal, i) => {
       cristal.rotation.y += dt * (0.5 + i * 0.2);
-      cristal.position.y = 0.5 + Math.sin(temps * 1.1 + i) * 0.08;
+      cristal.position.y = 0.45 + Math.sin(temps * 1.1 + i) * 0.08;
     });
+    cubes.forEach((cube, i) => {
+      const a = temps * (0.6 + i * 0.2) + i * 2;
+      cube.position.set(Math.cos(a) * (1.7 + i * 0.2), 0.9 + Math.sin(temps * 1.2 + i) * 0.25, Math.sin(a) * 1.1);
+      cube.rotation.x += dt * 2;
+      cube.rotation.y += dt * 1.4;
+    });
+    poussiere.rotation.y = temps * 0.12;
+    anneauHaut.rotation.z += dt * 0.2;
     base.camera.position.x = pointeur.x * 0.8;
-    base.camera.position.y = 3.4 - pointeur.y * 0.5;
-    base.camera.lookAt(0, 0.8, 0);
+    base.camera.position.y = 3.8 - pointeur.y * 0.5;
+    base.camera.lookAt(0, 0.7, 0);
   });
   return base;
 }
