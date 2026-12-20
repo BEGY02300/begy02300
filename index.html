@@ -43,9 +43,11 @@
 <header class="site-header" id="haut">
   <div class="shell header-row">
     <a class="brand" href="#haut" aria-label="Auguste, retour en haut">
+      <canvas class="nav-cristal" id="nav-cristal" width="52" height="52" aria-hidden="true"></canvas>
       <span class="brand-text">Auguste</span>
       <span class="brand-alias">BEGY02300</span>
     </a>
+    <canvas class="nav-noeuds" id="nav-noeuds" aria-hidden="true"></canvas>
     <nav class="main-nav" id="main-nav" aria-label="Navigation principale">
       <a href="#presentation">Présentation</a>
       <a href="#projets">Projets</a>
@@ -151,6 +153,10 @@
     </div>
   </section>
 
+  <div class="frise-3d" aria-hidden="true">
+    <canvas id="frise-3d"></canvas>
+  </div>
+
   <section class="section section-wrapped" id="wrapped" aria-labelledby="wrapped-title">
     <div class="shell">
       <header class="section-head" data-reveal>
@@ -178,6 +184,9 @@
         <div class="contact-actions">
           <a class="btn btn-primary" id="contact-github" href="https://github.com/BEGY02300" target="_blank" rel="noopener noreferrer">Écrire sur GitHub</a>
           <a class="btn btn-ghost" href="/liens/">Tous mes liens</a>
+        </div>
+        <div class="contact-diorama" aria-hidden="true">
+          <canvas id="contact-3d"></canvas>
         </div>
       </div>
 

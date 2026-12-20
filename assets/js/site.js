@@ -946,8 +946,37 @@ function initEasterEggs() {
 /* Boutons magnétiques : le bouton se décale vers le pointeur, progressivement
    dès qu'il s'approche (champ délégué, donc les boutons créés après le
    chargement en profitent aussi). */
-function initDiviseurContact() {
-  const divider = document.querySelector(".contact-divider");
+/* Décor 3D procédural (navbar, frise, contact) : module chargé à la demande,
+   jamais avant le contenu. Chaque zone démarre quand elle approche de l'écran. */
+function initDecor3D() {
+  const cristal = $("nav-cristal");
+  const noeuds = $("nav-noeuds");
+  if (cristal || noeuds) {
+    const lancer = () => import("./decor3d.js").then((module) => {
+      if (cristal && module.initNavCristal(cristal)) cristal.closest(".brand")?.classList.add("cristal-3d");
+      if (noeuds) module.initNavNoeuds(noeuds);
+    }).catch(() => { /* WebGL indisponible : le CSS reste */ });
+    if ("requestIdleCallback" in window) requestIdleCallback(lancer, { timeout: 2500 });
+    else setTimeout(lancer, 1200);
+  }
+  for (const [id, fabrique] of [["frise-3d", "initFrise"], ["contact-3d", "initContact3D"]]) {
+    const canvas = $(id);
+    if (!canvas) continue;
+    const demarrer = () => import("./decor3d.js").then((module) => module[fabrique](canvas)).catch(() => {});
+    if ("IntersectionObserver" in window) {
+      const observateur = new IntersectionObserver(([entree]) => {
+        if (!entree.isIntersecting) return;
+        observateur.disconnect();
+        demarrer();
+      }, { rootMargin: "300px" });
+      observateur.observe(canvas);
+    } else {
+      demarrer();
+    }
+  }
+}
+
+function initDiviseurContact() {  const divider = document.querySelector(".contact-divider");
   if (!divider) return;
   const section = divider.closest(".section") || divider.parentElement;
   let frame = 0;
@@ -970,8 +999,7 @@ function initDiviseurContact() {
   maj();
 }
 
-function initMagnetic() {
-  const forceMax = 4;
+function initMagnetic() {  const forceMax = 4;
   champPointeur(
     ".hero-actions .btn, .contact-actions .btn, .about-card .btn, .icon-btn, .detail-btn, .experiment-action, .showcase-filter, .menu-btn, .dialog-close",
     120,
@@ -2184,6 +2212,7 @@ initDialogs();
 initTilt();
 initMagnetic();
 initDiviseurContact();
+initDecor3D();
 initEasterEggs();
 initHeroDepth();
 initTextSplit();
