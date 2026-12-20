@@ -5,6 +5,7 @@
 .env.exemple
 node_modules/
 .wrangler/
+.wrangler-e2e/
 ETAT.md
 MEMOIRE.md
 verif/

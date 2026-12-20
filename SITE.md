@@ -60,7 +60,7 @@ ne bloque pas les autres données.
 │       ├── admin/[[path]].js               # API du dashboard (session + CSRF)
 │       ├── gallery/[id].js                 # images KV
 │       └── (héritage) discord, fortnite, github, roblox, steam, tracker
-├── migrations/                            # schéma D1 (0001 → 0003)
+├── migrations/                            # schéma D1 (0001 → 0005)
 ├── worker/                                # webhooks GitHub → régénération profil
 ├── render/                                # captures, E2E et contrôles navigateur
 ├── tests/                                 # tests unitaires Node
@@ -247,3 +247,16 @@ begy-dashboard --remote`. Ne jamais pousser ni déployer sans validation explici
 - Galerie : la Planche 03 (titrage) est retirée et `assets/lab/planche-typo.svg` supprimé. Les planches 01/02 sont inlinées dans la page (fetch + cache) parce qu'une `<img>` SVG fige les animations CSS sous Chrome ; leurs classes/IDs sont préfixés (`pv-`, `pt-`) et leurs animations se coupent en `prefers-reduced-motion` comme en mode léger.
 - Cartes d'atelier : parallaxe au défilement (`--par`, rAF, coupée en mode léger/mouvement réduit).
 - Vérifications : `npm test` 87/87, `check-site` 62/62 (serveur statique + mock API), tests navigateur ciblés 16/16 et 8/8, 0 erreur console, 0 débordement 360/390/1440.
+
+## Dashboard : 3D administrable et sauvegarde complète (19/12/2026)
+
+- Contenu éditable en D1/KV, lu par le site via `/api/public/*` ; dashboard protégé par passkey, sessions et CSRF (inchangés).
+- Migration `0005_experiments_extended.sql` (11 colonnes sur `experiments`) : à appliquer en distant **avant** tout déploiement du code, sinon les modules 3D répondent par une erreur de schéma :
+  `npx wrangler d1 migrations apply begy-dashboard --remote` (idem sur la D1 isolée de preview).
+- Expérimentations 3D administrables : ambiance (studio, nuit, néon, chaud, clair), couleurs de fond/accent/modèle, texture, texte de scène, points interactifs (liens `https://` ou relatifs validés), animations activées/vitesse/intensité, visibilité mobile, ordre et brouillon. Tout est validé côté serveur ; la visionneuse publique applique ces réglages.
+- Sauvegarde/restauration : `GET /api/admin/backup` (JSON `begy-dashboard-backup` v1) et `POST /api/admin/backup/restore` (`{ backup, confirm: "RESTORE" }`, CSRF requis). Couvre toutes les tables de contenu et les réglages publics ; jamais les passkeys, sessions, codes de secours, journaux d'audit, jetons d'aperçu ni le handle WebAuthn.
+  - Les binaires KV (images, modèles uploadés) ne sont pas dans le JSON : une restauration sur un autre stockage KV les ignore avec un avertissement (les octets existants ne sont jamais supprimés).
+  - Les identifiants sont conservés pour que les références galerie/KV restent valides ; la validation précède l'écriture et un seul batch D1 est appliqué.
+  - Interface : Paramètres → export téléchargé, import avec confirmation et résumé.
+- Vérifications : `npm test` 113/113, E2E admin 63/63 (base neuve `.wrangler-e2e`), `check-site` 74/74.
+- Rien n'est déployé : la migration distante et la mise en production attendent l'accord de l'utilisateur.

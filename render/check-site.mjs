@@ -113,6 +113,9 @@ try {
   // Le test 3D force le mode complet : l'auto-détection « appareil modeste »
   // dépendrait de la mémoire/CPU de la machine de test.
   await context.addInitScript(() => {
+    // Force le mode complet : l'auto-détection « appareil modeste » dépend du
+    // matériel de la machine de test (4 cœurs ici donnent le mode léger).
+    try { Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 }); } catch { /* déjà fixé */ }
     try { localStorage.setItem("begy-motion", "full"); } catch { /* stockage indisponible */ }
   });
   await context.route(/\/api\/public\/skills(\?|$)/, (route) => route.fulfill({ json: FIXTURES.skills }));
@@ -483,6 +486,7 @@ try {
   // avant révélation.
   const imContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await imContext.addInitScript(() => {
+    try { Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 }); } catch { /* déjà fixé */ }
     try { localStorage.setItem("begy-motion", "full"); } catch { /* stockage indisponible */ }
   });
   const imPage = await imContext.newPage();

@@ -1195,6 +1195,36 @@ function projectSlug(project) {
   return base || "projet";
 }
 
+function agrandirImage(src, alt, legende, declencheur) {
+  const lightbox = $("lightbox");
+  const img = $("lightbox-img");
+  const caption = $("lightbox-caption");
+  if (!lightbox || !img || !src) return;
+  lastLightboxTrigger = declencheur || null;
+  img.src = src;
+  img.alt = alt || "";
+  if (caption) caption.textContent = legende || "";
+  openDialog(lightbox);
+}
+
+// Image de fiche projet affichée en entier (object-fit: contain) et cliquable
+// pour l'agrandir dans la visionneuse, au clavier comme à la souris.
+function imageAgrandissable(src, alt, legende, classe) {
+  const img = h("img", {
+    class: classe || null, src, alt, loading: "lazy", decoding: "async",
+    tabindex: "0", role: "button", "aria-label": "Agrandir : " + alt,
+  });
+  const ouvrir = () => agrandirImage(src, alt, legende, img);
+  img.addEventListener("click", ouvrir);
+  img.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      ouvrir();
+    }
+  });
+  return img;
+}
+
 function openProject(project, trigger) {
   const dialog = $("showcase-detail");
   const body = $("detail-body");
@@ -1208,10 +1238,7 @@ function openProject(project, trigger) {
   ));
   body.append(h("h3", { class: "detail-title", id: "detail-title", text: project.title }));
   if (project.coverUrl) {
-    body.append(h("img", {
-      class: "detail-cover", src: project.coverUrl,
-      alt: "Aperçu du projet " + project.title, loading: "lazy", decoding: "async",
-    }));
+    body.append(imageAgrandissable(project.coverUrl, "Aperçu du projet " + project.title, project.title, "detail-cover"));
   }
   if (project.summary) body.append(h("p", { class: "detail-summary", text: project.summary }));
   // Beaucoup de projets n'ont qu'un résumé côté API : la description vaut alors
@@ -1223,7 +1250,7 @@ function openProject(project, trigger) {
   }
   if (project.images.length) {
     body.append(h("div", { class: "detail-gallery" },
-      project.images.map((src) => h("img", { src, alt: "Image du projet " + project.title, loading: "lazy" }))
+      project.images.map((src, index) => imageAgrandissable(src, "Image " + (index + 1) + " du projet " + project.title, project.title, null))
     ));
   }
   if (project.tags.length) {
@@ -1933,8 +1960,10 @@ async function chargerScene3D() {
       bootLine("scène 3D en pause");
     } else if (reduceMotion.matches) {
       sceneHero.setEnabled(false);
+      afficherBoutonMouvement(true);
       bootLine("scène 3D fixe · mouvement réduit");
     } else {
+      afficherBoutonMouvement(false);
       bootLine("scène 3D active");
     }
   } catch (erreur) {
@@ -1964,8 +1993,29 @@ function activerScene(actif) {
 
 window.addEventListener("begy:motion", (evenement) => activerScene(!evenement.detail.lite));
 reduceMotion.addEventListener?.("change", (evenement) => {
-  if (evenement.matches) activerScene(false);
-  else if (!motionLite()) activerScene(true);
+  if (evenement.matches) {
+    sceneHero?.setForce(false);
+    afficherBoutonMouvement(true);
+    activerScene(false);
+  } else {
+    afficherBoutonMouvement(false);
+    if (!motionLite()) activerScene(true);
+  }
+});
+
+/* Le visiteur peut demander explicitement l'animation quand son appareil
+   annonce « mouvement réduit » : la préférence reste respectée par défaut,
+   ce bouton n'apparaît que dans ce cas. */
+const heroMotionToggle = $("hero-motion-toggle");
+function afficherBoutonMouvement(visible) {
+  if (!heroMotionToggle) return;
+  heroMotionToggle.hidden = !(visible && reduceMotion.matches && !motionLite());
+}
+heroMotionToggle?.addEventListener("click", () => {
+  if (!sceneHero) return;
+  sceneHero.setForce(true);
+  heroMotionToggle.hidden = true;
+  bootLine("scène 3D animée");
 });
 
 /* -------------------------------------------------------------------------
@@ -2009,6 +2059,27 @@ function initFooterLottie() {
   }
 }
 
+/* Wrapped intégré : squelette pendant le chargement de l'iframe (lazy), puis
+   fondu/zoom doux. Filet de sécurité : jamais de squelette bloqué. */
+function initWrappedFrame() {
+  const frame = document.querySelector(".wrapped-frame");
+  const iframe = frame && frame.querySelector("iframe");
+  if (!frame || !iframe) return;
+  let dejaCharge = false;
+  try {
+    const href = iframe.contentWindow?.location.href || "";
+    dejaCharge = href && href !== "about:blank" && iframe.contentDocument?.readyState === "complete";
+  } catch { /* origine différente : on attend l'événement load */ }
+  if (dejaCharge) return;
+  frame.classList.add("is-loading");
+  const terminer = () => frame.classList.remove("is-loading");
+  iframe.addEventListener("load", () => {
+    const href = iframe.contentWindow?.location.href || "";
+    if (href && href !== "about:blank") terminer();
+  });
+  setTimeout(terminer, 8000);
+}
+
 /* -------------------------------------------------------------------------
    Démarrage
    ------------------------------------------------------------------------- */
@@ -2044,6 +2115,7 @@ initHeroDepth();
 initTextSplit();
 initBootLine();
 initFooterLottie();
+initWrappedFrame();
 
 function renderAll() {
   applyProfile();

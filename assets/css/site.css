@@ -864,6 +864,35 @@ body.dialog-open {
   pointer-events: none;
 }
 
+.hero-motion-toggle {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 46px;
+  z-index: 4;
+  padding: 7px 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.hero-motion-toggle:hover,
+.hero-motion-toggle:focus-visible {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.hero-motion-toggle[hidden] {
+  display: none;
+}
+
 @keyframes cue {
   0% { transform: scaleY(0.2); opacity: 0; }
   40% { transform: scaleY(1); opacity: 1; }
@@ -1374,13 +1403,16 @@ dialog[open].is-closing {
 }
 
 .detail-cover {
+  display: block;
   width: 100%;
-  aspect-ratio: 2 / 1;
-  object-fit: cover;
+  height: auto;
+  max-height: min(72svh, 760px);
+  object-fit: contain;
   margin-top: 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-3);
+  cursor: zoom-in;
 }
 
 .detail-summary {
@@ -1405,11 +1437,14 @@ dialog[open].is-closing {
 }
 
 .detail-gallery img {
+  display: block;
   width: 100%;
   aspect-ratio: 4 / 3;
-  object-fit: cover;
+  object-fit: contain;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  cursor: zoom-in;
 }
 
 .detail-meta {
@@ -3171,7 +3206,7 @@ html {
   position: relative;
   aspect-ratio: 4 / 3;
   max-height: 62vh;
-  background: radial-gradient(60% 60% at 50% 38%, var(--surface-2), var(--bg));
+  background: var(--model-bg, radial-gradient(60% 60% at 50% 38%, var(--surface-2), var(--bg)));
 }
 
 #model-canvas {
@@ -3186,14 +3221,56 @@ html {
   cursor: grabbing;
 }
 
+.model-info {
+  padding-bottom: 2px;
+}
+
 .model-hint {
-  position: absolute;
-  left: 14px;
-  bottom: 10px;
+  padding: 8px 18px 0;
   font-family: var(--font-mono);
   font-size: 0.75rem;
   color: var(--faint);
-  pointer-events: none;
+}
+
+.model-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 18px 0;
+}
+
+.model-point {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-decoration: none;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.model-point:hover,
+.model-point:focus-visible {
+  border-color: var(--accent);
+  background: var(--surface-3);
+}
+
+.model-point-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.model-point-label {
+  white-space: normal;
 }
 
 .model-caption {
@@ -3201,11 +3278,23 @@ html {
   font-weight: 600;
 }
 
+.model-scene-text {
+  padding: 4px 18px 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .model-message {
   min-height: 1.2em;
   padding: 2px 18px 14px;
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+@media (max-width: 640px) {
+  .experiment-card.is-mobile-hidden .experiment-3d {
+    display: none;
+  }
 }
 
 /* Halo discret qui suit le pointeur sur les cartes (GSAP/motion.js). */
@@ -3310,7 +3399,7 @@ html {
 .links-title span {
   display: block;
   margin-top: 6px;
-  font-size: 0.46em;
+  font-size: clamp(0.92rem, 2.76vw, 1.38rem);
   letter-spacing: 0.1em;
   color: var(--faint);
 }
@@ -3532,5 +3621,72 @@ html {
   }
   .wrapped-frame iframe {
     height: min(80vh, 640px);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Transitions de section (CSS scroll-driven, sans JS) : chaque section entre
+   en douceur au défilement au lieu d'apparaître d'un bloc. Désactivé si le
+   navigateur ne suit pas la timeline ou si le mouvement est réduit.
+   -------------------------------------------------------------------------- */
+main > .section {
+  position: relative;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    main > .section {
+      animation: section-enter linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 42%;
+    }
+    @keyframes section-enter {
+      from {
+        opacity: 0.2;
+        transform: translateY(46px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  }
+}
+
+/* Wrapped : squelette pendant le chargement de l'iframe, puis fondu/zoom doux. */
+.wrapped-frame.is-loading iframe {
+  opacity: 0;
+  transform: scale(1.015);
+}
+
+.wrapped-frame iframe {
+  transition: opacity 520ms var(--ease-out), transform 720ms var(--ease-out);
+}
+
+.wrapped-frame.is-loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--accent) 10%, transparent) 45%, transparent 70%) 0 0 / 220% 100%,
+    var(--surface);
+  animation: wrapped-shimmer 1.4s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes wrapped-shimmer {
+  to {
+    background-position: -220% 0, 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-frame.is-loading iframe {
+    opacity: 1;
+    transform: none;
+  }
+  .wrapped-frame.is-loading::after {
+    animation: none;
+    background: var(--surface);
   }
 }

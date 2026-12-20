@@ -98,19 +98,117 @@ test("validateExperiment : titre, source unique (locale ou upload), tags, crédi
   assert.ok(MAX_MODEL_BYTES === 3 * 1024 * 1024);
 });
 
+test("validateExperiment : paramètres 3D (animations, points interactifs, texte, mobile)", () => {
+  const defaults = validateExperiment({ title: "Scène", fileUrl: "/assets/models/a.glb" });
+  assert.deepEqual(defaults.errors, []);
+  assert.equal(defaults.clean.animationEnabled, 1);
+  assert.equal(defaults.clean.animationSpeed, 1);
+  assert.equal(defaults.clean.animationIntensity, 1);
+  assert.equal(defaults.clean.mobileVisible, 1);
+  assert.equal(defaults.clean.sceneText, "");
+  assert.deepEqual(defaults.clean.interactivePoints, []);
+  assert.equal(defaults.clean.ambience, "studio");
+  assert.equal(defaults.clean.backgroundColor, "");
+  assert.equal(defaults.clean.accentColor, "#22d3ee");
+  assert.equal(defaults.clean.modelColor, "");
+  assert.equal(defaults.clean.textureUrl, "");
+
+  const custom = validateExperiment({
+    title: "Scène",
+    fileUrl: "/assets/models/a.glb",
+    animationEnabled: false,
+    animationSpeed: 2.5,
+    animationIntensity: 0.5,
+    mobileVisible: false,
+    sceneText: "  Vue éclatée  ",
+    interactivePoints: [
+      { label: "Roue", x: 32, y: 68, url: "https://exemple.fr/roue", description: "Pièce" },
+    ],
+    ambience: "NEON",
+    backgroundColor: "#abc",
+    accentColor: "#FF8800",
+    modelColor: "#123456",
+    textureUrl: "/api/gallery/AbCdEfGh12345678",
+  });
+  assert.deepEqual(custom.errors, []);
+  assert.equal(custom.clean.animationEnabled, 0);
+  assert.equal(custom.clean.animationSpeed, 2.5);
+  assert.equal(custom.clean.animationIntensity, 0.5);
+  assert.equal(custom.clean.mobileVisible, 0);
+  assert.equal(custom.clean.sceneText, "Vue éclatée");
+  assert.deepEqual(custom.clean.interactivePoints, [
+    { label: "Roue", x: 32, y: 68, url: "https://exemple.fr/roue", description: "Pièce" },
+  ]);
+  assert.equal(custom.clean.ambience, "neon");
+  assert.equal(custom.clean.backgroundColor, "#aabbcc");
+  assert.equal(custom.clean.accentColor, "#ff8800");
+  assert.equal(custom.clean.modelColor, "#123456");
+  assert.equal(custom.clean.textureUrl, "/api/gallery/AbCdEfGh12345678");
+
+  const fromString = validateExperiment(
+    { interactivePoints: JSON.stringify([{ label: "Avant", x: 10, y: 20 }]) },
+    { partial: true },
+  );
+  assert.deepEqual(fromString.errors, []);
+  assert.deepEqual(fromString.clean.interactivePoints, [{ label: "Avant", x: 10, y: 20 }]);
+
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", animationSpeed: 6 }).errors.some((e) => e.includes("animationSpeed")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", animationIntensity: -1 }).errors.some((e) => e.includes("animationIntensity")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", interactivePoints: { label: "X" } }).errors.some((e) => e.includes("interactivePoints")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", interactivePoints: [{ label: "X", x: 150, y: 0 }] }).errors.some((e) => e.includes("interactivePoints")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", interactivePoints: [{ label: "X", url: "javascript:alert(1)" }] }).errors.some((e) => e.includes("interactivePoints")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", interactivePoints: [{ label: "X", url: "/../secret" }] }).errors.some((e) => e.includes("interactivePoints")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", interactivePoints: [{ label: "X", url: "https://" }] }).errors.some((e) => e.includes("interactivePoints")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", interactivePoints: [{ label: "X", url: "https://user:pass@exemple.fr/" }] }).errors.some((e) => e.includes("interactivePoints")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", interactivePoints: [{ label: "X", url: "/a b" }] }).errors.some((e) => e.includes("interactivePoints")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", interactivePoints: [{ label: "X", url: "/\\evil" }] }).errors.some((e) => e.includes("interactivePoints")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", interactivePoints: [{ label: "X", url: "//evil.example/a" }] }).errors.some((e) => e.includes("interactivePoints")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", interactivePoints: [{ x: 10, y: 10 }] }).errors.some((e) => e.includes("interactivePoints")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", ambience: "disco" }).errors.some((e) => e.includes("ambience")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", backgroundColor: "red" }).errors.some((e) => e.includes("backgroundColor")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", accentColor: "#12" }).errors.some((e) => e.includes("accentColor")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", modelColor: "#gggggg" }).errors.some((e) => e.includes("modelColor")));
+  assert.ok(validateExperiment({ title: "X", fileUrl: "/assets/models/a.glb", textureUrl: "https://evil.example/t.png" }).errors.some((e) => e.includes("textureUrl")));
+});
+
 test("vues expérimentation : fichier uploadé servi par /api/models/<id>, brouillon marqué", () => {
   const uploaded = experimentPublicView({
     id: "AbCdEfGh12345678", title: "Circuit", summary: "", tags: "[]", model_key: "exp/" + "c".repeat(64),
     model_format: "gltf", file_url: null, poster_url: null, author: "", license: "", visible: 0, sort_order: 2,
+    animation_enabled: 0, animation_speed: 2.5, animation_intensity: 0.5,
+    interactive_points: JSON.stringify([{ label: "Départ", x: 20, y: 80, url: "/projets" }]),
+    mobile_visible: 0, scene_text: "Vue éclatée",
+    ambience: "nuit", background_color: "#050B14", accent_color: "#38BDF8",
+    model_color: "#ABCDEF", texture_url: "/api/gallery/AbCdEfGh12345678",
   });
   assert.equal(uploaded.fileUrl, "/api/models/AbCdEfGh12345678");
   assert.equal(uploaded.format, "gltf");
   assert.equal(uploaded.hidden, true);
+  assert.equal(uploaded.animationEnabled, false);
+  assert.equal(uploaded.animationSpeed, 2.5);
+  assert.equal(uploaded.animationIntensity, 0.5);
+  assert.equal(uploaded.mobileVisible, false);
+  assert.equal(uploaded.sceneText, "Vue éclatée");
+  assert.deepEqual(uploaded.interactivePoints, [{ label: "Départ", x: 20, y: 80, url: "/projets" }]);
+  assert.equal(uploaded.ambience, "nuit");
+  assert.equal(uploaded.backgroundColor, "#050b14");
+  assert.equal(uploaded.accentColor, "#38bdf8");
+  assert.equal(uploaded.modelColor, "#abcdef");
+  assert.equal(uploaded.textureUrl, "/api/gallery/AbCdEfGh12345678");
   const local = experimentAdminView({
     id: "x", title: "Locale", model_key: null, file_url: "/assets/models/local.glb", visible: 1, sort_order: 0,
   });
   assert.equal(local.fileUrl, "/assets/models/local.glb");
   assert.equal(local.visible, true);
+  assert.equal(local.animationEnabled, true);
+  assert.equal(local.animationSpeed, 1);
+  assert.equal(local.mobileVisible, true);
+  assert.deepEqual(local.interactivePoints, []);
+  assert.equal(local.ambience, "studio");
+  assert.equal(local.backgroundColor, "");
+  assert.equal(local.accentColor, "#22d3ee");
+  assert.equal(local.modelColor, "");
+  assert.equal(local.textureUrl, "");
 });
 
 function roleDb({ settings = {}, experiments = [] }) {

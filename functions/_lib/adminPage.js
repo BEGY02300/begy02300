@@ -417,6 +417,21 @@ button:disabled { opacity:.55; cursor:default; filter:none; }
 .undo-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:10px 0; padding:10px 12px; border:1px solid var(--accent-line); border-radius:10px; background:var(--accent-soft); font-size:13px; }
 pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line); border-radius:10px; background:var(--bg-soft); overflow-x:auto; font-size:12.5px; line-height:1.7; }
 
+/* Formulaires 3D : sections claires, curseurs lisibles, éditeur de points. */
+.admin-fieldset { margin:16px 0 0; padding:12px 14px 6px; border:1px solid var(--line); border-radius:var(--radius); }
+.admin-fieldset legend { padding:0 8px; font-family:var(--font-mono); font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
+.admin-fieldset > .field-help:first-of-type { margin-top:0; }
+.range-field { display:flex; align-items:center; gap:10px; }
+.range-field input[type="range"] { flex:1; min-width:0; }
+.range-value { min-width:2.4em; text-align:right; font-family:var(--font-mono); font-size:12px; color:var(--muted); }
+.points-editor { display:grid; gap:8px; margin-top:6px; }
+.point-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) auto; gap:8px; align-items:end; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg-soft); }
+.point-row label { margin:0; font-size:11px; }
+.points-empty { margin:0; font-size:12px; color:var(--faint); }
+.image-upload { margin-top:6px; }
+.image-upload label { margin:0; font-size:11.5px; color:var(--muted); }
+@media (max-width:760px) { .point-row { grid-template-columns:1fr; } }
+
 /* --------------------------------------------------------------------------
    Notifications et modale
    -------------------------------------------------------------------------- */
@@ -941,6 +956,8 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 </header>
 <form id="experiment-add" class="card">
 <div class="panel-head"><h3>Ajouter une pièce</h3><span class="small">.glb ou .gltf · 3 Mio max · vérifié côté serveur</span></div>
+<fieldset class="admin-fieldset">
+<legend>Présentation</legend>
 <div class="form-grid">
 <div><label for="exp-title">Titre</label><input id="exp-title" name="title" required maxlength="120" placeholder="Ex. Supercar — étude de volumes"></div>
 <div><label for="exp-tags">Tags (séparés par des virgules)</label><input id="exp-tags" name="tags" maxlength="500" placeholder="voiture, low-poly"></div>
@@ -949,13 +966,63 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 </div>
 <label for="exp-summary">Résumé court</label>
 <input id="exp-summary" name="summary" maxlength="400" placeholder="Ce que montre la pièce, ce que j'ai appris en la fabriquant.">
+</fieldset>
+<fieldset class="admin-fieldset">
+<legend>Modèle 3D et images</legend>
 <div class="form-grid">
-<div><label for="exp-upload">Fichier modèle (.glb ou .gltf)</label><input id="exp-upload" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json"></div>
-<div><label for="exp-file-url">…ou fichier local du dépôt</label><input id="exp-file-url" name="fileUrl" maxlength="180" placeholder="/assets/models/mon-modele.glb"></div>
-<div><label for="exp-poster">Image d'aperçu (Galerie)</label><select id="exp-poster" name="posterUrl"></select></div>
+<div><label for="exp-upload">Envoyer un fichier modèle (.glb ou .gltf)</label><input id="exp-upload" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json"></div>
+<div><label for="exp-file-url">…ou utiliser un fichier déjà dans le dépôt</label><input id="exp-file-url" name="fileUrl" maxlength="180" placeholder="/assets/models/mon-modele.glb"></div>
 </div>
-<p class="field-help">Un seul des deux fichiers (envoi ou chemin local). Le modèle est contrôlé par ses octets (en-tête glTF 2.0) ; téléverse d'abord l'image d'aperçu dans la Galerie si besoin.</p>
-<div class="check-row"><label><input type="checkbox" class="inline-check" name="visible" checked> Visible sur le site</label></div>
+<p class="field-help">Choisis l'un ou l'autre, pas les deux : un envoi stocke le modèle dans l'espace du site, un fichier local doit déjà exister dans /assets/models/.</p>
+<div class="form-grid">
+<div>
+<label for="exp-poster">Image d'aperçu (carte du site)</label>
+<select id="exp-poster" name="posterUrl"></select>
+<p class="field-help image-upload"><label for="exp-poster-upload">…ou envoyer une nouvelle image d'aperçu (ajoutée à la Galerie)</label><input id="exp-poster-upload" type="file" accept="image/jpeg,image/png,image/webp"></p>
+</div>
+<div>
+<label for="exp-texture">Texture du modèle (facultatif)</label>
+<select id="exp-texture" name="textureUrl"></select>
+<p class="field-help image-upload"><label for="exp-texture-upload">…ou envoyer une nouvelle texture (ajoutée à la Galerie)</label><input id="exp-texture-upload" type="file" accept="image/jpeg,image/png,image/webp"></p>
+</div>
+</div>
+</fieldset>
+<fieldset class="admin-fieldset">
+<legend>Animations</legend>
+<div class="check-row"><label><input type="checkbox" class="inline-check" id="exp-animation-enabled" name="animationEnabled" checked> Animer le modèle (rotation automatique + animations internes du fichier glTF)</label></div>
+<div class="form-grid">
+<div><label for="exp-animation-speed">Vitesse (0 = arrêtée, 1 = normale, 5 = rapide)</label><div class="range-field"><input id="exp-animation-speed" type="range" name="animationSpeed" min="0" max="5" step="0.1" value="1"><output class="range-value" id="exp-animation-speed-value" for="exp-animation-speed">1.0</output></div></div>
+<div><label for="exp-animation-intensity">Intensité de l'inclinaison (0 = à plat, 1 = normale, 5 = marquée)</label><div class="range-field"><input id="exp-animation-intensity" type="range" name="animationIntensity" min="0" max="5" step="0.1" value="1"><output class="range-value" id="exp-animation-intensity-value" for="exp-animation-intensity">1.0</output></div></div>
+</div>
+</fieldset>
+<fieldset class="admin-fieldset">
+<legend>Apparence de la scène 3D</legend>
+<div class="form-grid">
+<div><label for="exp-ambience">Ambiance</label><select id="exp-ambience" name="ambience"><option value="studio">Studio (neutre)</option><option value="nuit">Nuit (bleu sombre)</option><option value="neon">Néon (violet)</option><option value="chaud">Chaud (orangé)</option><option value="clair">Clair (fond lumineux)</option></select></div>
+<div><label for="exp-accent-color">Couleur d'accent (reflets et lumière)</label><input id="exp-accent-color" name="accentColor" type="color" value="#22d3ee"></div>
+<div>
+<div class="check-row"><label><input type="checkbox" class="inline-check" id="exp-bg-custom"> Fond personnalisé (sinon celui de l'ambiance)</label></div>
+<input id="exp-bg-color" name="backgroundColor" type="color" value="#0b1220" disabled aria-label="Couleur de fond personnalisée">
+</div>
+<div>
+<div class="check-row"><label><input type="checkbox" class="inline-check" id="exp-model-tint"> Teinter le modèle (sinon ses couleurs d'origine)</label></div>
+<input id="exp-model-color" name="modelColor" type="color" value="#ffffff" disabled aria-label="Teinte du modèle">
+</div>
+</div>
+</fieldset>
+<fieldset class="admin-fieldset">
+<legend>Interactions et texte</legend>
+<label>Points interactifs</label>
+<p class="field-help">Pastilles affichées sous le modèle 3D, jamais dessus. Un point peut être un simple libellé ou un lien (https://… ou /page).</p>
+<div id="exp-points-mount"></div>
+<label for="exp-scene-text">Texte de scène (affiché sous le modèle 3D)</label>
+<textarea id="exp-scene-text" name="sceneText" rows="3" maxlength="200" placeholder="Ex. Vue éclatée : les pièces principales du moteur."></textarea>
+<div class="check-row"><label><input type="checkbox" class="inline-check" id="exp-mobile-visible" name="mobileVisible" checked> Afficher le bouton « Voir en 3D » sur mobile</label></div>
+</fieldset>
+<fieldset class="admin-fieldset">
+<legend>Publication</legend>
+<div class="check-row"><label><input type="checkbox" class="inline-check" name="visible" checked> Visible sur le site (décoché = brouillon vérifiable avec « Prévisualiser »)</label></div>
+</fieldset>
 <div class="form-actions"><button type="submit" class="primary" id="exp-add-btn">Ajouter la pièce</button></div>
 </form>
 <p id="experiments-storage" class="small"></p>
@@ -1020,6 +1087,20 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 <div class="panel-head"><h3>Données et intégrations</h3><span class="small">Lecture seule</span></div>
 <dl class="integration-list" id="settings-list"></dl>
 <p class="field-help">Les secrets ne sont jamais montrés.</p>
+</div>
+<div class="card" id="backup-card">
+<div class="panel-head"><h3>Sauvegarde et restauration</h3><span class="small">Contenu D1 · JSON versionné</span></div>
+<p class="small">L'export contient tout le contenu éditable : comptes, classes, vitrine, surcouches GitHub, compétences, galerie (métadonnées), expérimentations 3D et réglages publics. Les images et modèles uploadés restent dans le stockage KV : seules leurs métadonnées et références figurent dans le fichier. Aucun secret, jeton ou appareil d'authentification n'est exporté.</p>
+<div class="form-grid">
+<div>
+<label for="backup-import">Restaurer une sauvegarde complète</label>
+<input type="file" id="backup-import" accept="application/json,.json">
+<p class="field-help">La restauration remplace le contenu actuel par celui du fichier, après validation complète côté serveur et confirmation. Les binaires KV ne sont ni exportés ni supprimés ; ceux qui manquent sont signalés.</p>
+</div>
+</div>
+<div class="form-actions">
+<button type="button" id="backup-export">Exporter la sauvegarde complète</button>
+</div>
 </div>
 </section>
 
@@ -1176,6 +1257,35 @@ function textInput(value, maxLength) {
   input.value = value || "";
   if (maxLength) input.maxLength = maxLength;
   return input;
+}
+function numberInput(value, min, max, step) {
+  const input = document.createElement("input");
+  input.type = "number";
+  input.min = String(min);
+  input.max = String(max);
+  input.step = String(step);
+  input.value = Number.isFinite(Number(value)) ? String(value) : String(min);
+  return input;
+}
+function checkboxInput(checked) {
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = checked !== false;
+  input.className = "inline-check";
+  return input;
+}
+function colorInput(value) {
+  const input = document.createElement("input");
+  input.type = "color";
+  input.value = /^#[0-9a-f]{6}$/i.test(String(value || "")) ? String(value).toLowerCase() : "#22d3ee";
+  return input;
+}
+function parseInteractivePointsInput(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return [];
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed)) throw new Error("Points interactifs : tableau JSON attendu");
+  return parsed;
 }
 function selectInput(options, value) {
   const select = document.createElement("select");
@@ -1520,10 +1630,10 @@ $("skill-add").addEventListener("submit", async (event) => {
 });
 
 /* ---------- Expérimentations / pièces 3D ---------- */
-function buildPosterSelect(current) {
+function buildExperimentGallerySelect(current, emptyLabel) {
   const sel = document.createElement("select");
   const none = document.createElement("option");
-  none.value = ""; none.textContent = "Aucune image d'aperçu";
+  none.value = ""; none.textContent = emptyLabel;
   sel.appendChild(none);
   const seen = new Set([""]);
   for (const img of galleryState || []) {
@@ -1544,13 +1654,12 @@ function buildPosterSelect(current) {
   return sel;
 }
 
-function populateExperimentPosterSelect() {
-  const sel = $("exp-poster");
+function fillExperimentGallerySelect(sel, emptyLabel) {
   if (!sel) return;
   const current = sel.value;
   sel.textContent = "";
   const none = document.createElement("option");
-  none.value = ""; none.textContent = "Aucune image d'aperçu";
+  none.value = ""; none.textContent = emptyLabel;
   sel.appendChild(none);
   for (const img of galleryState || []) {
     const opt = document.createElement("option");
@@ -1559,6 +1668,11 @@ function populateExperimentPosterSelect() {
     sel.appendChild(opt);
   }
   if (current && [...sel.options].some((o) => o.value === current)) sel.value = current;
+}
+
+function populateExperimentGallerySelects() {
+  fillExperimentGallerySelect($("exp-poster"), "Aucune image d'aperçu");
+  fillExperimentGallerySelect($("exp-texture"), "Aucune texture (matériaux d'origine)");
 }
 
 async function uploadModelFile(file) {
@@ -1573,6 +1687,142 @@ async function uploadModelFile(file) {
   return data;
 }
 
+async function uploadGalleryImageFile(file, caption) {
+  const formData = new FormData();
+  formData.append("file", await compressImageFile(file));
+  formData.append("caption", String(caption || "Image").slice(0, 200));
+  formData.append("visibility", "public");
+  const headers = {};
+  const token = csrf();
+  if (token) headers["x-csrf-token"] = token;
+  const res = await fetch("/api/admin/gallery", { method: "POST", credentials: "same-origin", headers, body: formData });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || !data.id) throw new Error((data && data.error) || ("Envoi de l'image refusé (HTTP " + res.status + ")"));
+  return "/api/gallery/" + data.id;
+}
+
+function adminFieldset(legendText) {
+  const fs = document.createElement("fieldset");
+  fs.className = "admin-fieldset";
+  const lg = document.createElement("legend");
+  lg.textContent = legendText;
+  fs.appendChild(lg);
+  return fs;
+}
+
+function rangeInput(value) {
+  const input = document.createElement("input");
+  input.type = "range";
+  input.min = "0"; input.max = "5"; input.step = "0.1";
+  const n = Number(value);
+  input.value = String(Number.isFinite(n) ? Math.min(5, Math.max(0, n)) : 1);
+  return input;
+}
+
+function rangeField(labelText, input) {
+  const wrap = document.createElement("div");
+  const label = document.createElement("label", labelText);
+  const row = document.createElement("div");
+  row.className = "range-field";
+  const out = document.createElement("output");
+  out.className = "range-value";
+  out.textContent = Number(input.value).toFixed(1);
+  row.append(input, out);
+  label.appendChild(row);
+  wrap.appendChild(label);
+  return wrap;
+}
+
+function optionalColorField(labelText, currentValue, fallback) {
+  const wrap = document.createElement("div");
+  const checkRow = document.createElement("div");
+  checkRow.className = "check-row";
+  const checkLabel = document.createElement("label");
+  const check = document.createElement("input");
+  check.type = "checkbox";
+  check.className = "inline-check";
+  check.checked = Boolean(currentValue);
+  checkLabel.append(check, document.createTextNode(" " + labelText));
+  checkRow.appendChild(checkLabel);
+  const color = colorInput(currentValue || fallback);
+  color.disabled = !currentValue;
+  color.setAttribute("aria-label", labelText);
+  check.addEventListener("change", () => { color.disabled = !check.checked; });
+  wrap.append(checkRow, color);
+  return { wrap: wrap, check: check, color: color };
+}
+
+function createPointsEditor(initialPoints) {
+  const root = el("div");
+  root.className = "points-editor";
+  const rows = el("div");
+  rows.className = "points-editor-rows";
+  const empty = el("p", "Aucun point interactif pour le moment.");
+  empty.className = "points-empty";
+  const add = el("button", "Ajouter un point");
+  add.type = "button";
+  add.className = "secondary points-add";
+  function refresh() { empty.hidden = rows.childElementCount > 0; }
+  function addRow(point) {
+    const data = point && typeof point === "object" ? point : {};
+    const row = el("div");
+    row.className = "point-row";
+    const label = textInput(data.label || "", 60);
+    label.placeholder = "Ex. Roue avant";
+    const url = textInput(data.url || "", 300);
+    url.placeholder = "https://… (facultatif)";
+    const desc = textInput(data.description || "", 160);
+    desc.placeholder = "Précision au survol (facultatif)";
+    const remove = el("button", "Retirer");
+    remove.type = "button";
+    remove.className = "danger";
+    remove.addEventListener("click", () => { row.remove(); refresh(); });
+    row.append(field("Libellé", label), field("Lien (facultatif)", url), field("Description (facultatif)", desc), remove);
+    rows.appendChild(row);
+    refresh();
+  }
+  function setPoints(points) {
+    rows.textContent = "";
+    (Array.isArray(points) ? points : []).forEach(addRow);
+    refresh();
+  }
+  function getPoints() {
+    const out = [];
+    rows.querySelectorAll(".point-row").forEach((row) => {
+      const inputs = row.querySelectorAll("input");
+      const label = inputs[0] ? inputs[0].value.trim() : "";
+      const url = inputs[1] ? inputs[1].value.trim() : "";
+      const description = inputs[2] ? inputs[2].value.trim() : "";
+      if (!label && !url) return;
+      const point = { label: label };
+      if (url) point.url = url;
+      if (description) point.description = description;
+      out.push(point);
+    });
+    return out;
+  }
+  add.addEventListener("click", () => addRow({}));
+  root.append(empty, rows, add);
+  setPoints(initialPoints);
+  return { root: root, addRow: addRow, setPoints: setPoints, getPoints: getPoints };
+}
+
+const addPointsEditor = createPointsEditor([]);
+const addPointsMount = $("exp-points-mount");
+if (addPointsMount) addPointsMount.appendChild(addPointsEditor.root);
+const expBgCheck = $("exp-bg-custom");
+const expBgColor = $("exp-bg-color");
+if (expBgCheck && expBgColor) expBgCheck.addEventListener("change", () => { expBgColor.disabled = !expBgCheck.checked; });
+const expTintCheck = $("exp-model-tint");
+const expTintColor = $("exp-model-color");
+if (expTintCheck && expTintColor) expTintCheck.addEventListener("change", () => { expTintColor.disabled = !expTintCheck.checked; });
+document.addEventListener("input", (event) => {
+  const target = event.target;
+  if (!target || target.type !== "range" || !target.parentElement) return;
+  const out = target.parentElement.querySelector("output.range-value");
+  if (out) out.textContent = Number(target.value).toFixed(1);
+});
+
 function renderExperimentsAdmin(items, storage, error) {
   experimentsState = items || [];
   experimentsStorage = storage || null;
@@ -1585,7 +1835,7 @@ function renderExperimentsAdmin(items, storage, error) {
       storageEl.textContent = "Pièces : " + experimentsState.length + "/" + experimentsStorage.maxItems + " · " + (experimentsStorage.uploaded ?? 0) + " modèle(s) envoyé(s) en KV · " + mb + " Mio max par fichier.";
     } else storageEl.textContent = "";
   }
-  populateExperimentPosterSelect();
+  populateExperimentGallerySelects();
   const list = $("experiment-list");
   if (!list) return;
   list.textContent = "";
@@ -1606,16 +1856,36 @@ function renderExperimentsAdmin(items, storage, error) {
       thumb.alt = "";
       item.appendChild(thumb);
     }
+
+    /* 1. Présentation */
+    const pres = adminFieldset("Présentation");
     const row = el("div");
-    row.className = "row";
+    row.className = "form-grid";
     const title = textInput(exp.title, 120);
     const tags = textInput((exp.tags || []).join(", "), 500);
     const author = textInput(exp.author || "", 80);
     const license = textInput(exp.license || "", 80);
-    const poster = buildPosterSelect(exp.posterUrl || "");
-    row.append(field("Titre", title), field("Tags", tags), field("Auteur / source", author), field("Licence", license), field("Image d'aperçu (Galerie)", poster));
+    row.append(field("Titre", title), field("Tags", tags), field("Auteur / source", author), field("Licence", license));
     const summary = document.createElement("textarea");
     summary.value = exp.summary || ""; summary.maxLength = 400;
+    pres.append(row, field("Résumé court", summary));
+
+    /* 2. Modèle 3D et images */
+    const media = adminFieldset("Modèle 3D et images");
+    const poster = buildExperimentGallerySelect(exp.posterUrl || "", "Aucune image d'aperçu");
+    const posterUpload = document.createElement("input");
+    posterUpload.type = "file"; posterUpload.accept = "image/jpeg,image/png,image/webp";
+    const texture = buildExperimentGallerySelect(exp.textureUrl || "", "Aucune texture (matériaux d'origine)");
+    const textureUpload = document.createElement("input");
+    textureUpload.type = "file"; textureUpload.accept = "image/jpeg,image/png,image/webp";
+    const mediaRow = el("div");
+    mediaRow.className = "form-grid";
+    mediaRow.append(
+      field("Image d'aperçu (Galerie)", poster),
+      field("…ou envoyer une nouvelle image d'aperçu (ajoutée à la Galerie)", posterUpload),
+      field("Texture du modèle (facultatif)", texture),
+      field("…ou envoyer une nouvelle texture (ajoutée à la Galerie)", textureUpload),
+    );
     const sourceText = exp.modelKey
       ? "Modèle envoyé (." + (exp.modelFormat || "glb") + ") · servi via /api/models/" + exp.id
       : "Fichier local · " + (exp.fileUrl || "—");
@@ -1627,23 +1897,97 @@ function renderExperimentsAdmin(items, storage, error) {
     upload.type = "file"; upload.accept = ".glb,.gltf,model/gltf-binary,model/gltf+json";
     const fileUrl = textInput("", 180);
     fileUrl.placeholder = "/assets/models/mon-modele.glb";
-    replaceRow.append(field("Remplacer par un fichier envoyé (optionnel)", upload), field("…ou un fichier local (optionnel)", fileUrl));
+    replaceRow.append(field("Remplacer le modèle par un fichier envoyé (facultatif)", upload), field("…ou par un fichier local (facultatif)", fileUrl));
+    media.append(mediaRow, sourceLine, replaceRow);
+
+    /* 3. Animations */
+    const anim = adminFieldset("Animations");
+    const animEnabled = checkboxInput(exp.animationEnabled !== false);
+    const animEnabledLabel = el("label");
+    animEnabledLabel.append(animEnabled, document.createTextNode(" Animer le modèle (rotation automatique + animations internes du fichier glTF)"));
+    const animCheckRow = el("div");
+    animCheckRow.className = "check-row";
+    animCheckRow.appendChild(animEnabledLabel);
+    const animSpeed = rangeInput(exp.animationSpeed ?? 1);
+    const animIntensity = rangeInput(exp.animationIntensity ?? 1);
+    const animGrid = el("div");
+    animGrid.className = "form-grid";
+    animGrid.append(
+      rangeField("Vitesse (0 = arrêtée, 1 = normale, 5 = rapide)", animSpeed),
+      rangeField("Intensité de l'inclinaison (0 = à plat, 1 = normale, 5 = marquée)", animIntensity),
+    );
+    anim.append(animCheckRow, animGrid);
+
+    /* 4. Apparence de la scène */
+    const look = adminFieldset("Apparence de la scène 3D");
+    const ambience = selectInput([
+      ["studio", "Studio (neutre)"], ["nuit", "Nuit (bleu sombre)"], ["neon", "Néon (violet)"],
+      ["chaud", "Chaud (orangé)"], ["clair", "Clair (fond lumineux)"],
+    ], exp.ambience || "studio");
+    const accentColor = colorInput(exp.accentColor || "#22d3ee");
+    const bgField = optionalColorField("Fond personnalisé (sinon celui de l'ambiance)", exp.backgroundColor || "", "#0b1220");
+    const tintField = optionalColorField("Teinter le modèle (sinon ses couleurs d'origine)", exp.modelColor || "", "#ffffff");
+    const lookGrid = el("div");
+    lookGrid.className = "form-grid";
+    lookGrid.append(field("Ambiance", ambience), field("Couleur d'accent (reflets et lumière)", accentColor), bgField.wrap, tintField.wrap);
+    look.append(lookGrid);
+
+    /* 5. Interactions et texte */
+    const inter = adminFieldset("Interactions et texte");
+    const pointsEditor = createPointsEditor(exp.interactivePoints || []);
+    const pointsLabel = el("label", "Points interactifs");
+    const pointsHelp = el("p", "Pastilles affichées sous le modèle 3D, jamais dessus. Un point peut être un simple libellé ou un lien (https://… ou /page).");
+    pointsHelp.className = "field-help";
+    const sceneText = document.createElement("textarea");
+    sceneText.rows = 3;
+    sceneText.maxLength = 200;
+    sceneText.value = exp.sceneText || "";
+    sceneText.placeholder = "Texte affiché sous le modèle 3D (facultatif).";
+    const mobileVisible = checkboxInput(exp.mobileVisible !== false);
+    const mobileLabel = el("label");
+    mobileLabel.append(mobileVisible, document.createTextNode(" Afficher le bouton « Voir en 3D » sur mobile"));
+    const mobileRow = el("div");
+    mobileRow.className = "check-row";
+    mobileRow.appendChild(mobileLabel);
+    inter.append(pointsLabel, pointsHelp, pointsEditor.root, field("Texte de scène (affiché sous le modèle 3D)", sceneText), mobileRow);
+
+    /* 6. Publication */
+    const pub = adminFieldset("Publication");
     const visibleCheck = document.createElement("input");
     visibleCheck.type = "checkbox"; visibleCheck.checked = exp.visible !== false; visibleCheck.className = "inline-check";
     const visibleLabel = el("label");
-    visibleLabel.append(visibleCheck, document.createTextNode(" Visible sur le site"));
+    visibleLabel.append(visibleCheck, document.createTextNode(" Visible sur le site (décoché = brouillon)"));
     const checks = el("div");
     checks.className = "check-row";
     checks.appendChild(visibleLabel);
+    pub.appendChild(checks);
+
     const save = el("button", "Enregistrer"); save.type = "button"; save.className = "primary";
     save.addEventListener("click", async () => {
       try {
+        const interactivePoints = pointsEditor.getPoints();
         const body = {
           title: title.value, summary: summary.value || "",
           tags: tags.value.split(",").map((t) => t.trim()).filter(Boolean),
           author: author.value, license: license.value,
-          posterUrl: poster.value || null, visible: visibleCheck.checked,
+          visible: visibleCheck.checked,
+          animationEnabled: animEnabled.checked,
+          animationSpeed: Number(animSpeed.value),
+          animationIntensity: Number(animIntensity.value),
+          interactivePoints: interactivePoints,
+          mobileVisible: mobileVisible.checked,
+          sceneText: sceneText.value || "",
+          ambience: ambience.value || "studio",
+          backgroundColor: bgField.check.checked ? bgField.color.value : "",
+          accentColor: accentColor.value || "#22d3ee",
+          modelColor: tintField.check.checked ? tintField.color.value : "",
+          textureUrl: texture.value || "",
         };
+        const posterFile = posterUpload.files && posterUpload.files[0];
+        const textureFile = textureUpload.files && textureUpload.files[0];
+        if (posterFile) body.posterUrl = await uploadGalleryImageFile(posterFile, title.value || exp.title);
+        else body.posterUrl = poster.value || null;
+        if (textureFile) body.textureUrl = await uploadGalleryImageFile(textureFile, (title.value || exp.title) + " — texture");
         const file = upload.files && upload.files[0];
         const newUrl = fileUrl.value.trim();
         if (file && newUrl) throw new Error("Choisis soit un fichier envoyé, soit un fichier local, pas les deux");
@@ -1688,7 +2032,10 @@ function renderExperimentsAdmin(items, storage, error) {
         await loadAll();
       } catch (err) { showMsg("Réordonnancement refusé : " + err.message, true); }
     });
-    item.append(heading, row, field("Résumé court", summary), sourceLine, replaceRow, checks, save, del, up, down);
+    const actions = el("div");
+    actions.className = "form-actions exp-item-actions";
+    actions.append(save, del, up, down);
+    item.append(heading, pres, media, anim, look, inter, pub, actions);
     list.appendChild(item);
   });
 }
@@ -1703,15 +2050,35 @@ $("experiment-add").addEventListener("submit", async (event) => {
   const staticUrl = String(data.fileUrl || "").trim();
   if (file && staticUrl) { showMsg("Choisis soit un fichier à envoyer, soit un fichier local, pas les deux.", true); return; }
   if (!file && !staticUrl) { showMsg("Choisis un fichier .glb/.gltf à envoyer ou un chemin local /assets/models/….", true); return; }
+  const interactivePoints = addPointsEditor.getPoints();
   button.disabled = true;
   const oldLabel = button.textContent;
   button.textContent = "Envoi…";
   try {
+    const posterInput = $("exp-poster-upload");
+    const textureInput = $("exp-texture-upload");
+    const posterFile = posterInput && posterInput.files && posterInput.files[0];
+    const textureFile = textureInput && textureInput.files && textureInput.files[0];
+    let posterUrl = data.posterUrl || null;
+    let textureUrl = data.textureUrl || "";
+    if (posterFile) posterUrl = await uploadGalleryImageFile(posterFile, data.title || "Aperçu");
+    if (textureFile) textureUrl = await uploadGalleryImageFile(textureFile, String(data.title || "Modèle") + " — texture");
     const body = {
       title: data.title, summary: data.summary || "",
       tags: String(data.tags || "").split(",").map((t) => t.trim()).filter(Boolean),
       author: data.author || "", license: data.license || "",
-      posterUrl: data.posterUrl || null, visible: Boolean(data.visible),
+      posterUrl: posterUrl, visible: Boolean(data.visible),
+      animationEnabled: Boolean(data.animationEnabled),
+      animationSpeed: Number(data.animationSpeed),
+      animationIntensity: Number(data.animationIntensity),
+      interactivePoints: interactivePoints,
+      mobileVisible: Boolean(data.mobileVisible),
+      sceneText: data.sceneText || "",
+      ambience: data.ambience || "studio",
+      backgroundColor: expBgCheck && expBgCheck.checked && expBgColor ? expBgColor.value : "",
+      accentColor: data.accentColor || "#22d3ee",
+      modelColor: expTintCheck && expTintCheck.checked && expTintColor ? expTintColor.value : "",
+      textureUrl: textureUrl,
     };
     if (file) {
       const uploaded = await uploadModelFile(file);
@@ -1722,6 +2089,13 @@ $("experiment-add").addEventListener("submit", async (event) => {
     }
     await api("/api/admin/experiments", { method: "POST", body: JSON.stringify(body) });
     form.reset();
+    addPointsEditor.setPoints([]);
+    if (expBgCheck && expBgColor) expBgColor.disabled = true;
+    if (expTintCheck && expTintColor) expTintColor.disabled = true;
+    form.querySelectorAll('input[type="range"]').forEach((input) => {
+      const out = input.parentElement && input.parentElement.querySelector("output.range-value");
+      if (out) out.textContent = Number(input.value).toFixed(1);
+    });
     showMsg("Pièce ajoutée.");
     await loadAll();
   } catch (err) { showMsg("Ajout refusé : " + err.message, true); }
@@ -2435,19 +2809,64 @@ $("bulk-add").addEventListener("click", async () => {
     await loadAll();
   } catch (err) { showMsg("Ajout en masse refusé : " + err.message, true); }
 });
+function downloadJsonFile(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
 $("export-accounts").addEventListener("click", async () => {
   try {
     const data = await api("/api/admin/accounts");
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), accounts: data.accounts || [] }, null, 2)], { type: "application/json" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = "begy-comptes.json";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    downloadJsonFile({ exportedAt: new Date().toISOString(), accounts: data.accounts || [] }, "begy-comptes.json");
     showMsg("Sauvegarde exportée.");
   } catch (err) { showMsg("Export refusé : " + err.message, true); }
+});
+$("backup-export").addEventListener("click", async () => {
+  try {
+    const data = await api("/api/admin/backup");
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadJsonFile(data, "begy-sauvegarde-" + stamp + ".json");
+    showMsg("Sauvegarde complète exportée.");
+  } catch (err) { showMsg("Export refusé : " + err.message, true); }
+});
+$("backup-import").addEventListener("change", async (event) => {
+  const input = event.target;
+  const file = input.files && input.files[0];
+  if (!file) return;
+  try {
+    let parsed;
+    try { parsed = JSON.parse(await file.text()); }
+    catch { throw new Error("Fichier JSON illisible"); }
+    if (!parsed || parsed.format !== "begy-dashboard-backup") {
+      throw new Error("Ce fichier n'est pas une sauvegarde complète du dashboard");
+    }
+    const ok = await confirmDialog(
+      "Remplacer tout le contenu actuel (comptes, classes, vitrine, compétences, galerie, expérimentations, réglages) par cette sauvegarde ? Les binaires du stockage KV ne seront pas supprimés.",
+      "Restaurer"
+    );
+    if (!ok) return;
+    const data = await api("/api/admin/backup/restore", {
+      method: "POST",
+      body: JSON.stringify({ backup: parsed, confirm: "RESTORE" }),
+    });
+    const counts = data.restored || {};
+    const labels = [
+      ["accounts", "compte(s)"], ["classes", "classe(s)"], ["projects", "projet(s)"],
+      ["projectOverrides", "surcouche(s) GitHub"], ["skillCategories", "catégorie(s)"],
+      ["skills", "compétence(s)"], ["experiments", "expérimentation(s)"], ["gallery", "image(s) de galerie"],
+    ];
+    const summary = labels.filter(([key]) => counts[key]).map(([key, label]) => counts[key] + " " + label).join(", ");
+    let message = "Sauvegarde restaurée" + (summary ? " : " + summary : "") + ".";
+    if (data.warnings && data.warnings.length) message += " " + data.warnings.join(" ");
+    showMsg(message, Boolean(data.warnings && data.warnings.length));
+    await loadAll();
+  } catch (err) { showMsg("Restauration refusée : " + err.message, true); }
+  input.value = "";
 });
 $("import-accounts").addEventListener("change", async (event) => {
   const file = event.target.files && event.target.files[0];

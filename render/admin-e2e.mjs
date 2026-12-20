@@ -464,7 +464,7 @@ try {
       title: "Pièce locale test",
       summary: "Rendu local de test",
       tags: "test, local",
-      fileUrl: "/assets/models/test-local.glb",
+      fileUrl: "/assets/models/supercar.glb",
       posterUrl: "",
       author: "Auguste",
       license: "CC0",
@@ -517,7 +517,18 @@ try {
 
   const editLocalExp = await context.request.put(BASE + "/api/admin/experiments/" + localExp.id, {
     headers: { "x-csrf-token": csrf },
-    data: { title: "Pièce locale modifiée", summary: "Rendu local modifié" },
+    data: {
+      title: "Pièce locale modifiée", summary: "Rendu local modifié",
+      animationEnabled: false, animationSpeed: 2.5, animationIntensity: 0.5,
+      mobileVisible: false, sceneText: "Vue éclatée",
+      interactivePoints: [{ label: "Roue", x: 32, y: 68, url: "https://exemple.fr/roue", description: "Pièce" }],
+      ambience: "nuit", backgroundColor: "#050B14", accentColor: "#38BDF8",
+      modelColor: "#ABCDEF", textureUrl: "/api/gallery/" + posterId,
+    },
+  });
+  const badLookPut = await context.request.put(BASE + "/api/admin/experiments/" + localExp.id, {
+    headers: { "x-csrf-token": csrf },
+    data: { accentColor: "rouge", textureUrl: "https://evil.example/texture.png" },
   });
   const conflictPut = await context.request.put(BASE + "/api/admin/experiments/" + localExp.id, {
     headers: { "x-csrf-token": csrf },
@@ -534,13 +545,145 @@ try {
   const adminExpsAfter = await (await context.request.get(BASE + "/api/admin/experiments")).json();
   check(
     "expérimentations : édition, conflit de sources refusé, réordonnancement et stockage à jour",
-    editLocalExp.status() === 200 && conflictPut.status() === 400 && editHiddenExp.status() === 200 && reorderExps.status() === 200
+    editLocalExp.status() === 200 && conflictPut.status() === 400 && badLookPut.status() === 400
+      && editHiddenExp.status() === 200 && reorderExps.status() === 200
       && adminExpsAfter.items.map((i) => i.id).join(",") === [hiddenExp.id, localExp.id].join(",")
       && adminExpsAfter.items[0].visible === false && adminExpsAfter.items[0].modelKey === modelUpload.modelKey
       && adminExpsAfter.items[0].summary === "Brouillon 3D modifié"
+      && adminExpsAfter.items[0].ambience === "studio"
       && adminExpsAfter.items[1].title === "Pièce locale modifiée"
+      && adminExpsAfter.items[1].animationEnabled === false
+      && adminExpsAfter.items[1].animationSpeed === 2.5 && adminExpsAfter.items[1].animationIntensity === 0.5
+      && adminExpsAfter.items[1].mobileVisible === false
+      && adminExpsAfter.items[1].sceneText === "Vue éclatée"
+      && adminExpsAfter.items[1].interactivePoints?.[0]?.label === "Roue"
+      && adminExpsAfter.items[1].ambience === "nuit"
+      && adminExpsAfter.items[1].backgroundColor === "#050b14"
+      && adminExpsAfter.items[1].accentColor === "#38bdf8"
+      && adminExpsAfter.items[1].modelColor === "#abcdef"
+      && adminExpsAfter.items[1].textureUrl === "/api/gallery/" + posterId
       && adminExpsAfter.storage.count === 2 && adminExpsAfter.storage.uploaded === 1,
-    JSON.stringify(adminExpsAfter.storage)
+    JSON.stringify({ storage: adminExpsAfter.storage, edited: adminExpsAfter.items[1] })
+  );
+
+  // 10d) Sauvegarde / restauration complète du contenu (D1, références KV).
+  const backupExport = await context.request.get(BASE + "/api/admin/backup");
+  const backupDoc = await backupExport.json().catch(() => ({}));
+  const backupText = JSON.stringify(backupDoc);
+  check(
+    "sauvegarde : export complet versionné, sans jeton ni secret",
+    backupExport.status() === 200 && backupDoc.format === "begy-dashboard-backup" && backupDoc.version === 1
+      && backupDoc.classes.length === 4 && backupDoc.accounts.length === 1
+      && backupDoc.skillCategories.length === 2 && backupDoc.skills.length === 3
+      && backupDoc.experiments.length === 2 && backupDoc.gallery.length === 1
+      && Boolean(backupDoc.settings?.profile) && backupDoc.settings.appearance.accent === "#22d3ee"
+      && !backupText.includes("preview_token") && !backupText.includes("webauthn")
+      && !backupText.includes("csrf") && !backupText.includes("code_hash"),
+    JSON.stringify({ sections: Object.keys(backupDoc), exps: backupDoc.experiments?.length })
+  );
+
+  const profileBefore = await (await context.request.get(BASE + "/api/admin/profile")).json();
+  const tempProfile = await context.request.put(BASE + "/api/admin/profile", {
+    headers: { "x-csrf-token": csrf },
+    data: { name: "Profil temporaire", slogan: "À remplacer", location: "Nulle part" },
+  });
+  const tempCatRes = await context.request.post(BASE + "/api/admin/skills/categories", {
+    headers: { "x-csrf-token": csrf },
+    data: { name: "Catégorie temporaire" },
+  });
+  const tempCat = await tempCatRes.json().catch(() => ({}));
+  const tempAccountRes = await context.request.post(BASE + "/api/admin/accounts", {
+    headers: { "x-csrf-token": csrf },
+    data: { platform: "TempPlateforme", username: "temporaire", url: "https://example.com/temporaire", category: "dev", visibility: "public" },
+  });
+  check(
+    "sauvegarde : contenu modifié après l'export (profil, catégorie, compte)",
+    tempProfile.status() === 200 && tempCatRes.status() === 201 && tempAccountRes.status() === 201,
+    `HTTP ${tempProfile.status()} ${tempCatRes.status()} ${tempAccountRes.status()}`
+  );
+
+  const invalidDoc = JSON.parse(JSON.stringify(backupDoc));
+  invalidDoc.accounts[0].url = "javascript:alert(1)";
+  const noCsrfRestore = await context.request.post(BASE + "/api/admin/backup/restore", {
+    data: { backup: backupDoc, confirm: "RESTORE" },
+  });
+  const noConfirmRestore = await context.request.post(BASE + "/api/admin/backup/restore", {
+    headers: { "x-csrf-token": csrf },
+    data: { backup: backupDoc },
+  });
+  const invalidRestore = await context.request.post(BASE + "/api/admin/backup/restore", {
+    headers: { "x-csrf-token": csrf },
+    data: { backup: invalidDoc, confirm: "RESTORE" },
+  });
+  const skillsAfterRefusals = await (await context.request.get(BASE + "/api/admin/skills")).json();
+  check(
+    "restauration : refusée sans CSRF (403), sans confirmation ou fichier invalide (400), aucune écriture",
+    noCsrfRestore.status() === 403 && noConfirmRestore.status() === 400 && invalidRestore.status() === 400
+      && skillsAfterRefusals.categories.some((c) => c.id === tempCat.id),
+    `HTTP ${noCsrfRestore.status()} ${noConfirmRestore.status()} ${invalidRestore.status()}`
+  );
+
+  const anonBackup = await browser.newContext();
+  const anonExport = await anonBackup.request.get(BASE + "/api/admin/backup");
+  const anonRestore = await anonBackup.request.post(BASE + "/api/admin/backup/restore", {
+    data: { backup: backupDoc, confirm: "RESTORE" },
+  });
+  check(
+    "sauvegarde / restauration : sans session = 404",
+    anonExport.status() === 404 && anonRestore.status() === 404,
+    `HTTP ${anonExport.status()} ${anonRestore.status()}`
+  );
+  await anonBackup.close();
+
+  // Interface : export téléchargé puis restauration du fichier via Paramètres.
+  await page.evaluate(() => { location.hash = "#admin-parametres"; });
+  await page.waitForSelector("#admin-parametres.is-current", { timeout: 10000 });
+  const [backupDownload] = await Promise.all([
+    page.waitForEvent("download", { timeout: 15000 }),
+    page.click("#backup-export"),
+  ]);
+  const downloadedPath = await backupDownload.path();
+  const downloaded = JSON.parse(fs.readFileSync(downloadedPath, "utf8"));
+  check(
+    "dashboard : export de sauvegarde téléchargeable depuis Paramètres",
+    downloaded.format === "begy-dashboard-backup" && downloaded.version === 1
+      && Array.isArray(downloaded.accounts) && Array.isArray(downloaded.experiments)
+      && /^begy-sauvegarde-\d{4}-\d{2}-\d{2}\.json$/.test(backupDownload.suggestedFilename()),
+    backupDownload.suggestedFilename()
+  );
+
+  await page.setInputFiles("#backup-import", {
+    name: "sauvegarde-test.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backupDoc), "utf8"),
+  });
+  await page.waitForSelector("#confirm-dialog[open]", { timeout: 10000 });
+  await page.click("#confirm-ok");
+  await page.waitForFunction(
+    () => (document.getElementById("global-msg")?.textContent || "").includes("Sauvegarde restaurée"),
+    null,
+    { timeout: 20000 }
+  );
+  await page.waitForTimeout(1200);
+
+  const profileAfter = await (await context.request.get(BASE + "/api/admin/profile")).json();
+  const skillsAfterRestore = await (await context.request.get(BASE + "/api/admin/skills")).json();
+  const accountsAfterRestore = await (await context.request.get(BASE + "/api/admin/accounts")).json();
+  const expsAfterRestore = await (await context.request.get(BASE + "/api/admin/experiments")).json();
+  const previewAfterRestore = await (await context.request.get(BASE + "/api/public/skills?preview=" + previewToken)).json();
+  const hiddenSkillStill = (previewAfterRestore.categories || []).some((c) =>
+    (c.skills || []).some((s) => s.id === skillHidden.id)
+  );
+  check(
+    "restauration : contenu remplacé (profil, catégorie et compte temporaires disparus), jeton d'aperçu conservé",
+    profileAfter.name === (profileBefore.name || "") && profileAfter.slogan === (profileBefore.slogan || "")
+      && !skillsAfterRestore.categories.some((c) => c.id === tempCat.id) && skillsAfterRestore.skills.length === 3
+      && accountsAfterRestore.accounts.length === 1 && accountsAfterRestore.accounts[0].platform === "TestPlateforme"
+      && expsAfterRestore.items.length === 2
+      && expsAfterRestore.items.map((i) => i.id).join(",") === [hiddenExp.id, localExp.id].join(",")
+      && expsAfterRestore.items[1].sceneText === "Vue éclatée"
+      && previewAfterRestore.preview === true && hiddenSkillStill,
+    JSON.stringify({ profil: profileAfter, cats: skillsAfterRestore.categories.map((c) => c.id), comptes: accountsAfterRestore.accounts.length })
   );
 
   // Lecture publique : sans jeton, aucun brouillon ; avec jeton, brouillons marqués et sans cache.
@@ -552,8 +695,19 @@ try {
     "public sans jeton : compétence brouillon et pièce masquée absentes",
     pubNoTokenSkills.categories.map((c) => c.id).join(",") === "ia-locale-test,web-test"
       && webSkillsPublic.length === 1 && webSkillsPublic[0].label === "HTML sémantique vérifié"
-      && (pubNoTokenExps.items || []).length === 1 && pubNoTokenExps.items[0].title === "Pièce locale modifiée",
+      && (pubNoTokenExps.items || []).length === 1 && pubNoTokenExps.items[0].title === "Pièce locale modifiée"
+      && pubNoTokenExps.items[0].sceneText === "Vue éclatée" && pubNoTokenExps.items[0].mobileVisible === false,
     JSON.stringify({ skills: webSkillsPublic.map((s) => s.label), exps: (pubNoTokenExps.items || []).map((i) => i.title) })
+  );
+  const pubExpDetail = pubNoTokenExps.items?.[0] || {};
+  check(
+    "public sans jeton : paramètres 3D persistés (ambiance, couleurs, texture, points, animations)",
+    pubExpDetail.animationEnabled === false && pubExpDetail.animationSpeed === 2.5 && pubExpDetail.animationIntensity === 0.5
+      && pubExpDetail.ambience === "nuit" && pubExpDetail.backgroundColor === "#050b14"
+      && pubExpDetail.accentColor === "#38bdf8" && pubExpDetail.modelColor === "#abcdef"
+      && pubExpDetail.textureUrl === "/api/gallery/" + posterId
+      && pubExpDetail.interactivePoints?.[0]?.url === "https://exemple.fr/roue",
+    JSON.stringify(pubExpDetail)
   );
   const pubModelNoToken = await pubReader.request.get(BASE + "/api/models/" + hiddenExp.id);
   const pubPosterNoToken = await pubReader.request.get(BASE + "/api/gallery/" + posterId);
@@ -654,14 +808,19 @@ try {
     skillItems: document.querySelectorAll("#skill-list .item").length,
     expItems: document.querySelectorAll("#experiment-list .item").length,
     storage: document.getElementById("experiments-storage")?.textContent || "",
+    expEditText: document.querySelector("#experiment-list .item")?.textContent || "",
+    expEditColors: document.querySelectorAll('#experiment-list .item input[type="color"]').length,
     previewBtn: Boolean(document.getElementById("preview-btn")),
     previewNav: Boolean(document.querySelector('a[href="#admin-experimentations"]')),
   }));
   check(
     "dashboard : modules compétences et expérimentations remplis",
     adminUi.skillCats >= 2 && adminUi.skillItems >= 3 && adminUi.expItems === 2
-      && adminUi.storage.includes("Pièces : 2/24") && adminUi.previewBtn && adminUi.previewNav,
-    JSON.stringify(adminUi)
+      && adminUi.storage.includes("Pièces : 2/24") && adminUi.previewBtn && adminUi.previewNav
+      && adminUi.expEditText.includes("Ambiance") && adminUi.expEditText.includes("Texture du modèle")
+      && adminUi.expEditText.includes("Points interactifs") && adminUi.expEditText.includes("Texte de scène")
+      && adminUi.expEditColors >= 2,
+    JSON.stringify({ ...adminUi, expEditText: undefined })
   );
   await page.screenshot({ path: path.join(OUT_DIR, "admin-phase1-modules.png"), fullPage: true });
   await page.click("#preview-btn");
@@ -688,12 +847,44 @@ try {
     draftExpAbsent: !document.querySelector("#experimentations")?.textContent.includes("Pièce masquée test"),
     visibleSkill: document.querySelector("#competences")?.textContent.includes("HTML sémantique vérifié") || false,
     visibleExp: [...document.querySelectorAll(".experiment-card .experiment-title")].map((el) => el.textContent),
+    mobileHidden: Boolean(document.querySelector(".experiment-card:not(.is-draft).is-mobile-hidden")),
   }));
   check(
-    "site public sans jeton : aucun brouillon, aucun bandeau",
+    "site public sans jeton : aucun brouillon, aucun bandeau, paramètres mobiles appliqués",
     !pubView.banner && pubView.draftBadges === 0 && pubView.draftSkillAbsent && pubView.draftExpAbsent
-      && pubView.visibleSkill && pubView.visibleExp.join("|") === "Pièce locale modifiée",
+      && pubView.visibleSkill && pubView.visibleExp.join("|") === "Pièce locale modifiée"
+      && pubView.mobileHidden,
     JSON.stringify(pubView)
+  );
+  // Visionneuse 3D : les paramètres administrés sont appliqués (texte, points, fond).
+  await pvPage.locator(".experiment-card:not(.is-draft) .experiment-3d").click();
+  await pvPage.waitForSelector("#model-dialog[open]", { timeout: 15000 });
+  await pvPage.waitForFunction(() => {
+    const node = document.getElementById("model-scene-text");
+    return Boolean(node && !node.hidden && node.textContent === "Vue éclatée");
+  }, null, { timeout: 10000 }).catch(() => {});
+  const viewer3d = await pvPage.evaluate(() => {
+    const dialog = document.getElementById("model-dialog");
+    const stage = dialog?.querySelector(".model-stage");
+    const point = dialog?.querySelector(".model-point");
+    return {
+      open: Boolean(dialog?.open),
+      sceneText: document.getElementById("model-scene-text")?.textContent || "",
+      sceneHidden: Boolean(document.getElementById("model-scene-text")?.hidden),
+      points: dialog?.querySelectorAll(".model-point").length || 0,
+      pointHref: point?.getAttribute("href") || "",
+      pointTarget: point?.getAttribute("target") || "",
+      pointTitle: point?.getAttribute("title") || "",
+      bg: stage?.style.getPropertyValue("--model-bg") || "",
+    };
+  });
+  check(
+    "site public sans jeton : visionneuse 3D applique texte, points interactifs et fond",
+    viewer3d.open && !viewer3d.sceneHidden && viewer3d.sceneText === "Vue éclatée"
+      && viewer3d.points === 1 && viewer3d.pointHref === "https://exemple.fr/roue"
+      && viewer3d.pointTarget === "_blank" && viewer3d.pointTitle === "Pièce"
+      && viewer3d.bg === "#050b14" && pvErrors.length === 0,
+    JSON.stringify({ ...viewer3d, pvErrors })
   );
   await pvBrowser.close();
 

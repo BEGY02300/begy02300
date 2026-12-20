@@ -346,6 +346,7 @@ export function initHeroScene(canvas) {
      --------------------------------------------------------------------- */
   const etat = {
     actif: true,
+    force: false,
     visible: !document.hidden,
     dansVue: true,
     compact: false,
@@ -574,7 +575,7 @@ export function initHeroScene(canvas) {
   }
 
   function doitTourner() {
-    return etat.actif && etat.visible && etat.dansVue && !reduit.matches;
+    return etat.actif && etat.visible && etat.dansVue && (etat.force || !reduit.matches);
   }
 
   function boucle(maintenant) {
@@ -689,6 +690,14 @@ export function initHeroScene(canvas) {
     setEnabled(actif) {
       etat.actif = Boolean(actif);
       if (etat.actif) demarrer();
+      else arreter();
+    },
+    // Démarre l'animation malgré « mouvement réduit », sur demande explicite
+    // du visiteur (bouton du hero) : la préférence reste respectée par défaut.
+    setForce(force) {
+      etat.force = Boolean(force);
+      if (etat.force) etat.actif = true;
+      if (doitTourner()) demarrer();
       else arreter();
     },
     destroy() {

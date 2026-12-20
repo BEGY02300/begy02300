@@ -32,6 +32,13 @@ import { imageStorage } from "../../_lib/storage.js";
 import { MAX_GALLERY_IMAGES, MAX_IMAGE_BYTES, sniffImage } from "../../_lib/gallery.js";
 import { createPreviewToken } from "../../_lib/preview.js";
 import {
+  BACKUP_CONFIRM,
+  assembleBackupDocument,
+  buildRestoreStatements,
+  normalizeBackupDocument,
+  pruneBackupForAssets,
+} from "../../_lib/backup.js";
+import {
   categoryView,
   isSkillCategoryId,
   skillView,
@@ -161,6 +168,46 @@ async function invalidatePublicCache(request, pathname) {
     await caches.default.delete(url);
   } catch { /* le TTL court prend le relais */ }
 }
+
+// Vérifie la présence des binaires KV (images/modèles) avant une restauration :
+// une seule liste paginée, avec repli lecture par clé si list() échoue.
+async function readKvAvailability(kv, keys) {
+  const unique = [...new Set((keys || []).filter(Boolean))];
+  const map = new Map();
+  if (!kv) return { kvAvailable: false, keyAvailability: map };
+  try {
+    const present = new Set();
+    let cursor = "";
+    for (let page = 0; page < 50; page++) {
+      const listing = await kv.list(cursor ? { cursor } : {});
+      for (const entry of listing?.keys || []) if (entry?.name) present.add(entry.name);
+      if (listing?.list_complete !== false || !listing?.cursor) break;
+      cursor = listing.cursor;
+    }
+    for (const key of unique) map.set(key, present.has(key));
+    return { kvAvailable: true, keyAvailability: map };
+  } catch {
+    for (const key of unique) {
+      try {
+        map.set(key, Boolean(await kv.get(key, { type: "arrayBuffer" })));
+      } catch {
+        map.set(key, false);
+      }
+    }
+    return { kvAvailable: true, keyAvailability: map };
+  }
+}
+
+const BACKUP_PUBLIC_PATHS = [
+  "/api/public/accounts",
+  "/api/public/showcase",
+  "/api/public/skills",
+  "/api/public/experiments",
+  "/api/public/status",
+  "/api/public/presence",
+  "/api/public/gallery",
+  "/api/public/projects",
+];
 
 async function listClasses(db) {
   try {
@@ -490,6 +537,86 @@ export async function onRequest(context) {
     const preview = await createPreviewToken(env.DB);
     await audit(env.DB, request, "preview_started", preview.expiresAt);
     return jsonResponse({ token: preview.token, url: preview.url, expiresAt: preview.expiresAt });
+  }
+
+  // --- Sauvegarde / restauration complète du contenu (D1 + références KV) ---
+  if (route === "backup" && request.method === "GET") {
+    try {
+      const [accountsRes, classesRes, projectsRes, projectImagesRes, overridesRes, skillCategoriesRes, skillsRes, experimentsRes, galleryRes] =
+        await Promise.all([
+          env.DB.prepare("SELECT * FROM accounts ORDER BY sort_order ASC, created_at ASC").all(),
+          env.DB.prepare("SELECT * FROM account_classes ORDER BY sort_order ASC, created_at ASC").all(),
+          env.DB.prepare("SELECT * FROM projects ORDER BY sort_order ASC, created_at ASC").all(),
+          env.DB.prepare("SELECT project_id, image_id FROM project_images ORDER BY project_id, sort_order ASC").all(),
+          env.DB.prepare("SELECT * FROM project_overrides").all(),
+          env.DB.prepare("SELECT * FROM skill_categories ORDER BY sort_order ASC, created_at ASC").all(),
+          env.DB.prepare("SELECT * FROM skills ORDER BY sort_order ASC, created_at ASC").all(),
+          env.DB.prepare("SELECT * FROM experiments ORDER BY sort_order ASC, created_at ASC").all(),
+          env.DB.prepare("SELECT * FROM gallery_items ORDER BY sort_order ASC, created_at ASC").all(),
+        ]);
+      const document = assembleBackupDocument({
+        classes: classesRes.results || [],
+        accounts: accountsRes.results || [],
+        projects: projectsRes.results || [],
+        projectImages: projectImagesRes.results || [],
+        projectOverrides: overridesRes.results || [],
+        skillCategories: skillCategoriesRes.results || [],
+        skills: skillsRes.results || [],
+        experiments: experimentsRes.results || [],
+        gallery: galleryRes.results || [],
+        settingsMap: await getSettingsMap(env.DB),
+      });
+      return jsonResponse(document);
+    } catch {
+      return jsonResponse({ error: "Sauvegarde indisponible : applique les migrations 0001 à 0005" }, 503);
+    }
+  }
+
+  if (route === "backup/restore" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return jsonResponse({ error: "Requête invalide" }, 400);
+    }
+    if (body.confirm !== BACKUP_CONFIRM) {
+      return jsonResponse({ error: `Confirmation requise (confirm: "${BACKUP_CONFIRM}")` }, 400);
+    }
+    const { errors, value } = normalizeBackupDocument(body.backup, { validateAccount });
+    if (errors.length) {
+      return jsonResponse({ error: "Restauration refusée : " + errors.join(" ; ") }, 400);
+    }
+    const kv = await readKvAvailability(env.GALLERY_KV, [
+      ...value.gallery.map((item) => item.storageKey),
+      ...value.experiments.map((item) => item.modelKey).filter(Boolean),
+    ]);
+    const pruned = pruneBackupForAssets(value, kv);
+    const statements = buildRestoreStatements(env.DB, pruned.value);
+    try {
+      await env.DB.batch(statements);
+    } catch {
+      return jsonResponse(
+        { error: "Restauration refusée : écriture D1 impossible (schéma incomplet ou migrations 0001 à 0005 manquantes)" },
+        500
+      );
+    }
+    for (const path of BACKUP_PUBLIC_PATHS) await invalidatePublicCache(request, path);
+    const restored = {
+      classes: pruned.value.classes.length,
+      accounts: pruned.value.accounts.length,
+      projects: pruned.value.projects.length,
+      projectOverrides: pruned.value.projectOverrides.length,
+      skillCategories: pruned.value.skillCategories.length,
+      skills: pruned.value.skills.length,
+      experiments: pruned.value.experiments.length,
+      gallery: pruned.value.gallery.length,
+    };
+    await audit(
+      env.DB,
+      request,
+      "backup_restored",
+      `accounts:${restored.accounts} experiments:${restored.experiments} gallery:${restored.gallery}`
+    );
+    return jsonResponse({ ok: true, restored, warnings: pruned.warnings });
   }
 
   // --- Comptes ---
@@ -1256,7 +1383,7 @@ export async function onRequest(context) {
         },
       });
     } catch {
-      return jsonResponse({ error: "Table expérimentations absente : applique la migration 0004" }, 503);
+      return jsonResponse({ error: "Table expérimentations absente : applique les migrations 0004 et 0005" }, 503);
     }
   }
   if (route === "experiments/upload" && request.method === "POST") {
@@ -1302,16 +1429,25 @@ export async function onRequest(context) {
         return jsonResponse({ error: "Image de galerie introuvable" }, 400);
       }
     }
+    if (clean.textureUrl) {
+      const galleryMatch = /^\/api\/gallery\/([A-Za-z0-9_-]{8,64})$/.exec(clean.textureUrl);
+      if (galleryMatch && !(await imagesExist(env.DB, [galleryMatch[1]]))) {
+        return jsonResponse({ error: "Image de galerie introuvable (texture)" }, 400);
+      }
+    }
     const maxRow = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM experiments").first();
     const id = randomToken(12);
     const now = nowISO();
     await env.DB.prepare(
-      `INSERT INTO experiments (id, title, summary, tags, file_url, model_key, model_format, poster_url, author, license, visible, sort_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO experiments (id, title, summary, tags, file_url, model_key, model_format, poster_url, author, license, visible, animation_enabled, animation_speed, animation_intensity, interactive_points, mobile_visible, scene_text, ambience, background_color, accent_color, model_color, texture_url, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       id, clean.title, clean.summary || "", JSON.stringify(clean.tags || []),
       clean.fileUrl || null, clean.modelKey || null, clean.modelKey ? clean.modelFormat || "glb" : null,
       clean.posterUrl || null, clean.author || "", clean.license || "", clean.visible,
+      clean.animationEnabled, clean.animationSpeed, clean.animationIntensity,
+      JSON.stringify(clean.interactivePoints || []), clean.mobileVisible, clean.sceneText,
+      clean.ambience, clean.backgroundColor, clean.accentColor, clean.modelColor, clean.textureUrl,
       (maxRow?.m ?? -1) + 1, now, now
     ).run();
     await audit(env.DB, request, "experiment_created", clean.title);
@@ -1373,20 +1509,43 @@ export async function onRequest(context) {
         return jsonResponse({ error: "Image de galerie introuvable" }, 400);
       }
     }
-    const columnMap = { title: "title", summary: "summary", author: "author", license: "license", visible: "visible" };
+    if (clean.textureUrl) {
+      const galleryMatch = /^\/api\/gallery\/([A-Za-z0-9_-]{8,64})$/.exec(clean.textureUrl);
+      if (galleryMatch && !(await imagesExist(env.DB, [galleryMatch[1]]))) {
+        return jsonResponse({ error: "Image de galerie introuvable (texture)" }, 400);
+      }
+    }
+    const columnMap = {
+      title: "title",
+      summary: "summary",
+      author: "author",
+      license: "license",
+      visible: "visible",
+      animationEnabled: "animation_enabled",
+      animationSpeed: "animation_speed",
+      animationIntensity: "animation_intensity",
+      interactivePoints: "interactive_points",
+      mobileVisible: "mobile_visible",
+      sceneText: "scene_text",
+      ambience: "ambience",
+      backgroundColor: "background_color",
+      accentColor: "accent_color",
+      modelColor: "model_color",
+      textureUrl: "texture_url",
+      posterUrl: "poster_url",
+      tags: "tags",
+    };
     const fields = [];
     const values = [];
     for (const key of Object.keys(clean)) {
-      if (columnMap[key]) {
-        fields.push(`${columnMap[key]} = ?`);
-        values.push(clean[key]);
-      } else if (key === "tags") {
-        fields.push("tags = ?");
-        values.push(JSON.stringify(clean.tags || []));
-      } else if (key === "posterUrl") {
-        fields.push("poster_url = ?");
-        values.push(clean.posterUrl || null);
-      }
+      const column = columnMap[key];
+      if (!column) continue;
+      let value = clean[key];
+      if (key === "tags" || key === "interactivePoints") value = JSON.stringify(value || []);
+      if (key === "posterUrl") value = value || null;
+      if (key === "textureUrl") value = value || "";
+      fields.push(`${column} = ?`);
+      values.push(value);
     }
     fields.push("file_url = ?", "model_key = ?", "model_format = ?", "updated_at = ?");
     values.push(nextFileUrl, nextModelKey, nextModelFormat, nowISO(), id);

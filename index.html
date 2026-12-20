@@ -94,6 +94,7 @@
       </div>
     </div>
     <p class="hero-3d-hint" aria-hidden="true">Survole · clique · défile</p>
+    <button type="button" class="hero-motion-toggle" id="hero-motion-toggle" hidden>Animer la scène 3D</button>
     <a class="scroll-cue" href="#projets" aria-label="Aller aux projets">Défiler<span aria-hidden="true"></span></a>
   </section>
 
@@ -175,7 +176,7 @@
         <p class="contact-lede">Une question, une idée de projet&nbsp;? Écris-moi sur GitHub ou retrouve-moi sur mes comptes. Je réponds dès que je peux.</p>
         <div class="contact-actions">
           <a class="btn btn-primary" id="contact-github" href="https://github.com/BEGY02300" target="_blank" rel="noopener noreferrer">Écrire sur GitHub</a>
-          <a class="btn btn-ghost" href="#comptes">Tous mes comptes</a>
+          <a class="btn btn-ghost" href="/liens/">Tous mes liens</a>
         </div>
       </div>
 
@@ -276,10 +277,14 @@
   </div>
   <div class="model-stage">
     <canvas id="model-canvas"></canvas>
-    <p class="model-hint" aria-hidden="true">Glisse pour tourner</p>
   </div>
-  <p class="model-caption" id="model-caption"></p>
-  <p class="model-message" id="model-message" role="status"></p>
+  <div class="model-info">
+    <p class="model-hint" aria-hidden="true">Glisse pour tourner</p>
+    <p class="model-caption" id="model-caption"></p>
+    <p class="model-scene-text" id="model-scene-text" hidden></p>
+    <div class="model-points" id="model-points" hidden></div>
+    <p class="model-message" id="model-message" role="status"></p>
+  </div>
 </dialog>
 
 <noscript>
