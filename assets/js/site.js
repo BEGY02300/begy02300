@@ -595,52 +595,68 @@ function initMotionPreference() {
 
 function initTilt() {
   const pointeurFin = window.matchMedia("(hover: hover) and (pointer: fine)");
-  let actif = null;
+  // Champ magnétique : les cartes proches du pointeur s'inclinent aussi, avec
+  // une intensité qui décroît avec la distance (pas seulement celle survolée).
+  const RAYON = 190;
+  let elements = [];
+  let rects = new Map();
   let frame = 0;
   let dernier = null;
+  let mesureDirty = true;
 
   const autorise = () => pointeurFin.matches && !motionLite();
 
   function reinitialiser(element) {
     if (!element) return;
+    if (!element.style.getPropertyValue("--rx") && !element.classList.contains("is-tilting")) return;
     element.classList.remove("is-tilting");
     element.style.removeProperty("--rx");
     element.style.removeProperty("--ry");
     element.style.removeProperty("--mx");
     element.style.removeProperty("--my");
+    element.style.removeProperty("--lift");
+  }
+
+  function mesurer() {
+    elements = [...document.querySelectorAll("[data-tilt]")];
+    rects = new Map();
+    for (const element of elements) rects.set(element, element.getBoundingClientRect());
+    mesureDirty = false;
   }
 
   function appliquer() {
     frame = 0;
-    const element = actif;
-    const evenement = dernier;
-    if (!element || !evenement) return;
-    const rect = element.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const px = Math.min(1, Math.max(0, (evenement.clientX - rect.left) / rect.width));
-    const py = Math.min(1, Math.max(0, (evenement.clientY - rect.top) / rect.height));
-    const max = Math.min(14, Math.max(2, Number(element.dataset.tiltMax) || 8));
-    element.style.setProperty("--rx", ((0.5 - py) * max * 2).toFixed(2) + "deg");
-    element.style.setProperty("--ry", ((px - 0.5) * max * 2).toFixed(2) + "deg");
-    element.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
-    element.style.setProperty("--my", (py * 100).toFixed(1) + "%");
+    if (!dernier) return;
+    if (mesureDirty) mesurer();
+    const x = dernier.clientX;
+    const y = dernier.clientY;
+    for (const element of elements) {
+      const rect = rects.get(element);
+      if (!rect || !rect.width || !rect.height) { reinitialiser(element); continue; }
+      const dx = Math.max(rect.left - x, 0, x - rect.right);
+      const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+      const distance = Math.hypot(dx, dy);
+      const force = Math.max(0, 1 - distance / RAYON);
+      if (force <= 0.02) { reinitialiser(element); continue; }
+      const px = Math.min(1, Math.max(0, (x - rect.left) / rect.width));
+      const py = Math.min(1, Math.max(0, (y - rect.top) / rect.height));
+      const max = Math.min(14, Math.max(2, Number(element.dataset.tiltMax) || 8)) * force;
+      element.style.setProperty("--rx", ((0.5 - py) * max * 2).toFixed(2) + "deg");
+      element.style.setProperty("--ry", ((px - 0.5) * max * 2).toFixed(2) + "deg");
+      element.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
+      element.style.setProperty("--my", (py * 100).toFixed(1) + "%");
+      element.style.setProperty("--lift", (-2 * force).toFixed(1) + "px");
+      element.classList.add("is-tilting");
+    }
   }
 
   function sortir() {
-    reinitialiser(actif);
-    actif = null;
     dernier = null;
+    for (const element of elements) reinitialiser(element);
   }
 
   document.addEventListener("pointermove", (evenement) => {
     if (!autorise()) return;
-    const cible = evenement.target instanceof Element ? evenement.target.closest("[data-tilt]") : null;
-    if (cible !== actif) {
-      reinitialiser(actif);
-      actif = cible;
-      if (actif) actif.classList.add("is-tilting");
-    }
-    if (!actif) return;
     dernier = evenement;
     if (!frame) frame = requestAnimationFrame(appliquer);
   }, { passive: true });
@@ -650,7 +666,14 @@ function initTilt() {
   document.addEventListener("pointerdown", (evenement) => {
     if (evenement.pointerType !== "mouse") sortir();
   }, { passive: true });
-  reduceMotion.addEventListener?.("change", sortir);
+  window.addEventListener("scroll", () => { mesureDirty = true; }, { passive: true });
+  window.addEventListener("resize", () => { mesureDirty = true; }, { passive: true });
+  // Le contenu (cartes, colonnes) est recréé souvent : on remesure à la demande.
+  let remesure = 0;
+  new MutationObserver(() => {
+    clearTimeout(remesure);
+    remesure = setTimeout(() => { mesureDirty = true; }, 180);
+  }).observe(document.body, { childList: true, subtree: true });
   window.addEventListener("begy:motion", sortir);
 }
 
