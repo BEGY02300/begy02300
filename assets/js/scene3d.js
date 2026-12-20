@@ -6,10 +6,11 @@
    - coque filaire, anneaux orbitaux et satellites métalliques indépendants ;
    - champ de particules avec shader de scintillement ;
    - halo additif, grille holographique et éclairage studio (PMREM).
-   Interactions : parallaxe souris, distorsion à l'approche du noyau,
-   élan au clic, rotation et profondeur au défilement.
+   Interactions : parallaxe souris (la sculpture suit le pointeur), distorsion
+   à l'approche du noyau, élan au clic, rotation et plongée au défilement.
    Cycle de vie : pause hors écran/onglet caché, DPR plafonné, arrêt propre
-   en mode léger ou mouvement réduit, aucun blocage du contenu.
+   en mode léger, image fixe si mouvement réduit, scène allégée sur appareil
+   modeste (data-qualite="reduite"), aucun blocage du contenu.
    ========================================================================== */
 
 import * as THREE from "./vendor/three.module.js";
@@ -161,7 +162,6 @@ export function initHeroScene(canvas) {
   if (!canvas) return null;
 
   const reduit = window.matchMedia("(prefers-reduced-motion: reduce)");
-  if (reduit.matches) return null;
 
   let renderer;
   try {
@@ -188,6 +188,9 @@ export function initHeroScene(canvas) {
   let look = lireApparence();
   const accent = look.accent.clone();
   const compactInit = canvas.clientWidth > 0 && canvas.clientWidth < 900;
+  // Appareil modeste (4 cœurs/mémoire) : la scène reste animée mais allégée
+  // (moins de particules, tampon plus petit, 15 images/s sur écran étroit).
+  const qualiteReduite = document.documentElement.dataset.qualite === "reduite";
 
   /* Environnement studio : reflets crédibles sur les satellites métalliques.
      Sur un écran étroit, on s'en passe : la génération PMREM coûte cher au
@@ -234,7 +237,7 @@ export function initHeroScene(canvas) {
   };
 
   const noyau = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.72, compactInit ? 4 : 6),
+    new THREE.IcosahedronGeometry(0.72, compactInit ? 3 : 4),
     new THREE.ShaderMaterial({
       uniforms: uniformsNoyau,
       vertexShader: NOYAU_VERT,
@@ -299,7 +302,7 @@ export function initHeroScene(canvas) {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const anneau = new THREE.Mesh(new THREE.TorusGeometry(def.rayon, def.epaisseur, 4, 220), matiere);
+    const anneau = new THREE.Mesh(new THREE.TorusGeometry(def.rayon, def.epaisseur, 4, compactInit ? 96 : 200), matiere);
     anneau.rotation.set(...def.inclinaison);
     anneau.userData = { vitesse: def.vitesse, base: def.inclinaison[2], opacite: def.opacite };
     racine.add(anneau);
@@ -402,12 +405,11 @@ export function initHeroScene(canvas) {
     const hauteur = canvas.clientHeight;
     if (!largeur || !hauteur) return;
     etat.compact = largeur < 900;
+    // Tampon de rendu réduit sur écran étroit / appareil modeste : le coût
+    // GPU baisse sans toucher à la géométrie ni à la composition.
+    const facteur = etat.compact ? (qualiteReduite ? 0.62 : 0.72) : 1;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, etat.compact ? 1 : 1.75));
-    renderer.setSize(
-      etat.compact ? Math.round(largeur * 0.7) : largeur,
-      etat.compact ? Math.round(hauteur * 0.7) : hauteur,
-      false
-    );
+    renderer.setSize(Math.round(largeur * facteur), Math.round(hauteur * facteur), false);
     camera.aspect = largeur / hauteur;
     camera.fov = etat.compact ? 50 : 40;
     camera.updateProjectionMatrix();
@@ -427,9 +429,9 @@ export function initHeroScene(canvas) {
     dessiner(0);
   }
 
-  /* Niveau de détail : moins de particules sur un écran étroit. */
+  /* Niveau de détail : moins de particules sur un écran étroit ou modeste. */
   function ajusterNiveauDetail() {
-    const nombre = etat.compact ? 180 : 720;
+    const nombre = etat.compact ? (qualiteReduite ? 96 : 180) : 720;
     if (particules && particules.geometry.getAttribute("position").count === nombre) return;
     if (particules) {
       particulesGroupe.remove(particules);
@@ -444,12 +446,12 @@ export function initHeroScene(canvas) {
      Interaction : souris, clic, défilement, visibilité
      --------------------------------------------------------------------- */
 
-  const souris = { x: 0, y: 0, cibleX: 0, cibleY: 0, ndcX: 0, ndcY: 0 };
-  const raycaster = new THREE.Raycaster();
+  const souris = { x: 0, y: 0, cibleX: 0, cibleY: 0 };
   let proche = 0;
   let procheCible = 0;
   let survolCible = 0;
   let defilement = 0;
+  let defilementCible = 0;
   let rotation = 0;
   let impulsion = 0;
   let temps = 0;
@@ -464,18 +466,19 @@ export function initHeroScene(canvas) {
     const py = (evenement.clientY - rect.top) / rect.height;
     souris.cibleX = Math.max(-1, Math.min(1, px * 2 - 1));
     souris.cibleY = Math.max(-1, Math.min(1, py * 2 - 1));
-    souris.ndcX = souris.cibleX;
-    souris.ndcY = -souris.cibleY;
     // Proximité du noyau à l'écran (il est vers 70 % de la largeur en grand écran).
     const cibleX = etat.compact ? 0.55 : 0.7;
     const distance = Math.hypot(px - cibleX, py - 0.5);
     procheCible = Math.max(0, Math.min(1, 1 - distance / 0.32));
+    // Survol déduit de la distance à l'écran : aucun raycast par image.
+    survolCible = procheCible > 0.3 ? Math.min(1, (procheCible - 0.3) * 2.4) : 0;
   }
 
   function surSortie() {
     souris.cibleX = 0;
     souris.cibleY = 0;
     procheCible = 0;
+    survolCible = 0;
   }
 
   function surPression() {
@@ -483,8 +486,11 @@ export function initHeroScene(canvas) {
   }
 
   function surDefilement() {
-    const hauteur = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    defilement = Math.max(0, Math.min(1, window.scrollY / hauteur));
+    // Progression dans le hero (et non sur toute la page) : dès le premier
+    // écran, défiler fait tourner et plonger la sculpture de façon lisible.
+    const hero = canvas.parentElement;
+    const hauteurHero = Math.max(1, hero?.offsetHeight || window.innerHeight);
+    defilementCible = Math.max(0, Math.min(1, window.scrollY / hauteurHero));
   }
 
   function dessiner(dt) {
@@ -492,16 +498,8 @@ export function initHeroScene(canvas) {
     souris.x += (souris.cibleX - souris.x) * Math.min(1, dt * 5 + 0.05);
     souris.y += (souris.cibleY - souris.y) * Math.min(1, dt * 5 + 0.05);
     proche += (procheCible - proche) * Math.min(1, dt * 6 + 0.06);
+    defilement += (defilementCible - defilement) * Math.min(1, dt * 6 + 0.06);
     impulsion *= Math.pow(0.05, dt);
-
-    // Raycast de survol : seul le noyau est interactif.
-    if (!etat.compact) {
-      raycaster.setFromCamera(new THREE.Vector2(souris.ndcX, souris.ndcY), camera);
-      const touche = raycaster.intersectObject(noyau, false).length > 0;
-      survolCible = touche ? 1 : 0;
-    } else {
-      survolCible = 0;
-    }
     etat.survol += (survolCible - etat.survol) * Math.min(1, dt * 8 + 0.08);
 
     rotation += dt * (0.14 + impulsion * 0.9);
@@ -511,9 +509,13 @@ export function initHeroScene(canvas) {
     noyau.rotation.x += dt * (0.11 + Math.cos(temps * 0.29) * 0.04);
     const respiration = 1 + Math.sin(temps * 0.85) * 0.018 + etat.survol * 0.06 + impulsion * 0.03;
     noyauGroupe.scale.setScalar(respiration);
-    noyauGroupe.rotation.y = souris.x * 0.35 + defilement * 1.4;
-    noyauGroupe.rotation.x = -souris.y * 0.22 - defilement * 0.4;
-    noyauGroupe.position.y = Math.sin(temps * 0.55) * 0.06 - defilement * 1.1;
+    noyauGroupe.rotation.y = souris.x * 0.65 + defilement * 2.4;
+    noyauGroupe.rotation.x = -souris.y * 0.34 - defilement * 0.55;
+    noyauGroupe.position.y = Math.sin(temps * 0.55) * 0.06 - defilement * 0.95;
+    // La sculpture suit le pointeur et s'enfonce au fil du défilement.
+    racine.position.x = etat.baseX + souris.x * (etat.compact ? 0.14 : 0.5);
+    racine.position.y = etat.baseY - souris.y * (etat.compact ? 0.1 : 0.28) - defilement * 0.35;
+    racine.rotation.y = souris.x * 0.14;
 
     coque.rotation.y -= dt * 0.16;
     coque.rotation.z += dt * 0.09;
@@ -527,13 +529,14 @@ export function initHeroScene(canvas) {
     if (uniformsParticules) uniformsParticules.uTime.value = temps;
 
     halo.material.opacity = 0.34 + Math.sin(temps * 0.8) * 0.06 + proche * 0.22 + impulsion * 0.12;
-    halo.scale.setScalar(6.6 + Math.sin(temps * 0.6) * 0.3 + proche * 0.9);
+    halo.scale.setScalar(6.6 + Math.sin(temps * 0.6) * 0.3 + proche * 0.9 + defilement * 0.8);
 
     /* Anneaux : vitesses modulées, jamais deux fois le même rythme. */
     for (const anneau of anneaux) {
       anneau.rotation.z += dt * (anneau.userData.vitesse + Math.sin(temps * 0.33 + anneau.userData.base) * 0.02);
       anneau.rotation.x += dt * anneau.userData.vitesse * 0.22;
-      anneau.material.opacity = anneau.userData.opacite * (1 + etat.survol * 0.5 + proche * 0.4);
+      anneau.rotation.y = souris.x * 0.3 + defilement * 1.1;
+      anneau.material.opacity = anneau.userData.opacite * (1 + etat.survol * 0.5 + proche * 0.4 + defilement * 0.3);
     }
 
     /* Satellites : orbites indépendantes, inclinaison propre, rotation locale. */
@@ -551,17 +554,17 @@ export function initHeroScene(canvas) {
     }
 
     if (particules) {
-      particules.rotation.y += dt * (0.02 + defilement * 0.16);
-      particules.rotation.x = Math.sin(temps * 0.2) * 0.05;
+      particules.rotation.y += dt * (0.02 + souris.x * 0.04 + defilement * 0.26);
+      particules.rotation.x = Math.sin(temps * 0.2) * 0.05 - souris.y * 0.08;
     }
 
-    sol.rotation.y = temps * 0.02;
-    sol.material.opacity = 0.13 + defilement * 0.08;
+    sol.rotation.y = temps * 0.02 + souris.x * 0.08;
+    sol.material.opacity = 0.13 + defilement * 0.14 + proche * 0.05;
 
-    camera.position.x = souris.x * 0.42;
-    camera.position.y = 0.5 - souris.y * 0.26 - defilement * 0.4;
-    camera.position.z = 10 - defilement * 1.8;
-    camera.lookAt(racine.position.x * 0.4, -0.1 - defilement * 0.5, 0);
+    camera.position.x = souris.x * 0.6;
+    camera.position.y = 0.5 - souris.y * 0.34 - defilement * 0.55;
+    camera.position.z = 10 - defilement * 2.4;
+    camera.lookAt(racine.position.x * 0.45, -0.1 - defilement * 0.45, 0);
 
     lumiereAccent.position.x = 4.5 + Math.sin(temps * 0.55) * 1.4;
     lumiereAccent.position.y = 2.2 + Math.cos(temps * 0.42) * 0.8;
@@ -579,9 +582,10 @@ export function initHeroScene(canvas) {
     if (!doitTourner()) return;
     if (!dernier) dernier = maintenant;
     const dt = Math.min(0.05, Math.max(0, (maintenant - dernier) / 1000));
-    // Sur un écran étroit, 30 images par seconde suffisent et laissent du
-    // temps au processeur principal.
-    if (etat.compact && maintenant - dernierRendu < 50) {
+    // Écran étroit : 20 images/s (15 sur appareil modeste), largement assez
+    // pour une scène lente, et cela laisse respirer le processeur principal.
+    const intervalle = etat.compact ? (qualiteReduite ? 66 : 50) : 0;
+    if (intervalle && maintenant - dernierRendu < intervalle) {
       raf = requestAnimationFrame(boucle);
       return;
     }
@@ -673,6 +677,12 @@ export function initHeroScene(canvas) {
   ajusterTaille();
   ajusterNiveauDetail();
   surDefilement();
+  // Mouvement réduit : une seule image fixe (avec les particules déjà créées),
+  // la scène reste visible mais aucune boucle ne tourne.
+  if (reduit.matches) {
+    defilement = defilementCible;
+    dessiner(0);
+  }
   demarrer();
 
   return {

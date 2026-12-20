@@ -573,17 +573,19 @@ $("theme-toggle")?.addEventListener("click", () => {
    ------------------------------------------------------------------------- */
 
 function initMotionPreference() {
-  // L'ancien bouton d'animations mémorisait « lite » ou « full » : il n'existe
-  // plus, donc ce réglage périmé est ignoré. On réévalue selon l'appareil ;
-  // « mouvement réduit » du système reste prioritaire et coupe la scène.
+  // Le mode « léger » (scène et reliefs masqués) est réservé à un choix
+  // explicite d'économie de données. Un appareil modeste n'est plus privé de
+  // 3D : il reçoit une scène allégée via data-qualite="reduite". Le réglage
+  // « mouvement réduit » reste géré par reduceMotion (image fixe, pas de boucle).
+  const economie = Boolean(navigator.connection && navigator.connection.saveData);
   const memoire = Number(navigator.deviceMemory) || 8;
   const coeurs = Number(navigator.hardwareConcurrency) || 8;
-  const economie = Boolean(navigator.connection && navigator.connection.saveData);
   // Safari/Firefox ne donnent ni deviceMemory ni hardwareConcurrency fiables :
-  // un petit écran tactile démarre aussi en mode léger.
+  // un petit écran tactile est aussi traité comme modeste (scène allégée).
   const tactilePetitEcran = window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 1024;
-  const modeste = economie || memoire <= 4 || coeurs <= 4 || tactilePetitEcran;
-  document.documentElement.dataset.motion = modeste ? "lite" : "full";
+  const modeste = memoire <= 4 || coeurs <= 4 || tactilePetitEcran;
+  document.documentElement.dataset.motion = economie ? "lite" : "full";
+  document.documentElement.dataset.qualite = modeste ? "reduite" : "haute";
 }
 
 /* -------------------------------------------------------------------------
@@ -1249,13 +1251,53 @@ function openProjectFromHash() {
   return true;
 }
 
+function mouvementAutorise() {
+  return !reduceMotion.matches && !motionLite();
+}
+
 function annulerFermeture(dialog) {
   if (!dialog || !dialog._fermeture) return;
   clearTimeout(dialog._fermeture.minuteur);
-  dialog.removeEventListener("animationend", dialog._fermeture.surFin);
+  if (dialog._fermeture.surFin) dialog.removeEventListener("animationend", dialog._fermeture.surFin);
+  dialog._fermeture.animation?.cancel();
   dialog._fermeture = null;
   dialog.classList.remove("is-closing");
   delete dialog.dataset.closing;
+}
+
+/* Ouverture « feuille macOS » : le panneau descend du haut de l'écran avec
+   un léger rebond avant de se poser. Mouvement réduit ou mode léger :
+   ouverture immédiate, sans animation. */
+function animerEntree(dialog) {
+  if (!mouvementAutorise() || typeof dialog.animate !== "function") return;
+  const rect = dialog.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const depart = -(rect.top + rect.height + 48);
+  for (const animation of dialog.getAnimations()) animation.cancel();
+  // Descente lisible depuis le haut (~320 ms), léger dépassement puis rebond.
+  const animation = dialog.animate([
+    { opacity: 0, transform: `translateY(${depart}px) scale(0.92)`, filter: "blur(8px)", easing: "cubic-bezier(0.4, 0, 0.6, 1)" },
+    { opacity: 1, transform: "translateY(10px) scale(1.008)", filter: "blur(0)", offset: 0.62, easing: "ease-out" },
+    { opacity: 1, transform: "translateY(-4px) scale(0.999)", filter: "blur(0)", offset: 0.82, easing: "ease-in-out" },
+    { opacity: 1, transform: "translateY(0) scale(1)", filter: "blur(0)" },
+  ], { duration: 520 });
+  dialog.classList.add("is-opening");
+  const nettoyer = () => dialog.classList.remove("is-opening");
+  animation.finished.then(nettoyer).catch(nettoyer);
+}
+
+function animerSortie(dialog) {
+  if (!mouvementAutorise() || typeof dialog.animate !== "function") return null;
+  const rect = dialog.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  const sortie = -(rect.top + rect.height + 48);
+  for (const animation of dialog.getAnimations()) animation.cancel();
+  // Remontée : petit temps d'arrêt, puis la feuille repart vers le haut.
+  return dialog.animate([
+    { opacity: 1, transform: "translateY(0) scale(1)", filter: "blur(0)", easing: "ease-in-out" },
+    { opacity: 1, transform: "translateY(-8px) scale(1.004)", filter: "blur(0)", offset: 0.22, easing: "cubic-bezier(0.45, 0, 0.9, 0.62)" },
+    { opacity: 0, transform: `translateY(${sortie}px) scale(0.94)`, filter: "blur(8px)" },
+  ], { duration: 300 });
 }
 
 function openDialog(dialog) {
@@ -1268,6 +1310,7 @@ function openDialog(dialog) {
   } else {
     dialog.setAttribute("open", "");
   }
+  if (dialog.id === "showcase-detail") animerEntree(dialog);
 }
 
 function closeDialog(dialog) {
@@ -1276,6 +1319,7 @@ function closeDialog(dialog) {
   const finaliser = () => {
     if (typeof dialog.close === "function") dialog.close();
     else dialog.removeAttribute("open");
+    dialog.classList.remove("is-opening");
     document.body.classList.remove("dialog-open");
     if (dialog.id === "showcase-detail") {
       if (location.hash.startsWith("#projet-")) history.replaceState(null, "", location.pathname + location.search);
@@ -1290,20 +1334,34 @@ function closeDialog(dialog) {
   };
 
   // Mouvement réduit ou mode léger : fermeture immédiate, sans animation.
-  if (reduceMotion.matches || motionLite() || dialog.dataset.closing) {
+  if (!mouvementAutorise() || dialog.dataset.closing) {
     if (dialog.dataset.closing) return;
     finaliser();
     return;
   }
 
   dialog.dataset.closing = "1";
+  let fini = false;
+  const terminer = () => {
+    if (fini) return;
+    fini = true;
+    annulerFermeture(dialog);
+    finaliser();
+  };
+
+  // Le détail projet remonte en feuille (animation inverse de l'entrée).
+  if (dialog.id === "showcase-detail") {
+    const animation = animerSortie(dialog);
+    if (animation) {
+      dialog._fermeture = { animation, minuteur: setTimeout(terminer, 420) };
+      animation.finished.then(terminer).catch(() => {});
+      return;
+    }
+  }
+
   dialog.classList.add("is-closing");
   const surFin = (evenement) => {
     if (evenement.target === dialog) terminer();
-  };
-  const terminer = () => {
-    annulerFermeture(dialog);
-    finaliser();
   };
   dialog._fermeture = { surFin, minuteur: setTimeout(terminer, 260) };
   dialog.addEventListener("animationend", surFin);
@@ -1853,7 +1911,10 @@ function initBootLine() {
 }
 
 async function chargerScene3D() {
-  if (sceneDemandee || reduceMotion.matches || motionLite()) return;
+  // Le mode « léger » (économie de données explicite) ne charge rien. En
+  // « mouvement réduit », la scène est créée quand même : elle s'affiche en
+  // image fixe (une seule frame), sans boucle d'animation.
+  if (sceneDemandee || motionLite()) return;
   const canvas = $("hero-canvas");
   if (!canvas) return;
   sceneDemandee = true;
@@ -1867,9 +1928,12 @@ async function chargerScene3D() {
     }
     // Un basculement en mode léger pendant le chargement doit aussi couper
     // la boucle de rendu, pas seulement masquer le canvas en CSS.
-    if (motionLite() || reduceMotion.matches) {
+    if (motionLite()) {
       sceneHero.setEnabled(false);
       bootLine("scène 3D en pause");
+    } else if (reduceMotion.matches) {
+      sceneHero.setEnabled(false);
+      bootLine("scène 3D fixe · mouvement réduit");
     } else {
       bootLine("scène 3D active");
     }

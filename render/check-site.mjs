@@ -567,7 +567,7 @@ try {
   check("sections masquées : liens de navigation retirés",
     emptyState.hiddenNav.join(",") === "#competences,#experimentations"
       && emptyState.hiddenMobile.join(",") === "#competences,#experimentations"
-      && emptyState.mobileLabels.join(",") === "Présentation,Projets,Contact",
+      && emptyState.mobileLabels.join(",") === "Présentation,Projets,Wrapped,Contact",
     `menu=${emptyState.mobileLabels.join(",")}`);
   check("sections vides sans débordement à 390", emptyState.overflow <= 0, `overflow=${emptyState.overflow}`);
   await emptyPage.screenshot({ path: path.join(OUT, "sections-vides-390-dark.png"), fullPage: true });
@@ -613,7 +613,7 @@ try {
     fallback.hiddenNav.length === 0 && fallback.hiddenMobile.length === 0,
     `desktop=${fallback.hiddenNav.join(",")} mobile=${fallback.hiddenMobile.join(",")}`);
   check("navigation mobile complète (erreur)",
-    fallback.mobileLabels.join(",") === "Présentation,Projets,Compétences,Expérimentations,Contact",
+    fallback.mobileLabels.join(",") === "Présentation,Projets,Compétences,Expérimentations,Wrapped,Contact",
     `menu=${fallback.mobileLabels.join(",")}`);
   check("repli sans débordement à 360", fallback.overflow <= 0, `overflow=${fallback.overflow}`);
   await fbPage.screenshot({ path: path.join(OUT, "fallback-360-dark.png"), fullPage: true });

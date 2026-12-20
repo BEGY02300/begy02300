@@ -51,6 +51,7 @@
       <a href="#projets">Projets</a>
       <a href="#competences">Compétences</a>
       <a href="#experimentations">Expérimentations</a>
+      <a href="#wrapped">Wrapped</a>
       <a href="#contact">Contact</a>
     </nav>
     <div class="header-actions">
@@ -68,6 +69,7 @@
       <a href="#projets">Projets</a>
       <a href="#competences">Compétences</a>
       <a href="#experimentations">Expérimentations</a>
+      <a href="#wrapped">Wrapped</a>
       <a href="#contact">Contact</a>
     </nav>
   </div>
@@ -113,9 +115,6 @@
       peindre();
       var annee = document.getElementById("foot-year");
       if (annee) annee.textContent = String(new Date().getFullYear());
-      try {
-        if (localStorage.getItem("begy-motion") === "lite") document.documentElement.dataset.motion = "lite";
-      } catch (e) { /* stockage indisponible */ }
     })();
   </script>
 
@@ -150,6 +149,21 @@
         <p class="section-lede" data-split>Des pièces 3D que j’ai modélisées ou adaptées. Chacune a son aperçu, ses crédits et son fichier à télécharger.</p>
       </header>
       <div class="experiments-grid" id="experiences-grid"></div>
+    </div>
+  </section>
+
+  <section class="section section-wrapped" id="wrapped" aria-labelledby="wrapped-title">
+    <div class="shell">
+      <header class="section-head" data-reveal>
+        <div class="wrapped-heading">
+          <p class="wrapped-kicker">Wrapped 2026</p>
+          <h2 class="section-title" id="wrapped-title">Mon année.</h2>
+        </div>
+        <p class="section-lede" data-split>Commits, langages, rythmes : le récap de mon année sur GitHub, en six slides. Les flèches et les barres se manipulent directement ici.</p>
+      </header>
+      <div class="wrapped-frame" data-reveal>
+        <iframe src="/wrapped/" title="GitHub Wrapped 2026 d'Auguste BEGY02300 — six slides" loading="lazy"></iframe>
+      </div>
     </div>
   </section>
 
@@ -234,7 +248,7 @@
           </span>
           <span aria-hidden="true">·</span> Conçu et codé à la main · Cloudflare Pages
         </p>
-        <a class="footer-wrapped" href="/wrapped/">Wrapped 2026 <span aria-hidden="true">↗</span></a>
+        <a class="footer-wrapped" href="#wrapped">Wrapped 2026 <span aria-hidden="true">↓</span></a>
         <a href="#haut" class="footer-top">Revenir en haut <span aria-hidden="true">↑</span></a>
       </div>
     </footer>

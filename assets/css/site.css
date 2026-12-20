@@ -1282,12 +1282,35 @@ dialog::backdrop {
   overflow: hidden;
 }
 
-.project-dialog[open] {
-  animation: dialog-in var(--dur-3) var(--ease-out);
+/* Le détail projet descend du haut de l'écran, façon feuille macOS :
+   l'entrée et la sortie sont pilotées par Web Animations (site.js), avec
+   un contenu qui se pose en léger décalé. Aucune animation si mouvement réduit. */
+.project-dialog::backdrop {
+  animation: backdrop-in 360ms var(--ease-out);
 }
 
-@keyframes dialog-in {
-  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+@keyframes backdrop-in {
+  from { background-color: rgb(3 5 8 / 0); }
+}
+
+.project-dialog.is-opening .dialog-body > * {
+  animation: detail-in 460ms var(--ease-out) both;
+}
+
+.project-dialog.is-opening .dialog-body > *:nth-child(2) { animation-delay: 50ms; }
+.project-dialog.is-opening .dialog-body > *:nth-child(3) { animation-delay: 90ms; }
+.project-dialog.is-opening .dialog-body > *:nth-child(4) { animation-delay: 130ms; }
+.project-dialog.is-opening .dialog-body > *:nth-child(n+5) { animation-delay: 170ms; }
+
+@keyframes detail-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-dialog::backdrop,
+  .project-dialog.is-opening .dialog-body > * {
+    animation: none;
+  }
 }
 
 /* Fermeture : la classe `is-closing` est posée par closeDialog(), qui attend
@@ -3466,5 +3489,48 @@ html {
     width: 36px;
     height: 36px;
     border-radius: 10px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Wrapped intégré à l'accueil (iframe même origine, navigation sur place)
+   -------------------------------------------------------------------------- */
+
+.section-wrapped {
+  border-top: 1px solid var(--line);
+}
+
+.wrapped-kicker {
+  margin: 0 0 10px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.wrapped-frame {
+  margin-top: clamp(8px, 1.5vw, 18px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-2);
+}
+
+.wrapped-frame iframe {
+  display: block;
+  width: 100%;
+  height: min(78vh, 760px);
+  border: 0;
+  background: var(--bg);
+}
+
+@media (max-width: 680px) {
+  .wrapped-frame {
+    border-radius: var(--radius-md);
+  }
+  .wrapped-frame iframe {
+    height: min(80vh, 640px);
   }
 }
