@@ -947,14 +947,12 @@ function initEasterEggs() {
    dès qu'il s'approche (champ délégué, donc les boutons créés après le
    chargement en profitent aussi). */
 function initDecor3D() {
-  /* Décor 3D procédural (navbar, frise, contact, hero, atelier) : module chargé à la demande,
+  /* Décor 3D procédural (navbar, frise, contact, hero) : module chargé à la demande,
      jamais avant le contenu. Chaque zone démarre quand elle approche de l'écran. */
   const cristal = $("nav-cristal");
-  const noeuds = $("nav-noeuds");
-  if (cristal || noeuds) {
+  if (cristal) {
     const lancer = () => import("./decor3d.js").then((module) => {
-      if (cristal && module.initNavCristal(cristal)) cristal.closest(".brand")?.classList.add("cristal-3d");
-      if (noeuds) module.initNavNoeuds(noeuds);
+      if (module.initNavCristal(cristal)) cristal.closest(".brand")?.classList.add("cristal-3d");
     }).catch(() => { /* WebGL indisponible : le CSS reste */ });
     if ("requestIdleCallback" in window) requestIdleCallback(lancer, { timeout: 2500 });
     else setTimeout(lancer, 1200);
@@ -962,8 +960,7 @@ function initDecor3D() {
   for (const [id, fabrique] of [
     ["frise-3d", "initFrise"],
     ["contact-3d", "initContact3D"],
-    ["hero-canvas", "initHero3D"],
-    ["atelier-canvas", "initAtelier3D"]
+    ["hero-canvas", "initHero3D"]
   ]) {
     const canvas = $(id);
     if (!canvas) continue;
