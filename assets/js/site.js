@@ -946,9 +946,9 @@ function initEasterEggs() {
 /* Boutons magnétiques : le bouton se décale vers le pointeur, progressivement
    dès qu'il s'approche (champ délégué, donc les boutons créés après le
    chargement en profitent aussi). */
-/* Décor 3D procédural (navbar, frise, contact) : module chargé à la demande,
-   jamais avant le contenu. Chaque zone démarre quand elle approche de l'écran. */
 function initDecor3D() {
+  /* Décor 3D procédural (navbar, frise, contact, hero, atelier) : module chargé à la demande,
+     jamais avant le contenu. Chaque zone démarre quand elle approche de l'écran. */
   const cristal = $("nav-cristal");
   const noeuds = $("nav-noeuds");
   if (cristal || noeuds) {
@@ -959,7 +959,12 @@ function initDecor3D() {
     if ("requestIdleCallback" in window) requestIdleCallback(lancer, { timeout: 2500 });
     else setTimeout(lancer, 1200);
   }
-  for (const [id, fabrique] of [["frise-3d", "initFrise"], ["contact-3d", "initContact3D"]]) {
+  for (const [id, fabrique] of [
+    ["frise-3d", "initFrise"],
+    ["contact-3d", "initContact3D"],
+    ["hero-canvas", "initHero3D"],
+    ["atelier-canvas", "initAtelier3D"]
+  ]) {
     const canvas = $(id);
     if (!canvas) continue;
     const demarrer = () => import("./decor3d.js").then((module) => module[fabrique](canvas)).catch(() => {});
@@ -2081,34 +2086,9 @@ function initBootLine() {
 }
 
 async function chargerScene3D() {
-  // Le mode « léger » (économie de données explicite) ne charge rien. La scène
-  // 3D du hero est animée en permanence : « mouvement réduit » ne la fige plus
-  // (choix du propriétaire du site), le reste de l'interface reste sobre.
-  if (sceneDemandee || motionLite()) return;
-  const canvas = $("hero-canvas");
-  if (!canvas) return;
+  // La scène du hero est désormais fournie par decor3d.js (initDecor3D) :
+  // un second renderer WebGL sur le même canvas casserait le rendu.
   sceneDemandee = true;
-  try {
-    const module = await import("./scene3d.js");
-    sceneHero = module.initHeroScene(canvas);
-    if (!sceneHero) {
-      canvas.hidden = true;
-      bootLine("scène 3D indisponible");
-      return;
-    }
-    // Un basculement en mode léger pendant le chargement doit aussi couper
-    // la boucle de rendu, pas seulement masquer le canvas en CSS.
-    if (motionLite()) {
-      sceneHero.setEnabled(false);
-      bootLine("scène 3D en pause");
-    } else {
-      bootLine("scène 3D active");
-    }
-  } catch (erreur) {
-    console.warn("Scène 3D indisponible :", erreur.message);
-    canvas.hidden = true;
-    bootLine("scène 3D indisponible");
-  }
 }
 
 function activerScene(actif) {
@@ -2137,26 +2117,7 @@ window.addEventListener("begy:motion", (evenement) => activerScene(!evenement.de
    ------------------------------------------------------------------------- */
 
 function initFooterAtelier() {
-  const canvas = $("atelier-canvas");
-  if (!canvas || motionLite()) return;
-  let lance = false;
-  const demarrer = () => {
-    if (lance) return;
-    lance = true;
-    import("./atelier3d.js")
-      .then((module) => module.initAtelier3D(canvas))
-      .catch(() => { /* décor indisponible, la page reste complète */ });
-  };
-  if ("IntersectionObserver" in window) {
-    const observateur = new IntersectionObserver(([entree]) => {
-      if (!entree.isIntersecting) return;
-      observateur.disconnect();
-      demarrer();
-    }, { rootMargin: "240px" });
-    observateur.observe(canvas);
-  } else {
-    demarrer();
-  }
+  // Le diorama du pied de page est fourni par decor3d.js (initDecor3D).
 }
 
 /* Wrapped intégré : squelette pendant le chargement de l'iframe (lazy), puis
