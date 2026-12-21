@@ -88,7 +88,6 @@ export function creerScene(canvas, options = {}) {
   let dernier = 0;
   let temps = 0;
   let animer = null;
-
   function redimensionner() {
     const l = canvas.clientWidth;
     const h = canvas.clientHeight;
@@ -118,7 +117,10 @@ export function creerScene(canvas, options = {}) {
     raf = requestAnimationFrame(boucle);
   }
   function demarrer() {
-    if (raf || reduit || !actif || !visible) return;
+    // Les décors restent animés même si le système demande « mouvement réduit » :
+    // c'est un choix explicite du propriétaire du site. Les autres animations
+    // du site, elles, restent coupées par la préférence.
+    if (raf || !actif || !visible) return;
     dernier = 0;
     raf = requestAnimationFrame(boucle);
   }
@@ -126,9 +128,6 @@ export function creerScene(canvas, options = {}) {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
   }
-
-  // Mouvement réduit : une image, et on ne redessine qu'au survol/resize.
-  canvas.addEventListener("pointermove", () => { if (reduit) rendre(0); }, { passive: true });
 
   document.addEventListener("visibilitychange", () => {
     actif = !document.hidden;
@@ -487,7 +486,6 @@ function creerControle3D(canvas, base, options = {}) {
     etat.rotX = Math.max(-1.1, Math.min(1.1, etat.rotX + vx));
     etat.velY = vy * 24;
     etat.velX = vx * 24;
-    if (base.reduit) base.demarrer();
   };
   const terminer = (e) => {
     if (!etat.glisse) return;
