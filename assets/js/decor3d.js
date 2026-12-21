@@ -238,11 +238,11 @@ export function creerMotifOrbital(rayon = 1, options = {}) {
   // Noyau lumineux + motifs sombres (continents stylisés).
   const noyau = new THREE.Mesh(
     new THREE.IcosahedronGeometry(rayon * 0.6, 2),
-    new THREE.MeshStandardMaterial({ color: 0x075985, emissive: 0x0e7490, emissiveIntensity: 1.7, roughness: 0.42, metalness: 0.1 })
+    new THREE.MeshStandardMaterial({ color: 0x042f4a, emissive: 0x0a6f8f, emissiveIntensity: 1.1, roughness: 0.42, metalness: 0.1 })
   );
   const motifs = new THREE.LineSegments(
-    new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(rayon * 0.605, 2)),
-    new THREE.LineBasicMaterial({ color: 0x02141c, transparent: true, opacity: 0.8 })
+    new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(rayon * 0.625, 2)),
+    new THREE.LineBasicMaterial({ color: 0x02141c, transparent: true, opacity: 0.9 })
   );
   const halo = new THREE.Mesh(
     new THREE.IcosahedronGeometry(rayon * 0.72, 2),
@@ -304,6 +304,22 @@ export function creerMotifOrbital(rayon = 1, options = {}) {
   // Animation intégrée : lente, et accélérable par la scène hôte.
   motif.userData = { dome, noyau, motifs, halo, poussiere, anneaux: listeAnneaux, eclats: listeEclats, phase: Math.random() * 6, vitesse: 1 };
 
+  // Palette adaptée au thème : en clair, les filaments blancs disparaîtraient
+  // sur fond clair, on les remplace par des bleus profonds.
+  const themeClair = () => document.documentElement.getAttribute("data-theme") === "light";
+  motif.userData.appliquerTheme = () => {
+    const clair = themeClair();
+    dome.material.color.set(clair ? 0x0e7490 : 0x8be0f0);
+    dome.material.opacity = clair ? 0.65 : 0.5;
+    listeAnneaux.forEach((anneau) => anneau.material.color.set(clair ? 0x0891b2 : 0x67e8f9));
+    poussiere.material.color.set(clair ? 0x0369a1 : 0x9eeaf5);
+    noyau.material.color.set(clair ? 0x0369a1 : 0x042f4a);
+    noyau.material.emissive.set(clair ? 0x0e7490 : 0x0a6f8f);
+    listeEclats.forEach((eclat) => eclat.material.color.set(clair ? 0x0e7490 : 0xcfe9f2));
+  };
+  motif.userData.appliquerTheme();
+  window.addEventListener("begy:look", () => motif.userData.appliquerTheme());
+
   motif.userData.animer = (dt, temps, boost = 0) => {
     const v = (1 + boost) * motif.userData.vitesse;
     dome.rotation.y += dt * 0.12 * v;
@@ -339,7 +355,7 @@ export function creerMotifOrbital(rayon = 1, options = {}) {
 export function initNavCristal(canvas) {
   const base = creerScene(canvas, { camera: [0, 0, 6.4], cible: [0, 0, 0], fov: 40 });
   if (!base) return null;
-  const motif = creerMotifOrbital(1.45, { anneaux: 2, particules: 110, eclats: 3 });
+  const motif = creerMotifOrbital(1.25, { anneaux: 2, particules: 110, eclats: 3 });
   base.groupe.add(motif);
   base.definirAnimation(({ dt, temps, pointeur }) => {
     const survol = pointeur.actif ? 1 : 0;
@@ -365,7 +381,7 @@ export function initNavNoeuds(canvas) {
   const noeuds = [];
   for (let i = 0; i < nombre; i += 1) {
     const x = (i / (nombre - 1) - 0.5) * 9;
-    noeuds.push({ base: new THREE.Vector3(x, Math.sin(i * 1.7) * 0.5, Math.cos(i * 0.9) * 0.6), mesh: null });
+    noeuds.push({ base: new THREE.Vector3(x, Math.sin(i * 1.7) * 0.22, Math.cos(i * 0.9) * 0.3), mesh: null });
   }
   const geoPoint = new THREE.IcosahedronGeometry(0.085, 0);
   for (const noeud of noeuds) {
@@ -386,7 +402,7 @@ export function initNavNoeuds(canvas) {
     base.groupe.scale.x = base.camera.aspect * 0.69;
     const positions = noeuds.map((noeud, i) => {
       const x = noeud.base.x;
-      const y = noeud.base.y + Math.sin(temps * 0.8 + i * 0.6 + defilement * 6) * 0.22;
+      const y = noeud.base.y + Math.sin(temps * 0.8 + i * 0.6 + defilement * 6) * 0.12;
       const z = noeud.base.z + Math.cos(temps * 0.5 + i * 0.4) * 0.25;
       const repulsion = pointeur.actif ? Math.max(0, 1 - Math.abs(x - pointeur.x * 4.5) / 2.4) : 0;
       return new THREE.Vector3(x, y + pointeur.y * repulsion * 0.6, z - repulsion * 0.5);
@@ -412,7 +428,7 @@ export function initFrise(canvas) {
 
   const motifs = [];
   for (let i = 0; i < 2; i += 1) {
-    const motif = creerMotifOrbital(1.5, { anneaux: 2, particules: 90, eclats: 4 });
+    const motif = creerMotifOrbital(1.9, { anneaux: 2, particules: 90, eclats: 4 });
     motif.userData.vitesse = 0.8 + i * 0.3;
     motif.position.set(i === 0 ? -5.5 : 5.5, 0, 0);
     base.groupe.add(motif);
@@ -472,7 +488,7 @@ export function initHero3D(canvas) {
   const base = creerScene(canvas, { camera: [1.5, 1.2, 16], cible: [3.2, 0.4, 0], fov: 38 });
   if (!base) return null;
 
-  const motif = creerMotifOrbital(3.1, { anneaux: 3, particules: 420, eclats: 7 });
+  const motif = creerMotifOrbital(3.1, { anneaux: 3, particules: 420, eclats: 3 });
   motif.position.set(3.4, 0.6, 0);
   base.groupe.add(motif);
 
@@ -494,10 +510,18 @@ export function initHero3D(canvas) {
   }
 
   base.definirAnimation(({ dt, temps, pointeur, defilement }) => {
+    // Sur écran étroit, la scène reste une bande discrète au-dessus du titre
+    // au lieu de l'écraser : motif plus petit, remonté et recentré.
+    const compact = base.camera.aspect < 1.3;
     motif.userData.animer(dt, temps, 0.4 + defilement * 0.8);
+    motif.scale.setScalar(compact ? 0.62 : 1);
+    motif.position.set(
+      compact ? 1.5 : 3.4,
+      (compact ? 1.5 : 0.6) + Math.sin(temps * 0.4) * 0.15,
+      0
+    );
     motif.rotation.y = pointeur.x * 0.22;
     motif.rotation.x = -pointeur.y * 0.16;
-    motif.position.y = 0.6 + Math.sin(temps * 0.4) * 0.15;
     orbites.forEach((eclat) => {
       const d = eclat.userData;
       d.angle += dt * d.vitesse;
@@ -507,7 +531,7 @@ export function initHero3D(canvas) {
     });
     base.camera.position.x = 1.5 + pointeur.x * 1.4;
     base.camera.position.y = 1.2 - pointeur.y * 0.9;
-    base.camera.lookAt(3.2, 0.4, 0);
+    base.camera.lookAt(compact ? 1.5 : 3.2, compact ? 1.1 : 0.4, 0);
   });
   return base;
 }
@@ -529,6 +553,9 @@ export function initAtelier3D(canvas) {
   sol.material.transparent = true;
   sol.material.opacity = 0.22;
   base.groupe.add(sol);
+  // Remonte le diorama : ses pointes et le bas du motif ne touchent plus la
+  // ligne du pied de page.
+  base.groupe.position.y = 0.45;
 
   /* Fabrique d'îlot hexagonal épais : socle + pointe rocheuse + anneau. */
   function creerIlot(rayon = 3.2) {
@@ -536,7 +563,7 @@ export function initAtelier3D(canvas) {
     const socle = new THREE.Mesh(new THREE.CylinderGeometry(rayon, rayon * 0.86, 0.55, 6), matiere(PALETTE.sol));
     const bord = new THREE.Mesh(new THREE.CylinderGeometry(rayon * 1.005, rayon * 1.005, 0.09, 6), neon(0x1a4a5c, 0.45));
     bord.position.y = 0.31;
-    const pointe = new THREE.Mesh(new THREE.ConeGeometry(rayon * 0.86, 2.2, 6), matiere(PALETTE.sombre));
+    const pointe = new THREE.Mesh(new THREE.ConeGeometry(rayon * 0.86, 2.2, 6), matiere(0x0d1f2e));
     pointe.position.y = -1.32;
     pointe.rotation.x = Math.PI;
     const anneau = new THREE.Mesh(new THREE.TorusGeometry(rayon * 1.12, 0.025, 3, 48), neon(PALETTE.cyan, 0.7));

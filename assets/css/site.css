@@ -182,6 +182,18 @@ body.dialog-open {
   color: var(--faint);
 }
 
+/* Point d'accent après l'alias, comme sur le thème de base. */
+.brand-alias::after {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
 .main-nav {
   position: relative;
   display: flex;
@@ -1492,6 +1504,7 @@ dialog[open].is-closing {
 .skills-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: start;
   gap: clamp(12px, 2vw, 20px);
 }
 
@@ -2053,7 +2066,7 @@ dialog[open].is-closing {
 .contact-orb {
   position: absolute;
   top: 50%;
-  left: calc(var(--p, 0) * 100%);
+  left: calc(2% + var(--p, 0) * 96%);
   width: 30px;
   height: 30px;
   margin: -15px 0 0 -15px;
@@ -3948,8 +3961,8 @@ main > .section {
    -------------------------------------------------------------------------- */
 .nav-cristal {
   display: block;
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   flex: none;
 }
 
