@@ -213,13 +213,13 @@ export function initHeroScene(canvas) {
   const racine = new THREE.Group();
   scene.add(racine);
 
-  /* Sol quadrillé : un plan holographique incliné sous la sculpture. */
-  const sol = new THREE.GridHelper(22, 36, accent.clone(), 0x27394a);
-  sol.position.set(0, -2.1, 0);
+  /* Sol quadrillé : un plan holographique étendu sous la sculpture. */
+  const sol = new THREE.GridHelper(48, 48, accent.clone(), 0x27394a);
+  sol.position.set(0, -2.15, 0);
   sol.material.transparent = true;
   sol.material.opacity = 0.16;
   sol.material.depthWrite = false;
-  racine.add(sol);
+  scene.add(sol);
 
   /* ---------------------------------------------------------------------
      Noyau : sphère déformée par shader + coque filaire
@@ -436,7 +436,7 @@ export function initHeroScene(canvas) {
     const largeur = canvas.clientWidth;
     const hauteur = canvas.clientHeight;
     if (!largeur || !hauteur) return;
-    etat.compact = largeur < 900;
+    etat.compact = window.innerWidth <= 1024 || largeur / hauteur < 1.15;
     // Tampon de rendu réduit sur écran étroit / appareil modeste : le coût
     // GPU baisse sans toucher à la géométrie ni à la composition.
     const facteur = etat.compact ? (qualiteReduite ? 0.62 : 0.72) : 1;
@@ -446,13 +446,14 @@ export function initHeroScene(canvas) {
     camera.fov = etat.compact ? 50 : 40;
     camera.updateProjectionMatrix();
     if (etat.compact) {
-      etat.baseX = 0.55;
-      etat.baseY = 0.35;
-      etat.echelle = Math.min(1.15, Math.max(0.74, largeur / 620));
+      etat.baseX = 0;
+      etat.baseY = 0.45;
+      etat.echelle = Math.min(1.0, Math.max(0.7, largeur / 620));
     } else {
-      etat.baseX = 2.4;
-      etat.baseY = 0;
-      etat.echelle = 1;
+      const demiLargeur = 10 * Math.tan((40 * Math.PI) / 360) * camera.aspect;
+      etat.baseX = demiLargeur * 0.44;
+      etat.baseY = 0.1;
+      etat.echelle = Math.min(1.05, Math.max(0.8, camera.aspect / 1.85));
     }
     racine.scale.setScalar(etat.echelle);
     racine.position.x = etat.baseX;
@@ -486,6 +487,15 @@ export function initHeroScene(canvas) {
   let defilementCible = 0;
   let rotation = 0;
   let impulsion = 0;
+  let dragRotY = 0;
+  let dragRotX = 0;
+  let velY = 0;
+  let velX = 0;
+  let glisse = false;
+  let dragX = 0;
+  let dragY = 0;
+  let dragDistance = 0;
+  let dragId = null;
   let temps = 0;
   let dernier = 0;
   let dernierRendu = 0;
@@ -498,15 +508,30 @@ export function initHeroScene(canvas) {
     const py = (evenement.clientY - rect.top) / rect.height;
     souris.cibleX = Math.max(-1, Math.min(1, px * 2 - 1));
     souris.cibleY = Math.max(-1, Math.min(1, py * 2 - 1));
-    // Proximité du noyau à l'écran (il est vers 70 % de la largeur en grand écran).
-    const cibleX = etat.compact ? 0.55 : 0.7;
+    // Proximité du noyau à l'écran (vers 72 % en grand écran, centré sur mobile).
+    const cibleX = etat.compact ? 0.5 : 0.72;
     const distance = Math.hypot(px - cibleX, py - 0.5);
-    procheCible = Math.max(0, Math.min(1, 1 - distance / 0.32));
+    procheCible = Math.max(0, Math.min(1, 1 - distance / 0.34));
     // Survol déduit de la distance à l'écran : aucun raycast par image.
-    survolCible = procheCible > 0.3 ? Math.min(1, (procheCible - 0.3) * 2.4) : 0;
+    survolCible = procheCible > 0.25 ? Math.min(1, (procheCible - 0.25) * 2.2) : 0;
+
+    if (glisse && (dragId === null || evenement.pointerId === dragId)) {
+      const dx = evenement.clientX - dragX;
+      const dy = evenement.clientY - dragY;
+      dragX = evenement.clientX;
+      dragY = evenement.clientY;
+      dragDistance += Math.hypot(dx, dy);
+      const vy = dx * 0.009;
+      const vx = dy * 0.007;
+      dragRotY += vy;
+      dragRotX = Math.max(-1.1, Math.min(1.1, dragRotX + vx));
+      velY = vy * 24;
+      velX = vx * 24;
+    }
   }
 
   function surSortie() {
+    if (glisse) return;
     souris.cibleX = 0;
     souris.cibleY = 0;
     procheCible = 0;
@@ -514,8 +539,25 @@ export function initHeroScene(canvas) {
   }
 
   function surPression(evenement) {
-    evenement.preventDefault();
-    impulsion = Math.min(2.8, impulsion + 1.1);
+    if (evenement.button !== 0 && evenement.pointerType === "mouse") return;
+    glisse = true;
+    dragId = evenement.pointerId;
+    dragX = evenement.clientX;
+    dragY = evenement.clientY;
+    dragDistance = 0;
+    canvas.classList.add("is-dragging");
+    canvas.setPointerCapture?.(evenement.pointerId);
+  }
+
+  function surRelachement() {
+    if (!glisse) return;
+    glisse = false;
+    canvas.classList.remove("is-dragging");
+    if (dragId !== null) {
+      try { canvas.releasePointerCapture?.(dragId); } catch { /* ignore */ }
+    }
+    dragId = null;
+    if (dragDistance < 6) impulsion = Math.min(2.8, impulsion + 1.25);
   }
 
   function surDefilement() {
@@ -536,19 +578,27 @@ export function initHeroScene(canvas) {
     etat.survol += (survolCible - etat.survol) * Math.min(1, dt * 8 + 0.08);
 
     rotation += dt * (0.14 + impulsion * 0.9);
+    if (!glisse) {
+      dragRotY += velY * dt;
+      dragRotX = Math.max(-1.1, Math.min(1.1, dragRotX + velX * dt));
+      const frein = Math.pow(0.05, dt);
+      velY *= frein;
+      velX *= frein;
+    }
 
-    /* Noyau : respiration organique, rotation lente, distorsion au curseur. */
+    /* Noyau : respiration organique, rotation lente, distorsion au curseur et au glisser. */
     noyau.rotation.y += dt * (0.22 + Math.sin(temps * 0.37) * 0.06);
     noyau.rotation.x += dt * (0.11 + Math.cos(temps * 0.29) * 0.04);
     const respiration = 1 + Math.sin(temps * 0.85) * 0.018 + etat.survol * 0.06 + impulsion * 0.03;
     noyauGroupe.scale.setScalar(respiration);
-    noyauGroupe.rotation.y = souris.x * 0.65 + defilement * 2.4;
-    noyauGroupe.rotation.x = -souris.y * 0.34 - defilement * 0.55;
+    noyauGroupe.rotation.y = dragRotY + souris.x * 0.7 + defilement * 2.4;
+    noyauGroupe.rotation.x = dragRotX - souris.y * 0.4 - defilement * 0.55;
     noyauGroupe.position.y = Math.sin(temps * 0.55) * 0.06 - defilement * 0.95;
     // La sculpture suit le pointeur et s'enfonce au fil du défilement.
-    racine.position.x = etat.baseX + souris.x * (etat.compact ? 0.14 : 0.5);
+    racine.position.x = etat.baseX + souris.x * (etat.compact ? 0.14 : 0.45);
     racine.position.y = etat.baseY - souris.y * (etat.compact ? 0.1 : 0.28) - defilement * 0.35;
-    racine.rotation.y = souris.x * 0.14;
+    racine.rotation.y = dragRotY * 0.45 + souris.x * 0.18;
+    racine.rotation.x = dragRotX * 0.35;
     // Respiration très légère de l'ensemble : la scène ne paraît jamais figée.
     racine.scale.setScalar(etat.echelle * (1 + Math.sin(temps * 0.6) * 0.012 + impulsion * 0.08));
 
@@ -604,10 +654,10 @@ export function initHeroScene(canvas) {
     sol.rotation.y = temps * 0.02 + souris.x * 0.08;
     sol.material.opacity = 0.13 + defilement * 0.14 + proche * 0.05;
 
-    camera.position.x = souris.x * 0.6;
-    camera.position.y = 0.5 - souris.y * 0.34 - defilement * 0.55;
+    camera.position.x = souris.x * 0.75;
+    camera.position.y = 0.5 - souris.y * 0.4 - defilement * 0.55;
     camera.position.z = 10 - defilement * 2.4;
-    camera.lookAt(racine.position.x * 0.45, -0.1 - defilement * 0.45, 0);
+    camera.lookAt(0, -0.1 - defilement * 0.45, 0);
 
     lumiereAccent.position.x = 4.5 + Math.sin(temps * 0.55) * 1.4;
     lumiereAccent.position.y = 2.2 + Math.cos(temps * 0.42) * 0.8;
@@ -672,7 +722,9 @@ export function initHeroScene(canvas) {
   const hero = canvas.parentElement;
   hero?.addEventListener("pointermove", surPointeur, { passive: true });
   hero?.addEventListener("pointerleave", surSortie, { passive: true });
-  canvas.addEventListener("pointerdown", surPression);
+  canvas.addEventListener("pointerdown", surPression, { passive: true });
+  window.addEventListener("pointerup", surRelachement, { passive: true });
+  window.addEventListener("pointercancel", surRelachement, { passive: true });
   window.addEventListener("scroll", surDefilement, { passive: true });
   window.addEventListener("resize", ajusterTaille, { passive: true });
 
@@ -728,6 +780,8 @@ export function initHeroScene(canvas) {
       hero?.removeEventListener("pointermove", surPointeur);
       hero?.removeEventListener("pointerleave", surSortie);
       canvas.removeEventListener("pointerdown", surPression);
+      window.removeEventListener("pointerup", surRelachement);
+      window.removeEventListener("pointercancel", surRelachement);
       window.removeEventListener("scroll", surDefilement);
       window.removeEventListener("resize", ajusterTaille);
       document.removeEventListener("visibilitychange", surVisibilite);

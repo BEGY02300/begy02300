@@ -959,12 +959,15 @@ function initDecor3D() {
   }
   for (const [id, fabrique] of [
     ["frise-3d", "initFrise"],
-    ["contact-3d", "initContact3D"],
-    ["hero-canvas", "initHero3D"]
+    ["contact-divider-3d", "initContactDivider3D"],
+    ["contact-3d", "initContact3D"]
   ]) {
     const canvas = $(id);
     if (!canvas) continue;
-    const demarrer = () => import("./decor3d.js").then((module) => module[fabrique](canvas)).catch(() => {});
+    const demarrer = () => import("./decor3d.js").then((module) => {
+      const scene = module[fabrique]?.(canvas);
+      if (scene && id === "contact-divider-3d") canvas.closest(".contact-divider")?.classList.add("has-3d");
+    }).catch(() => {});
     if ("IntersectionObserver" in window) {
       const observateur = new IntersectionObserver(([entree]) => {
         if (!entree.isIntersecting) return;
@@ -990,6 +993,7 @@ function initDiviseurContact() {  const divider = document.querySelector(".conta
     // l'orbe avance le long du trait à mesure qu'on la regarde.
     const p = Math.max(0, Math.min(1, 1 - rect.top / vh));
     divider.style.setProperty("--p", p.toFixed(3));
+    divider.dataset.p = p.toFixed(3);
   };
   const planifier = () => { if (!frame) frame = requestAnimationFrame(maj); };
   window.addEventListener("scroll", planifier, { passive: true });
@@ -2083,9 +2087,29 @@ function initBootLine() {
 }
 
 async function chargerScene3D() {
-  // La scène du hero est désormais fournie par decor3d.js (initDecor3D) :
-  // un second renderer WebGL sur le même canvas casserait le rendu.
+  if (sceneDemandee || motionLite()) return;
+  const canvas = $("hero-canvas");
+  if (!canvas) return;
   sceneDemandee = true;
+  try {
+    const module = await import("./scene3d.js");
+    sceneHero = module.initHeroScene(canvas);
+    if (!sceneHero) {
+      canvas.hidden = true;
+      bootLine("scène 3D indisponible");
+      return;
+    }
+    if (motionLite()) {
+      sceneHero.setEnabled(false);
+      bootLine("scène 3D en pause");
+    } else {
+      bootLine("scène 3D active");
+    }
+  } catch (erreur) {
+    console.warn("Scène 3D indisponible :", erreur.message);
+    canvas.hidden = true;
+    bootLine("scène 3D indisponible");
+  }
 }
 
 function activerScene(actif) {
@@ -2219,7 +2243,7 @@ function planifierScene3D() {
     else setTimeout(() => chargerScene3D(), 300);
   };
   for (const nom of interactions) window.addEventListener(nom, lancer, { passive: true });
-  setTimeout(lancer, 8000);
+  setTimeout(lancer, 1200);
 }
 planifierScene3D();
 
