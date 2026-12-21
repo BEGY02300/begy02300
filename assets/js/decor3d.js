@@ -789,8 +789,8 @@ export function initContactDivider3D(canvas) {
   sol.material.opacity = 0.24;
   base.groupe.add(sol);
 
-  const motif = creerMotifOrbital(1.65, { anneaux: 2, particules: 140, eclats: 4 });
-  base.groupe.add(motif);
+  const buste = creerBuste(2.0);
+  base.groupe.add(buste);
 
   const nombre = 180;
   const positions = new Float32Array(nombre * 3);
@@ -823,20 +823,23 @@ export function initContactDivider3D(canvas) {
 
     const { x: douxX, y: douxY, rotY, rotX, impulsion } = controle.avancer(dt, pointeur);
     const survol = pointeur.actif || controle.etat.glisse ? 1 : 0;
-    const boost = 0.7 + survol * 1.6 + impulsion * 3 + defilement;
-
-    motif.userData.animer(dt, temps, boost);
-    motif.position.set(posX + douxX * 0.9, Math.sin(temps * 0.8) * 0.18 - douxY * 0.3, 0.4 + survol * 0.5);
-    motif.rotation.y = temps * 0.35 + rotY + douxX * 0.8;
-    motif.rotation.x = -0.2 + rotX - douxY * 0.45;
-    motif.scale.setScalar(Math.max(0.75, Math.min(1.05, base.camera.aspect / 4.5)) * (1 + impulsion * 0.12));
+    // Buste humain filaire : suit le pointeur, respire, noyaux pulsés.
+    buste.position.set(posX + douxX * 0.9, -0.5 + Math.sin(temps * 0.8) * 0.18 - douxY * 0.3, 0.4 + survol * 0.5);
+    buste.rotation.y = temps * 0.35 + rotY + douxX * 0.8;
+    buste.rotation.x = -0.2 + rotX - douxY * 0.45;
+    buste.scale.setScalar(Math.max(0.75, Math.min(1.05, base.camera.aspect / 4.5)) * (1 + impulsion * 0.12));
+    buste.userData.tete.rotation.y = douxX * 0.35;
+    buste.userData.tete.rotation.x = -douxY * 0.22;
+    const pulsation = 1 + Math.sin(temps * 1.6) * 0.08 + impulsion * 0.2;
+    buste.userData.noyauTete.scale.setScalar(pulsation);
+    buste.userData.noyauPoitrine.scale.setScalar(pulsation * 1.05);
 
     const arr = attrFlux.array;
     const portee = Math.max(4, demiLargeur * 0.92);
     for (let i = 0; i < nombre; i += 1) {
       const m = phases[i];
       const x = m.t * portee;
-      const dist = Math.exp(-Math.pow((x - motif.position.x) / 3.2, 2));
+      const dist = Math.exp(-Math.pow((x - buste.position.x) / 3.2, 2));
       const ang = m.t * Math.PI * 3 - temps * 1.6;
       arr[i * 3] = x;
       arr[i * 3 + 1] = Math.sin(ang) * (0.25 + dist * 0.65) * m.brin + m.offset;
@@ -847,8 +850,8 @@ export function initContactDivider3D(canvas) {
     base.camera.position.x = douxX * 2.8;
     base.camera.position.y = 2.1 - douxY * 1.2;
     base.camera.position.z = 22 - survol * 1.2 - impulsion * 1.5;
-    base.camera.lookAt(motif.position.x * 0.25, 0, 0);
-    lueur.position.set(motif.position.x, 2, 5);
+    base.camera.lookAt(buste.position.x * 0.25, 0, 0);
+    lueur.position.set(buste.position.x, 2, 5);
     lueur.intensity = 24 + survol * 16 + impulsion * 20;
   });
   return base;
