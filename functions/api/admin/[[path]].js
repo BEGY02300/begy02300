@@ -964,6 +964,49 @@ export async function onRequest(context) {
     return jsonResponse({ accent: accent.toLowerCase(), theme });
   }
 
+  // --- Identité & SEO (titre, description, alt, canonical, images) ---
+  if (route === "identite" && request.method === "GET") {
+    const map = await getSettingsMap(env.DB);
+    return jsonResponse({
+      title: map.seo_title || "",
+      description: map.seo_description || "",
+      alt: map.seo_alt || "",
+      canonical: map.seo_canonical || "",
+      favicon: map.image_favicon || "",
+      og: map.image_og || "",
+    });
+  }
+  if (route === "identite" && request.method === "PUT") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    const body = await bodyJson(request);
+    const title = String(body?.title || "").trim().slice(0, 70);
+    const description = String(body?.description || "").trim().slice(0, 160);
+    const alt = String(body?.alt || "").trim().slice(0, 120);
+    const canonical = String(body?.canonical || "").trim().slice(0, 200);
+    if (canonical && !/^https:\/\/[^\s]+$/.test(canonical)) {
+      return jsonResponse({ error: "Canonical invalide (URL https attendue)" }, 400);
+    }
+    const imageValide = (valeur) => {
+      if (!valeur) return true;
+      if (/^\/api\/gallery\/[A-Za-z0-9_-]+$/.test(valeur)) return true;
+      return /^\/assets\/[A-Za-z0-9._/-]{1,160}\.(png|jpe?g|webp|svg|avif)$/.test(valeur) && !valeur.includes("..");
+    };
+    const favicon = String(body?.favicon || "").trim().slice(0, 200);
+    const og = String(body?.og || "").trim().slice(0, 200);
+    if (!imageValide(favicon) || !imageValide(og)) {
+      return jsonResponse({ error: "Image invalide (image de la galerie ou fichier /assets/…)" }, 400);
+    }
+    await setSetting(env.DB, "seo_title", title);
+    await setSetting(env.DB, "seo_description", description);
+    await setSetting(env.DB, "seo_alt", alt);
+    await setSetting(env.DB, "seo_canonical", canonical);
+    await setSetting(env.DB, "image_favicon", favicon);
+    await setSetting(env.DB, "image_og", og);
+    await invalidatePublicCache(request, "/api/public/status");
+    await audit(env.DB, request, "identite_updated", title.slice(0, 60));
+    return jsonResponse({ title, description, alt, canonical, favicon, og });
+  }
+
   // --- Statut du moment ---
   if (route === "status" && request.method === "GET") {
     const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'status_text'").first();

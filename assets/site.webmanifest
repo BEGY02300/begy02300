@@ -1,0 +1,12 @@
+{
+  "name": "Auguste · BEGY02300",
+  "short_name": "Auguste",
+  "description": "Développeur web, outils et 3D.",
+  "icons": [
+    { "src": "/assets/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ],
+  "theme_color": "#05070a",
+  "background_color": "#05070a",
+  "display": "standalone",
+  "start_url": "/"
+}

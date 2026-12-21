@@ -42,6 +42,7 @@ test("endpoint statut : base vide = défauts null, jamais de texte inventé", as
     text: null,
     profile: { name: null, slogan: null, location: null },
     appearance: { accent: null, theme: null },
+    seo: { title: null, description: null, alt: null, canonical: null, favicon: null, og: null },
   });
 });
 

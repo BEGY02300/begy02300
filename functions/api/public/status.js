@@ -10,11 +10,12 @@ export async function onRequest(context) {
     text: null,
     profile: { name: null, slogan: null, location: null },
     appearance: { accent: null, theme: null },
+    seo: { title: null, description: null, alt: null, canonical: null, favicon: null, og: null },
   };
   if (!env.DB) return jsonResponse(empty);
   try {
     const { results } = await env.DB.prepare(
-      "SELECT key, value FROM settings WHERE key IN ('status_text', 'profile_name', 'profile_slogan', 'profile_location', 'appearance_accent', 'appearance_theme')"
+      "SELECT key, value FROM settings WHERE key IN ('status_text', 'profile_name', 'profile_slogan', 'profile_location', 'appearance_accent', 'appearance_theme', 'seo_title', 'seo_description', 'seo_alt', 'seo_canonical', 'image_favicon', 'image_og')"
     ).all();
     const map = {};
     for (const row of results || []) map[row.key] = row.value;
@@ -30,6 +31,14 @@ export async function onRequest(context) {
         appearance: {
           accent: /^#[0-9a-f]{6}$/i.test(map.appearance_accent || "") ? map.appearance_accent : null,
           theme: ["dark", "light"].includes(map.appearance_theme) ? map.appearance_theme : null,
+        },
+        seo: {
+          title: clean(map.seo_title),
+          description: clean(map.seo_description),
+          alt: clean(map.seo_alt),
+          canonical: clean(map.seo_canonical),
+          favicon: clean(map.image_favicon),
+          og: clean(map.image_og),
         },
       },
       200,

@@ -547,6 +547,41 @@ function applyProfile() {
   syncThemeButton();
   // Prévient la scène 3D que l'accent ou le thème vient de changer.
   window.dispatchEvent(new CustomEvent("begy:look"));
+  // Métadonnées de partage réglées dans le dashboard.
+  appliquerSeo(state.status && state.status.seo);
+}
+
+/* Applique les métadonnées de partage réglées dans le dashboard (titre,
+   description, alt, canonical, icône et image OpenGraph). Les valeurs vides
+   laissent le HTML statique tel quel. */
+function appliquerSeo(seo) {
+  if (!seo) return;
+  const meta = (selecteur, valeur) => {
+    if (!valeur) return;
+    const el = document.head.querySelector(selecteur);
+    if (el) el.setAttribute("content", valeur);
+  };
+  if (seo.title) document.title = seo.title;
+  meta('meta[name="description"]', seo.description);
+  meta('meta[property="og:title"]', seo.title);
+  meta('meta[property="og:description"]', seo.description);
+  meta('meta[property="og:image"]', seo.og);
+  meta('meta[property="og:image:alt"]', seo.alt);
+  meta('meta[name="twitter:title"]', seo.title);
+  meta('meta[name="twitter:description"]', seo.description);
+  meta('meta[name="twitter:image"]', seo.og);
+  meta('meta[name="twitter:image:alt"]', seo.alt);
+  if (seo.canonical) {
+    const lien = document.head.querySelector('link[rel="canonical"]');
+    if (lien) lien.setAttribute("href", seo.canonical);
+  }
+  if (seo.favicon) {
+    const icone = document.head.querySelector('link[rel="icon"]');
+    if (icone) {
+      icone.setAttribute("href", seo.favicon);
+      icone.setAttribute("type", seo.favicon.endsWith(".svg") ? "image/svg+xml" : "image/png");
+    }
+  }
 }
 
 function syncThemeButton() {

@@ -1075,6 +1075,44 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 <div class="form-actions"><button type="submit" class="primary" id="appearance-save">Enregistrer l'apparence</button></div>
 </form>
 </div>
+<div class="card">
+<form id="identite-form">
+<div class="panel-head"><h3>Identité & partage</h3><span class="small">Titre, description, images</span></div>
+<div class="form-grid">
+<div>
+<label for="seo-title">Titre de la page</label>
+<input id="seo-title" name="title" type="text" maxlength="70" placeholder="Auguste (BEGY02300) · Développeur web, outils et 3D">
+<p class="field-help">Onglet du navigateur et titre de partage (70 caractères max).</p>
+</div>
+<div>
+<label for="seo-description">Description</label>
+<input id="seo-description" name="description" type="text" maxlength="160" placeholder="Sites, outils Python et expériences 3D.">
+<p class="field-help">Résultats de recherche et partages (160 max).</p>
+</div>
+<div>
+<label for="seo-alt">Texte alternatif de l'image</label>
+<input id="seo-alt" name="alt" type="text" maxlength="120" placeholder="Auguste · BEGY02300, développeur web, outils et 3D">
+</div>
+<div>
+<label for="seo-canonical">URL canonique</label>
+<input id="seo-canonical" name="canonical" type="url" placeholder="https://begy02300-8dv.pages.dev/">
+<p class="field-help">Adresse officielle de la page (https). Vide = celle du site.</p>
+</div>
+<div>
+<label for="seo-favicon">Icône du site (favicon)</label>
+<input id="seo-favicon" name="favicon" type="text" placeholder="/assets/favicon.svg">
+<p class="field-help">Chemin /assets/… ou image de la galerie (/api/gallery/…).</p>
+</div>
+<div>
+<label for="seo-og">Image de partage (OpenGraph)</label>
+<input id="seo-og" name="og" type="text" placeholder="/assets/og.png">
+<p class="field-help">Affichée lors d'un partage (1200 × 630 conseillé).</p>
+</div>
+</div>
+<p class="small">Indexation : <a href="/sitemap.xml" target="_blank" rel="noopener">sitemap.xml</a> · <a href="/robots.txt" target="_blank" rel="noopener">robots.txt</a> (générés automatiquement).</p>
+<div class="form-actions"><button type="submit" class="primary" id="identite-save">Enregistrer l'identité</button></div>
+</form>
+</div>
 </section>
 
 <section id="admin-parametres" class="admin-module" data-title="Paramètres">
@@ -2281,6 +2319,46 @@ $("appearance-form").addEventListener("submit", async (event) => {
     button.textContent = oldLabel;
   }
 });
+
+function fillIdentite(seo) {
+  const form = $("identite-form");
+  if (!form || !seo) return;
+  form.elements.title.value = seo.title || "";
+  form.elements.description.value = seo.description || "";
+  form.elements.alt.value = seo.alt || "";
+  form.elements.canonical.value = seo.canonical || "";
+  form.elements.favicon.value = seo.favicon || "";
+  form.elements.og.value = seo.og || "";
+}
+$("identite-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const button = $("identite-save");
+  button.disabled = true;
+  const oldLabel = button.textContent;
+  button.textContent = "Enregistrement…";
+  try {
+    const saved = await api("/api/admin/identite", {
+      method: "PUT",
+      body: JSON.stringify({
+        title: form.elements.title.value,
+        description: form.elements.description.value,
+        alt: form.elements.alt.value,
+        canonical: form.elements.canonical.value,
+        favicon: form.elements.favicon.value,
+        og: form.elements.og.value,
+      }),
+    });
+    fillIdentite(saved);
+    showMsg("Identité enregistrée (visible sur le site en moins d'une minute).");
+    dashboardDirty = false;
+  } catch (err) {
+    showMsg("Identité refusée : " + err.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = oldLabel;
+  }
+});
 function renderSettingsList(accounts, classes, presence, projects, gallery) {
   const list = $("settings-list");
   if (!list) return;
@@ -2327,7 +2405,7 @@ async function loadAll() {
   const loadingEl = $("admin-loading");
   if (loadingEl) loadingEl.textContent = "Chargement…";
   const soft = (promise) => promise.then((data) => ({ ok: true, data })).catch((err) => ({ ok: false, error: err.message || "indisponible" }));
-  const [accounts, status, projects, overrides, gallery, security, classes, presence, showcase, profile, appearance, skillsRes, experimentsRes] = await Promise.all([
+  const [accounts, status, projects, overrides, gallery, security, classes, presence, showcase, profile, appearance, identite, skillsRes, experimentsRes] = await Promise.all([
     api("/api/admin/accounts"),
     api("/api/admin/status"),
     api("/api/public/projects").catch(() => ({ repositories: [] })),
@@ -2339,6 +2417,7 @@ async function loadAll() {
     api("/api/admin/showcase"),
     api("/api/admin/profile").catch(() => ({})),
     api("/api/admin/appearance").catch(() => ({ accent: "#22d3ee", theme: "dark" })),
+    api("/api/admin/identite").catch(() => ({})),
     soft(api("/api/admin/skills")),
     soft(api("/api/admin/experiments")),
   ]);
@@ -2358,6 +2437,7 @@ async function loadAll() {
   renderShowcase(showcase.projects || [], gallery.items || [], gallery.storage);
   fillProfile(profile);
   fillAppearance(appearance);
+  fillIdentite(identite);
   renderSkillsAdmin();
   renderExperimentsAdmin(
     experimentsRes.ok ? experimentsRes.data.items || [] : [],
