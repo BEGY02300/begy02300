@@ -825,12 +825,12 @@ export function initContactDivider3D(canvas) {
 
     const { x: douxX, y: douxY, rotY, rotX, impulsion } = controle.avancer(dt, pointeur);
     const survol = pointeur.actif || controle.etat.glisse ? 1 : 0;
-    // A380 filaire en vol : flotte, roule doucement, suit le pointeur.
-    avion.position.set(posX + douxX * 0.9, 0.1 + Math.sin(temps * 0.7) * 0.22 - douxY * 0.3, 0.4 + survol * 0.5);
+    // A380 filaire en vol : flotte en grand, roule, tangue et suit le pointeur.
+    avion.position.set(posX + douxX * 1.2, 0.15 + Math.sin(temps * 0.9) * 0.45 - douxY * 0.4, 0.4 + survol * 0.5);
     avion.rotation.set(
-      0.1 + rotX - douxY * 0.35 + Math.sin(temps * 0.5) * 0.04,
-      -0.55 + rotY + douxX * 0.6 + Math.sin(temps * 0.3) * 0.06,
-      Math.sin(temps * 0.6) * 0.05
+      0.12 + rotX - douxY * 0.4 + Math.sin(temps * 0.7) * 0.12,
+      -0.55 + rotY + douxX * 0.7 + Math.sin(temps * 0.4) * 0.16,
+      Math.sin(temps * 0.8) * 0.12
     );
     avion.scale.setScalar(Math.max(0.75, Math.min(1.05, base.camera.aspect / 4.5)) * 1.7 * (1 + impulsion * 0.12));
     avion.userData.reacteurs.forEach((reacteur, i) => {
@@ -872,18 +872,33 @@ export function initContactDivider3D(canvas) {
    empennage et anneaux orbitaux. Nez vers +X, ailes le long de Z. */
 function creerAvionA380() {
   const avion = new THREE.Group();
-  const ligne = (opacite = 0.5) => new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: opacite });
+  // Livrée Air France : fuselage blanc, accents bleu marine et rouge ;
+  // les anneaux orbitaux gardent le cyan du site.
+  const BLANC = 0xeef4fa;
+  const BLEU = 0x2a5a9e;
+  const ROUGE = 0xe11d2e;
+  const CYAN = 0x67e8f9;
+  const ligne = (opacite = 0.5, couleur = CYAN) => new THREE.LineBasicMaterial({ color: couleur, transparent: true, opacity: opacite });
 
-  // Fuselage principal et pont supérieur.
+  // Fuselage principal (blanc) et pont supérieur (bleu).
   const fuselage = new THREE.CapsuleGeometry(0.38, 3.0, 4, 12);
   fuselage.rotateZ(Math.PI / 2);
-  avion.add(new THREE.LineSegments(new THREE.WireframeGeometry(fuselage), ligne(0.6)));
+  avion.add(new THREE.LineSegments(new THREE.WireframeGeometry(fuselage), ligne(0.8, BLANC)));
   const pontSup = new THREE.CapsuleGeometry(0.24, 2.5, 4, 10);
   pontSup.rotateZ(Math.PI / 2);
   pontSup.translate(0.08, 0.3, 0);
-  avion.add(new THREE.LineSegments(new THREE.WireframeGeometry(pontSup), ligne(0.32)));
+  avion.add(new THREE.LineSegments(new THREE.WireframeGeometry(pontSup), ligne(0.5, BLEU)));
 
-  // Ailes en flèche.
+  // Ceinture rouge de la livrée, autour du fuselage.
+  const ceinture = new THREE.Mesh(
+    new THREE.TorusGeometry(0.395, 0.014, 3, 26),
+    new THREE.MeshBasicMaterial({ color: ROUGE, transparent: true, opacity: 0.8 })
+  );
+  ceinture.rotation.y = Math.PI / 2;
+  ceinture.position.x = 0.2;
+  avion.add(ceinture);
+
+  // Ailes en flèche (blanc-bleu clair).
   const creerAile = (cote) => {
     const s = new THREE.Shape();
     s.moveTo(0.65, 0.25);
@@ -893,21 +908,21 @@ function creerAvionA380() {
     s.closePath();
     const geo = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
-    return new THREE.LineSegments(new THREE.WireframeGeometry(geo), ligne(0.5));
+    return new THREE.LineSegments(new THREE.WireframeGeometry(geo), ligne(0.6, 0xcfe3f5));
   };
   avion.add(creerAile(1), creerAile(-1));
 
-  // Quatre réacteurs sous les ailes.
+  // Quatre réacteurs sous les ailes (corps bleu, fan rouge).
   const reacteurs = [];
   for (const cote of [-1, 1]) {
     for (const [ecart, x] of [[1.0, 0.35], [1.75, 0.25]]) {
       const reacteur = new THREE.Group();
       const corps = new THREE.CylinderGeometry(0.13, 0.11, 0.42, 8);
       corps.rotateZ(Math.PI / 2);
-      reacteur.add(new THREE.LineSegments(new THREE.WireframeGeometry(corps), ligne(0.55)));
+      reacteur.add(new THREE.LineSegments(new THREE.WireframeGeometry(corps), ligne(0.65, BLEU)));
       const fan = new THREE.Mesh(
         new THREE.TorusGeometry(0.12, 0.012, 3, 14),
-        new THREE.MeshBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.7 })
+        new THREE.MeshBasicMaterial({ color: ROUGE, transparent: true, opacity: 0.75 })
       );
       fan.rotation.y = Math.PI / 2;
       fan.position.x = 0.21;
@@ -918,7 +933,7 @@ function creerAvionA380() {
     }
   }
 
-  // Empennage vertical et stabilisateurs.
+  // Empennage vertical (bleu) et stabilisateurs (blanc-bleu).
   const deriveShape = new THREE.Shape();
   deriveShape.moveTo(-1.2, 0);
   deriveShape.lineTo(-1.95, 0);
@@ -926,7 +941,7 @@ function creerAvionA380() {
   deriveShape.lineTo(-1.45, 0.12);
   deriveShape.closePath();
   const deriveGeo = new THREE.ExtrudeGeometry(deriveShape, { depth: 0.04, bevelEnabled: false });
-  avion.add(new THREE.LineSegments(new THREE.WireframeGeometry(deriveGeo), ligne(0.5)));
+  avion.add(new THREE.LineSegments(new THREE.WireframeGeometry(deriveGeo), ligne(0.6, BLEU)));
 
   const stabilisateur = (cote) => {
     const s = new THREE.Shape();
@@ -937,16 +952,16 @@ function creerAvionA380() {
     s.closePath();
     const geo = new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
-    return new THREE.LineSegments(new THREE.WireframeGeometry(geo), ligne(0.4));
+    return new THREE.LineSegments(new THREE.WireframeGeometry(geo), ligne(0.45, 0xcfe3f5));
   };
   avion.add(stabilisateur(1), stabilisateur(-1));
 
-  // Anneaux orbitaux autour de l'appareil.
+  // Anneaux orbitaux autour de l'appareil (cyan du site).
   const anneaux = [];
   for (let i = 0; i < 2; i += 1) {
     const anneau = new THREE.Mesh(
       new THREE.TorusGeometry(2.6 + i * 0.7, 0.01, 3, 120),
-      new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.3 })
+      new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.3 })
     );
     anneau.rotation.set(0.6 + i * 0.4, 0.3 + i * 0.3, 0.2);
     avion.add(anneau);
