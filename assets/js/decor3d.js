@@ -545,23 +545,25 @@ function creerControle3D(canvas, base, options = {}) {
 }
 
 /* --------------------------------------------------------------------------
-   1. Cristal de la navbar : motif orbital compact, rotation douce,
+   1. Emblème de la navbar : Formule 1 filaire compacte, rotation douce,
    réaction au survol.
    -------------------------------------------------------------------------- */
 export function initNavCristal(canvas) {
-  const base = creerScene(canvas, { camera: [0, 0, 6.4], cible: [0, 0, 0], fov: 40 });
+  const base = creerScene(canvas, { camera: [0, 0.45, 5.6], cible: [0, 0, 0], fov: 38 });
   if (!base) return null;
-  // Compact pour 34 px : le dôme de détail 2 serait une boule illisible ici.
-  const motif = creerMotifOrbital(1.25, { anneaux: 2, particules: 110, eclats: 3, riche: false });
-  base.groupe.add(motif);
+  const f1 = creerFormule1();
+  f1.scale.setScalar(0.95);
+  f1.rotation.y = -0.85;
+  base.groupe.add(f1);
   base.definirAnimation(({ dt, temps, pointeur }) => {
     const survol = pointeur.actif ? 1 : 0;
-    motif.userData.animer(dt, temps, survol * 1.2);
-    motif.rotation.y = pointeur.x * 0.35;
-    motif.rotation.x = -pointeur.y * 0.25;
-    motif.scale.setScalar(1 + survol * 0.08);
-    base.camera.position.x = pointeur.x * 0.4;
-    base.camera.position.y = -pointeur.y * 0.3;
+    f1.rotation.y = -0.85 + Math.sin(temps * 0.5) * 0.25 + pointeur.x * 0.55;
+    f1.rotation.x = -pointeur.y * 0.25;
+    f1.rotation.z = Math.sin(temps * 0.7) * 0.04;
+    f1.position.y = Math.sin(temps * 1.2) * 0.05;
+    f1.scale.setScalar(0.95 * (1 + survol * 0.08));
+    base.camera.position.x = pointeur.x * 0.3;
+    base.camera.position.y = 0.45 - pointeur.y * 0.25;
     base.camera.lookAt(0, 0, 0);
   });
   return base;
@@ -789,8 +791,8 @@ export function initContactDivider3D(canvas) {
   sol.material.opacity = 0.24;
   base.groupe.add(sol);
 
-  const buste = creerBuste(2.0);
-  base.groupe.add(buste);
+  const avion = creerAvionA380();
+  base.groupe.add(avion);
 
   const nombre = 180;
   const positions = new Float32Array(nombre * 3);
@@ -823,23 +825,28 @@ export function initContactDivider3D(canvas) {
 
     const { x: douxX, y: douxY, rotY, rotX, impulsion } = controle.avancer(dt, pointeur);
     const survol = pointeur.actif || controle.etat.glisse ? 1 : 0;
-    // Buste humain filaire : suit le pointeur, respire, noyaux pulsés.
-    buste.position.set(posX + douxX * 0.9, -0.5 + Math.sin(temps * 0.8) * 0.18 - douxY * 0.3, 0.4 + survol * 0.5);
-    buste.rotation.y = temps * 0.35 + rotY + douxX * 0.8;
-    buste.rotation.x = -0.2 + rotX - douxY * 0.45;
-    buste.scale.setScalar(Math.max(0.75, Math.min(1.05, base.camera.aspect / 4.5)) * (1 + impulsion * 0.12));
-    buste.userData.tete.rotation.y = douxX * 0.35;
-    buste.userData.tete.rotation.x = -douxY * 0.22;
-    const pulsation = 1 + Math.sin(temps * 1.6) * 0.08 + impulsion * 0.2;
-    buste.userData.noyauTete.scale.setScalar(pulsation);
-    buste.userData.noyauPoitrine.scale.setScalar(pulsation * 1.05);
+    // A380 filaire en vol : flotte, roule doucement, suit le pointeur.
+    avion.position.set(posX + douxX * 0.9, 0.1 + Math.sin(temps * 0.7) * 0.22 - douxY * 0.3, 0.4 + survol * 0.5);
+    avion.rotation.set(
+      0.1 + rotX - douxY * 0.35 + Math.sin(temps * 0.5) * 0.04,
+      -0.55 + rotY + douxX * 0.6 + Math.sin(temps * 0.3) * 0.06,
+      Math.sin(temps * 0.6) * 0.05
+    );
+    avion.scale.setScalar(Math.max(0.75, Math.min(1.05, base.camera.aspect / 4.5)) * 1.7 * (1 + impulsion * 0.12));
+    avion.userData.reacteurs.forEach((reacteur, i) => {
+      reacteur.scale.setScalar(1 + Math.abs(Math.sin(temps * 6 + i)) * 0.12 + impulsion * 0.3);
+    });
+    avion.userData.anneaux.forEach((anneau, i) => {
+      anneau.rotation.z += dt * (0.1 + i * 0.05);
+      anneau.rotation.y += dt * 0.03;
+    });
 
     const arr = attrFlux.array;
     const portee = Math.max(4, demiLargeur * 0.92);
     for (let i = 0; i < nombre; i += 1) {
       const m = phases[i];
       const x = m.t * portee;
-      const dist = Math.exp(-Math.pow((x - buste.position.x) / 3.2, 2));
+      const dist = Math.exp(-Math.pow((x - avion.position.x) / 3.2, 2));
       const ang = m.t * Math.PI * 3 - temps * 1.6;
       arr[i * 3] = x;
       arr[i * 3 + 1] = Math.sin(ang) * (0.25 + dist * 0.65) * m.brin + m.offset;
@@ -850,8 +857,8 @@ export function initContactDivider3D(canvas) {
     base.camera.position.x = douxX * 2.8;
     base.camera.position.y = 2.1 - douxY * 1.2;
     base.camera.position.z = 22 - survol * 1.2 - impulsion * 1.5;
-    base.camera.lookAt(buste.position.x * 0.25, 0, 0);
-    lueur.position.set(buste.position.x, 2, 5);
+    base.camera.lookAt(avion.position.x * 0.25, 0, 0);
+    lueur.position.set(avion.position.x, 2, 5);
     lueur.intensity = 24 + survol * 16 + impulsion * 20;
   });
   return base;
@@ -861,180 +868,303 @@ export function initContactDivider3D(canvas) {
    5. Contact : motif orbital géodésique dans la carte Comptes, manipulable
    au glisser-déposer et réactif au survol et au clic.
    -------------------------------------------------------------------------- */
-/* Panneau de texte généré à la volée (canvas 2D → texture) : aucun fichier
-   d'image externe, utilisé pour les écrans / logos du masque cyberpunk. */
-function creerPanneauTexte(texte, couleur = "#22d3ee", largeur = 256) {
-  const canvasTexte = document.createElement("canvas");
-  canvasTexte.width = largeur;
-  canvasTexte.height = 64;
-  const ctx = canvasTexte.getContext("2d");
-  if (!ctx) return null;
-  ctx.clearRect(0, 0, largeur, 64);
-  ctx.font = "bold 26px 'JetBrains Mono', monospace";
-  ctx.fillStyle = couleur;
-  ctx.textBaseline = "middle";
-  ctx.fillText(texte, 12, 32);
-  ctx.globalAlpha = 0.45;
-  ctx.strokeStyle = couleur;
-  ctx.strokeRect(3, 3, largeur - 6, 58);
-  const texture = new THREE.CanvasTexture(canvasTexte);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(
-    new THREE.PlaneGeometry(1.5, 0.375),
-    new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
-  );
+/* Airbus A380 filaire : double pont, ailes en flèche, quatre réacteurs,
+   empennage et anneaux orbitaux. Nez vers +X, ailes le long de Z. */
+function creerAvionA380() {
+  const avion = new THREE.Group();
+  const ligne = (opacite = 0.5) => new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: opacite });
+
+  // Fuselage principal et pont supérieur.
+  const fuselage = new THREE.CapsuleGeometry(0.38, 3.0, 4, 12);
+  fuselage.rotateZ(Math.PI / 2);
+  avion.add(new THREE.LineSegments(new THREE.WireframeGeometry(fuselage), ligne(0.6)));
+  const pontSup = new THREE.CapsuleGeometry(0.24, 2.5, 4, 10);
+  pontSup.rotateZ(Math.PI / 2);
+  pontSup.translate(0.08, 0.3, 0);
+  avion.add(new THREE.LineSegments(new THREE.WireframeGeometry(pontSup), ligne(0.32)));
+
+  // Ailes en flèche.
+  const creerAile = (cote) => {
+    const s = new THREE.Shape();
+    s.moveTo(0.65, 0.25);
+    s.lineTo(-0.85, 0.2);
+    s.lineTo(-0.35, cote * 2.4);
+    s.lineTo(0.55, cote * 2.0);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    return new THREE.LineSegments(new THREE.WireframeGeometry(geo), ligne(0.5));
+  };
+  avion.add(creerAile(1), creerAile(-1));
+
+  // Quatre réacteurs sous les ailes.
+  const reacteurs = [];
+  for (const cote of [-1, 1]) {
+    for (const [ecart, x] of [[1.0, 0.35], [1.75, 0.25]]) {
+      const reacteur = new THREE.Group();
+      const corps = new THREE.CylinderGeometry(0.13, 0.11, 0.42, 8);
+      corps.rotateZ(Math.PI / 2);
+      reacteur.add(new THREE.LineSegments(new THREE.WireframeGeometry(corps), ligne(0.55)));
+      const fan = new THREE.Mesh(
+        new THREE.TorusGeometry(0.12, 0.012, 3, 14),
+        new THREE.MeshBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.7 })
+      );
+      fan.rotation.y = Math.PI / 2;
+      fan.position.x = 0.21;
+      reacteur.add(fan);
+      reacteur.position.set(x, -0.42, cote * ecart);
+      avion.add(reacteur);
+      reacteurs.push(fan);
+    }
+  }
+
+  // Empennage vertical et stabilisateurs.
+  const deriveShape = new THREE.Shape();
+  deriveShape.moveTo(-1.2, 0);
+  deriveShape.lineTo(-1.95, 0);
+  deriveShape.lineTo(-1.95, 0.72);
+  deriveShape.lineTo(-1.45, 0.12);
+  deriveShape.closePath();
+  const deriveGeo = new THREE.ExtrudeGeometry(deriveShape, { depth: 0.04, bevelEnabled: false });
+  avion.add(new THREE.LineSegments(new THREE.WireframeGeometry(deriveGeo), ligne(0.5)));
+
+  const stabilisateur = (cote) => {
+    const s = new THREE.Shape();
+    s.moveTo(-1.5, 0);
+    s.lineTo(-2.0, 0);
+    s.lineTo(-2.0, cote * 0.9);
+    s.lineTo(-1.6, cote * 0.25);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    return new THREE.LineSegments(new THREE.WireframeGeometry(geo), ligne(0.4));
+  };
+  avion.add(stabilisateur(1), stabilisateur(-1));
+
+  // Anneaux orbitaux autour de l'appareil.
+  const anneaux = [];
+  for (let i = 0; i < 2; i += 1) {
+    const anneau = new THREE.Mesh(
+      new THREE.TorusGeometry(2.6 + i * 0.7, 0.01, 3, 120),
+      new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.3 })
+    );
+    anneau.rotation.set(0.6 + i * 0.4, 0.3 + i * 0.3, 0.2);
+    avion.add(anneau);
+    anneaux.push(anneau);
+  }
+
+  avion.userData = { reacteurs, anneaux };
+  return avion;
 }
 
-/* Masque horrifique cyberpunk : crâne filaire, orbites creuses aux pupilles
-   néon, mâchoire dentée, câbles lumineux et panneaux de texte flottants. */
-function creerMasqueCyberpunk(rayon = 1) {
-  const groupe = new THREE.Group();
+/* Audi R8 V10 Plus filaire : carrosserie extrudée basse et large, roues,
+   aileron et lignes aérodynamiques. Nez vers +X. */
+function creerSupercar() {
+  const voiture = new THREE.Group();
+  const ligne = (opacite = 0.5) => new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: opacite });
 
-  const geoCrane = new THREE.IcosahedronGeometry(rayon, 1);
-  groupe.add(new THREE.LineSegments(
-    new THREE.WireframeGeometry(geoCrane),
-    new THREE.LineBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.5 })
-  ));
-  groupe.add(new THREE.Mesh(
-    geoCrane,
-    new THREE.MeshStandardMaterial({ color: 0x081722, transparent: true, opacity: 0.72, flatShading: true, roughness: 0.92, metalness: 0.05 })
-  ));
-
-  // Mâchoire ouverte.
-  const geoMacho = new THREE.ConeGeometry(rayon * 0.55, rayon * 0.8, 5);
-  const machoire = new THREE.LineSegments(
-    new THREE.WireframeGeometry(geoMacho),
-    new THREE.LineBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.38 })
-  );
-  machoire.position.y = -rayon * 0.9;
-  machoire.rotation.x = Math.PI;
-  machoire.material.opacity = 0.5;
-  groupe.add(machoire);
-
-  // Orbites creuses + pupilles néon.
-  const pupilles = [];
-  for (const cote of [-1, 1]) {
-    const orbite = new THREE.Mesh(
-      new THREE.SphereGeometry(rayon * 0.2, 8, 6),
-      new THREE.MeshBasicMaterial({ color: 0x12030a })
-    );
-    orbite.position.set(cote * rayon * 0.32, rayon * 0.12, rayon * 0.84);
-    const pupille = new THREE.Mesh(
-      new THREE.SphereGeometry(rayon * 0.065, 6, 4),
-      new THREE.MeshBasicMaterial({ color: 0xff2d6f })
-    );
-    pupille.position.set(cote * rayon * 0.3, rayon * 0.1, rayon * 0.99);
-    groupe.add(orbite, pupille);
-    pupilles.push(pupille);
-  }
-
-  // Bouche béante + dents.
-  const bouche = new THREE.Mesh(
-    new THREE.BoxGeometry(rayon * 0.5, rayon * 0.2, rayon * 0.08),
-    new THREE.MeshBasicMaterial({ color: 0x05010a })
-  );
-  bouche.position.set(0, -rayon * 0.42, rayon * 0.88);
-  groupe.add(bouche);
-  for (let i = 0; i < 6; i += 1) {
-    const dent = new THREE.Mesh(
-      new THREE.ConeGeometry(rayon * 0.028, rayon * 0.1, 3),
-      new THREE.MeshBasicMaterial({ color: 0xd8eef5 })
-    );
-    dent.position.set((i / 5 - 0.5) * rayon * 0.44, -rayon * 0.42 + (i % 2 ? -1 : 1) * rayon * 0.08, rayon * 0.93);
-    dent.rotation.x = i % 2 ? 0 : Math.PI;
-    groupe.add(dent);
-  }
-
-  // Câbles néon sortant du crâne.
-  const cables = [];
-  const couleursCables = [0x22d3ee, 0xff2d6f, 0x8b5cf6];
-  for (let i = 0; i < 5; i += 1) {
-    const angle = (i / 5) * Math.PI * 2;
-    const points = [
-      new THREE.Vector3(Math.cos(angle) * rayon * 0.8, rayon * 0.5, Math.sin(angle) * rayon * 0.3),
-      new THREE.Vector3(Math.cos(angle) * rayon * 1.5, rayon * 0.95 + i * 0.1, Math.sin(angle) * rayon * 0.7),
-      new THREE.Vector3(Math.cos(angle) * rayon * 2.1, rayon * 0.3 + i * 0.15, Math.sin(angle) * rayon * 1.1),
-    ];
-    const cable = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 16, rayon * 0.012, 4, false),
-      new THREE.MeshBasicMaterial({ color: couleursCables[i % 3], transparent: true, opacity: 0.7 })
-    );
-    groupe.add(cable);
-    cables.push(cable);
-  }
-
-  // Panneaux de texte / logos flottants.
-  const panneaux = [];
-  const textes = [["SYS.ERR", "#ff2d6f"], ["BEGY02300", "#22d3ee"], ["0xDEAD", "#ff4d4d"], ["NEURAL.LINK", "#8b5cf6"]];
-  textes.forEach(([texte, couleur], i) => {
-    const panneau = creerPanneauTexte(texte, couleur);
-    if (!panneau) return;
-    panneau.userData = { angle: (i / textes.length) * Math.PI * 2 + 0.6, rayon: rayon * 2.3, hauteur: (i % 2 ? 1 : -1) * rayon * 0.8 };
-    groupe.add(panneau);
-    panneaux.push(panneau);
+  // Profil latéral de la R8, extrudé sur la largeur.
+  const profil = new THREE.Shape();
+  profil.moveTo(-2.0, 0.14);
+  profil.lineTo(-2.08, 0.5);
+  profil.lineTo(-1.75, 0.7);
+  profil.lineTo(-1.0, 0.76);
+  profil.lineTo(-0.5, 1.08);
+  profil.lineTo(0.3, 1.1);
+  profil.lineTo(0.82, 0.7);
+  profil.lineTo(1.55, 0.6);
+  profil.lineTo(1.98, 0.46);
+  profil.lineTo(2.02, 0.24);
+  profil.lineTo(1.86, 0.12);
+  profil.lineTo(-1.86, 0.12);
+  profil.closePath();
+  const geoCarrosserie = new THREE.ExtrudeGeometry(profil, {
+    depth: 1.05, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 1, steps: 1,
   });
+  geoCarrosserie.translate(0, 0, -0.525);
+  voiture.add(new THREE.LineSegments(new THREE.WireframeGeometry(geoCarrosserie), ligne(0.55)));
 
-  groupe.userData = { cables, panneaux, pupilles };
-  return groupe;
+  // Roues : pneus filaires et jantes néon.
+  for (const x of [-1.3, 1.3]) {
+    for (const z of [-0.55, 0.55]) {
+      const roue = new THREE.Group();
+      const pneu = new THREE.CylinderGeometry(0.36, 0.36, 0.24, 14);
+      pneu.rotateX(Math.PI / 2);
+      roue.add(new THREE.LineSegments(new THREE.WireframeGeometry(pneu), ligne(0.45)));
+      const jante = new THREE.Mesh(
+        new THREE.TorusGeometry(0.2, 0.025, 3, 16),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.8 })
+      );
+      jante.position.z = z > 0 ? 0.13 : -0.13;
+      roue.add(jante);
+      roue.position.set(x, 0.36, z);
+      voiture.add(roue);
+    }
+  }
+
+  // Aileron arrière.
+  const aileron = new THREE.LineSegments(
+    new THREE.WireframeGeometry(new THREE.BoxGeometry(0.45, 0.05, 1.0)),
+    ligne(0.5)
+  );
+  aileron.position.set(-1.95, 0.86, 0);
+  voiture.add(aileron);
+
+  // Lignes aérodynamiques qui longent la carrosserie.
+  for (let i = 0; i < 3; i += 1) {
+    const courbe = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(2.3, 0.25 + i * 0.14, (i - 1) * 0.42),
+      new THREE.Vector3(1.0, 0.5 + i * 0.12, (i - 1) * 0.56),
+      new THREE.Vector3(-1.0, 0.55 + i * 0.12, (i - 1) * 0.56),
+      new THREE.Vector3(-2.3, 0.42 + i * 0.1, (i - 1) * 0.42),
+    ]);
+    voiture.add(new THREE.Mesh(
+      new THREE.TubeGeometry(courbe, 40, 0.008, 3, false),
+      new THREE.MeshBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.45 })
+    ));
+  }
+
+  return voiture;
+}
+
+/* Formule 1 « Prost » des années 80/90 filaire : fuselage effilé, cockpit
+   ouvert et casque, ailerons avant/arrière, quatre roues découvertes tenues
+   par des suspensions. Nez vers +X. */
+function creerFormule1() {
+  const f1 = new THREE.Group();
+  const ligne = (opacite = 0.55) => new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: opacite });
+
+  // Châssis fin et nez pointu.
+  const chassis = new THREE.CapsuleGeometry(0.1, 1.5, 4, 8);
+  chassis.rotateZ(Math.PI / 2);
+  f1.add(new THREE.LineSegments(new THREE.WireframeGeometry(chassis), ligne(0.6)));
+  const nez = new THREE.ConeGeometry(0.1, 0.7, 6);
+  nez.rotateZ(-Math.PI / 2);
+  nez.translate(1.2, 0, 0);
+  f1.add(new THREE.LineSegments(new THREE.WireframeGeometry(nez), ligne(0.55)));
+
+  // Cockpit ouvert et casque du pilote.
+  const cockpit = new THREE.SphereGeometry(0.16, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+  cockpit.translate(-0.15, 0.08, 0);
+  f1.add(new THREE.LineSegments(new THREE.WireframeGeometry(cockpit), ligne(0.5)));
+  const casque = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.11, 1),
+    new THREE.MeshBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.65 })
+  );
+  casque.position.set(-0.15, 0.24, 0);
+  f1.add(casque);
+
+  // Aileron avant bas et large.
+  const aileronAv = new THREE.LineSegments(
+    new THREE.WireframeGeometry(new THREE.BoxGeometry(0.3, 0.04, 1.15)),
+    ligne(0.5)
+  );
+  aileronAv.position.set(1.45, 0.08, 0);
+  f1.add(aileronAv);
+
+  // Aileron arrière haut avec deux montants.
+  const aileronAr = new THREE.LineSegments(
+    new THREE.WireframeGeometry(new THREE.BoxGeometry(0.06, 0.32, 0.95)),
+    ligne(0.55)
+  );
+  aileronAr.position.set(-1.3, 0.42, 0);
+  f1.add(aileronAr);
+  for (const cote of [-1, 1]) {
+    const montant = new THREE.LineSegments(
+      new THREE.WireframeGeometry(new THREE.BoxGeometry(0.05, 0.34, 0.03)),
+      ligne(0.4)
+    );
+    montant.position.set(-1.28, 0.2, cote * 0.32);
+    f1.add(montant);
+  }
+
+  // Sidepods le long du châssis.
+  for (const cote of [-1, 1]) {
+    const pod = new THREE.BoxGeometry(1.0, 0.24, 0.28);
+    pod.translate(-0.35, 0.02, cote * 0.28);
+    f1.add(new THREE.LineSegments(new THREE.WireframeGeometry(pod), ligne(0.42)));
+  }
+
+  // Quatre roues découvertes + suspensions.
+  const roues = [];
+  const essieux = [
+    { x: 1.05, rayon: 0.24, largeur: 0.2 },
+    { x: -1.0, rayon: 0.3, largeur: 0.3 },
+  ];
+  for (const { x, rayon, largeur } of essieux) {
+    for (const cote of [-1, 1]) {
+      const roue = new THREE.Group();
+      const pneu = new THREE.CylinderGeometry(rayon, rayon, largeur, 12);
+      pneu.rotateX(Math.PI / 2);
+      roue.add(new THREE.LineSegments(new THREE.WireframeGeometry(pneu), ligne(0.5)));
+      const jante = new THREE.Mesh(
+        new THREE.TorusGeometry(rayon * 0.6, 0.02, 3, 12),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.75 })
+      );
+      jante.position.z = cote * largeur * 0.5;
+      roue.add(jante);
+      roue.position.set(x, rayon, cote * 0.62);
+      f1.add(roue);
+      roues.push(roue);
+      // Suspension : triangle fin entre le châssis et la roue.
+      const suspension = creerLigne(
+        new THREE.Vector3(x * 0.8, 0.1, 0),
+        new THREE.Vector3(x, rayon, cote * 0.62),
+        0x67e8f9, 0.3
+      );
+      f1.add(suspension);
+    }
+  }
+
+  f1.userData = { casque, roues };
+  return f1;
 }
 
 export function initContact3D(canvas) {
-  const base = creerScene(canvas, { camera: [0, 1.9, 10.6], cible: [0, 0.35, 0], fov: 36 });
+  const base = creerScene(canvas, { camera: [0, 1.5, 9.5], cible: [0, 0.45, 0], fov: 36 });
   if (!base) return null;
 
-  const motif = creerMotifOrbital(1.6, { anneaux: 2, particules: 160, eclats: 3 });
-  motif.position.y = -0.3;
-  base.groupe.add(motif);
+  const voiture = creerSupercar();
+  voiture.rotation.y = -0.62; // vue trois-quarts avant
+  base.groupe.add(voiture);
 
-  // Visage horrifique cyberpunk en arrière-plan, derrière le motif.
-  const masque = creerMasqueCyberpunk(2.4);
-  masque.position.set(0, 1.2, -2.6);
-  base.groupe.add(masque);
-
-  // Sol technique en perspective : ancre le motif sans l'enfermer.
-  const sol = new THREE.GridHelper(54, 36, 0x155e6e, 0x0b2d38);
-  sol.position.set(0, -2.3, -1);
+  // Grille au sol en perspective.
+  const sol = new THREE.GridHelper(44, 30, 0x155e6e, 0x0b2d38);
+  sol.position.y = -0.02;
   sol.material.transparent = true;
   sol.material.opacity = 0.3;
   base.groupe.add(sol);
 
+  // Particules flottantes.
+  const nombre = 140;
+  const positions = new Float32Array(nombre * 3);
+  for (let i = 0; i < nombre; i += 1) {
+    positions[i * 3] = (Math.random() - 0.5) * 12;
+    positions[i * 3 + 1] = Math.random() * 3.2 - 0.2;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 5;
+  }
+  const geoPart = new THREE.BufferGeometry();
+  geoPart.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  const particules = new THREE.Points(geoPart, new THREE.PointsMaterial({
+    color: 0x9eeaf5, size: 0.045, transparent: true, opacity: 0.65, depthWrite: false,
+  }));
+  base.groupe.add(particules);
+
   const controle = creerControle3D(canvas, base, { sensibilite: 0.009, rappel: 6 });
 
-  base.definirAnimation(({ dt, temps, pointeur, defilement, lueur }) => {
+  base.definirAnimation(({ dt, temps, pointeur, lueur }) => {
     const { x: douxX, y: douxY, rotY, rotX, impulsion } = controle.avancer(dt, pointeur);
-    const survol = pointeur.actif || controle.etat.glisse ? 1 : 0;
-    motif.userData.animer(dt, temps, 0.5 + defilement * 0.8 + survol * 1.2 + impulsion * 3);
-    motif.rotation.y = Math.sin(temps * 0.25) * 0.18 + rotY + douxX * 0.55;
-    motif.rotation.x = rotX - douxY * 0.35;
-    motif.position.y = -0.3 + Math.sin(temps * 0.6) * 0.12;
-    motif.scale.setScalar(1 + impulsion * 0.08);
-
-    // Masque d'arrière-plan : respiration lente, câbles qui ondulent,
-    // pupilles clignotantes et panneaux qui font face au visiteur.
-    masque.rotation.y = Math.sin(temps * 0.18) * 0.2 + douxX * 0.15;
-    masque.rotation.x = Math.sin(temps * 0.24) * 0.05 - douxY * 0.1;
-    masque.position.y = 1.2 + Math.sin(temps * 0.35) * 0.08;
-    masque.userData.pupilles.forEach((pupille, i) => {
-      pupille.scale.setScalar(1 + Math.abs(Math.sin(temps * 2.4 + i * 1.7)) * 0.45);
-      pupille.material.color.setHex(Math.sin(temps * 0.7 + i) > 0.6 ? 0x22d3ee : 0xff2d6f);
-    });
-    masque.userData.cables.forEach((cable, i) => {
-      cable.rotation.y = Math.sin(temps * 0.4 + i) * 0.12;
-    });
-    masque.userData.panneaux.forEach((panneau, i) => {
-      const d = panneau.userData;
-      const angle = d.angle + temps * 0.12;
-      panneau.position.set(Math.cos(angle) * d.rayon, d.hauteur + Math.sin(temps * 0.5 + i) * 0.2, Math.sin(angle) * d.rayon * 0.5 - 1);
-      panneau.lookAt(base.camera.position);
-      panneau.material.opacity = 0.5 + Math.abs(Math.sin(temps * 1.1 + i)) * 0.4;
-    });
-
-    base.camera.position.x = douxX * 1.4;
-    base.camera.position.y = 1.9 - douxY * 0.9;
-    base.camera.position.z = 10.6 - impulsion * 0.9;
-    base.camera.lookAt(0, 0.35, 0);
-    lueur.position.set(douxX * 4, 2.4 - douxY * 2, 5);
-    lueur.intensity = 24 + impulsion * 18;
+    voiture.rotation.y = -0.62 + rotY + douxX * 0.35;
+    voiture.rotation.x = rotX - douxY * 0.15;
+    voiture.position.y = 0.12 + Math.sin(temps * 0.8) * 0.04;
+    voiture.scale.setScalar(1 + impulsion * 0.05);
+    particules.rotation.y = temps * 0.05;
+    base.camera.position.x = douxX * 1.2;
+    base.camera.position.y = 1.5 - douxY * 0.8;
+    base.camera.position.z = 9.5 - impulsion * 0.8;
+    base.camera.lookAt(0, 0.45, 0);
+    lueur.position.set(douxX * 3, 2, 4);
+    lueur.intensity = 24 + impulsion * 16;
   });
   return base;
 }
