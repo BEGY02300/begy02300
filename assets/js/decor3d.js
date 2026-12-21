@@ -580,73 +580,196 @@ export async function initFrise(canvas) {
   return initFond3D(canvas);
 }
 
+/* Buste humain low poly filaire : tête, mâchoire, cou, épaules, noyaux
+   internes translucides. Aucune texture, uniquement des primitives. */
+function creerBuste(rayon = 1) {
+  const buste = new THREE.Group();
+  const fil = (geo, opacite = 0.5, couleur = 0x8be0f0) => new THREE.LineSegments(
+    new THREE.WireframeGeometry(geo),
+    new THREE.LineBasicMaterial({ color: couleur, transparent: true, opacity: opacite })
+  );
+  const voile = (geo, opacite = 0.06) => new THREE.Mesh(
+    geo,
+    new THREE.MeshStandardMaterial({ color: 0x0a2a38, transparent: true, opacity: opacite, flatShading: true, roughness: 0.55, metalness: 0.25 })
+  );
+
+  // Silhouette humaine par révolution : poitrine large, épaules, trapèzes, cou.
+  const profil = [
+    new THREE.Vector2(0.78, -1.0),
+    new THREE.Vector2(0.92, -0.6),
+    new THREE.Vector2(1.0, -0.2),
+    new THREE.Vector2(1.05, 0.18),
+    new THREE.Vector2(0.8, 0.45),
+    new THREE.Vector2(0.45, 0.62),
+    new THREE.Vector2(0.3, 0.8),
+    new THREE.Vector2(0.27, 1.05),
+  ];
+  const geoBuste = new THREE.LatheGeometry(profil, 10);
+  const busteFil = fil(geoBuste, 0.45);
+  busteFil.scale.set(rayon, rayon, rayon * 0.62);
+  buste.add(busteFil);
+  const voileBuste = voile(geoBuste, 0.05);
+  voileBuste.scale.set(rayon, rayon, rayon * 0.62);
+  buste.add(voileBuste);
+
+  // Tête ovoïde, mâchoire, nez.
+  const tete = new THREE.Group();
+  const geoTete = new THREE.IcosahedronGeometry(rayon * 0.55, 1);
+  tete.add(fil(geoTete, 0.6), voile(geoTete));
+  const menton = fil(new THREE.ConeGeometry(rayon * 0.34, rayon * 0.38, 6), 0.35);
+  menton.position.y = -rayon * 0.44;
+  menton.rotation.x = Math.PI;
+  tete.add(menton);
+  const nez = new THREE.Mesh(
+    new THREE.ConeGeometry(rayon * 0.08, rayon * 0.2, 4),
+    new THREE.MeshBasicMaterial({ color: 0x8be0f0, transparent: true, opacity: 0.7 })
+  );
+  nez.position.set(0, -rayon * 0.04, rayon * 0.52);
+  nez.rotation.x = Math.PI / 2;
+  tete.add(nez);
+  tete.position.y = rayon * 1.55;
+  buste.add(tete);
+
+  // Noyau interne bleu sarcelle translucide (tête + poitrine).
+  const noyauTete = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(rayon * 0.4, 1),
+    new THREE.MeshBasicMaterial({ color: 0x14b8a6, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  noyauTete.position.copy(tete.position);
+  const noyauPoitrine = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(rayon * 0.5, 1),
+    new THREE.MeshBasicMaterial({ color: 0x0d9488, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  noyauPoitrine.position.y = rayon * 0.1;
+  buste.add(noyauTete, noyauPoitrine);
+
+  buste.userData = { tete, noyauTete, noyauPoitrine };
+  return buste;
+}
+
 /* --------------------------------------------------------------------------
-   3. Hero Banner : grand motif orbital, sol en perspective et éclats en
-   orbite. Le cœur de la scène est à droite, manipulable au glisser-déposer,
-   réactif au survol et au clic.
+   3. Hero Banner : buste humain filaire, anneaux orbitaux autour de la tête
+   et des épaules, éclats géométriques, particules et grille au sol.
    -------------------------------------------------------------------------- */
 export function initHero3D(canvas) {
   const base = creerScene(canvas, { camera: [0, 1.2, 16], cible: [0, 0.4, 0], fov: 38 });
   if (!base) return null;
 
-  const motif = creerMotifOrbital(3.1, { anneaux: 3, particules: 420, eclats: 3 });
-  motif.position.set(4.8, 0.6, 0);
-  base.groupe.add(motif);
+  const buste = creerBuste(2.1);
+  base.groupe.add(buste);
 
-  // Sol technique en perspective (grille fine qui s'éloigne).
-  const sol = new THREE.GridHelper(70, 46, 0x155e6e, 0x0b2d38);
-  sol.position.set(0, -4.2, -2);
+  // Anneaux orbitaux fins autour de la tête et des épaules.
+  const anneaux = [];
+  for (let i = 0; i < 3; i += 1) {
+    const anneau = new THREE.Mesh(
+      new THREE.TorusGeometry(2.1 + i * 0.55, 0.012, 4, 140),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? 0x67e8f9 : 0x9eeaf5, transparent: true, opacity: 0.32 })
+    );
+    anneau.rotation.set(Math.PI * (0.3 + i * 0.16), i * 0.7, Math.PI * 0.08 * i);
+    anneau.position.y = 1.2 + i * 0.3;
+    base.groupe.add(anneau);
+    anneaux.push(anneau);
+  }
+
+  // Cubes, diamants et formes en fil de fer flottants.
+  const eclats = [];
+  const formes = [
+    () => new THREE.BoxGeometry(0.3, 0.3, 0.3),
+    () => new THREE.OctahedronGeometry(0.22, 0),
+    () => new THREE.TetrahedronGeometry(0.24),
+    () => new THREE.TorusGeometry(0.16, 0.03, 3, 8),
+  ];
+  for (let i = 0; i < 7; i += 1) {
+    const eclat = new THREE.LineSegments(
+      new THREE.WireframeGeometry(formes[i % formes.length]()),
+      new THREE.LineBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.5 })
+    );
+    eclat.userData = { angle: (i / 7) * Math.PI * 2, rayon: 3.2 + (i % 3) * 0.7, vitesse: 0.04 + i * 0.008, hauteur: (i % 2 ? 1 : -1) * (0.8 + i * 0.2) };
+    base.groupe.add(eclat);
+    eclats.push(eclat);
+  }
+
+  // Particules de poussière cyan.
+  const nombre = 260;
+  const positions = new Float32Array(nombre * 3);
+  for (let i = 0; i < nombre; i += 1) {
+    const a = Math.random() * Math.PI * 2;
+    const b = Math.acos(2 * Math.random() - 1);
+    const r = 3 + Math.random() * 5;
+    positions[i * 3] = Math.sin(b) * Math.cos(a) * r;
+    positions[i * 3 + 1] = Math.cos(b) * r * 0.7;
+    positions[i * 3 + 2] = Math.sin(b) * Math.sin(a) * r * 0.6;
+  }
+  const geoP = new THREE.BufferGeometry();
+  geoP.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  const particules = new THREE.Points(geoP, new THREE.PointsMaterial({ color: 0x67e8f9, size: 0.05, transparent: true, opacity: 0.7, depthWrite: false }));
+  base.groupe.add(particules);
+
+  // Grille au sol en perspective.
+  const sol = new THREE.GridHelper(60, 40, 0x155e6e, 0x0b2d38);
+  sol.position.y = -3.4;
   sol.material.transparent = true;
-  sol.material.opacity = 0.35;
+  sol.material.opacity = 0.3;
   base.groupe.add(sol);
 
-  // Éclats lointains en orbite lente.
-  const orbites = [];
-  for (let i = 0; i < 5; i += 1) {
-    const geo = i % 2 ? new THREE.OctahedronGeometry(0.16, 0) : new THREE.BoxGeometry(0.22, 0.22, 0.22);
-    const eclat = new THREE.LineSegments(new THREE.WireframeGeometry(geo), new THREE.LineBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.55 }));
-    eclat.userData = { angle: (i / 5) * Math.PI * 2, rayon: 5.6 + (i % 3) * 1.2, vitesse: 0.05 + i * 0.012, hauteur: (i % 2 ? 1 : -1) * (0.6 + i * 0.25) };
-    base.groupe.add(eclat);
-    orbites.push(eclat);
-  }
+  // Éclairage de contour studio.
+  const contourGauche = new THREE.DirectionalLight(0x22d3ee, 1.6);
+  contourGauche.position.set(-8, 4, 6);
+  const contourDroit = new THREE.DirectionalLight(0x9eeaf5, 1.2);
+  contourDroit.position.set(8, 2, -4);
+  const contreJour = new THREE.DirectionalLight(0x0e7490, 1.4);
+  contreJour.position.set(0, -2, -8);
+  base.scene.add(contourGauche, contourDroit, contreJour);
 
   const controle = creerControle3D(canvas, base, { sensibilite: 0.009, rappel: 6 });
 
   base.definirAnimation(({ dt, temps, pointeur, defilement, lueur }) => {
-    // Sous 1024 px, la grille passe en une colonne : motif compact centré au-dessus du titre.
-    // Sur grand écran, la caméra reste droite et le motif est décalé dans le tiers droit (~72 %).
+    // Sous 1024 px, la grille passe en une colonne : buste compact au-dessus du titre.
     const compact = window.innerWidth <= 1024 || base.camera.aspect < 1.15;
     const demiLargeur = 16 * Math.tan((38 * Math.PI) / 360) * base.camera.aspect;
-    const motifX = compact ? 0 : demiLargeur * 0.44;
-    const echelle = compact ? 0.62 : Math.min(1, Math.max(0.76, base.camera.aspect / 1.85));
+    const busteX = compact ? 0 : demiLargeur * 0.42;
+    const echelle = compact ? 0.62 : Math.min(1, Math.max(0.78, base.camera.aspect / 1.85));
     const { x: douxX, y: douxY, rotY, rotX, impulsion } = controle.avancer(dt, pointeur);
-    const boost = 0.4 + defilement * 0.8 + (pointeur.actif || controle.etat.glisse ? 1.1 : 0) + impulsion * 3.2;
 
-    motif.userData.animer(dt, temps, boost);
-    motif.scale.setScalar(echelle * (1 + impulsion * 0.06));
-    motif.position.set(
-      motifX,
-      (compact ? 1.5 : 0.6) + Math.sin(temps * 0.4) * 0.15 - douxY * 0.25,
-      0
-    );
-    motif.rotation.y = rotY + douxX * 0.55;
-    motif.rotation.x = rotX - douxY * 0.35;
-    orbites.forEach((eclat) => {
+    buste.position.set(busteX, compact ? 0.6 : 0.2, 0);
+    buste.scale.setScalar(echelle * (1 + impulsion * 0.05));
+    buste.rotation.y = temps * 0.15 + rotY + douxX * 0.4;
+    buste.rotation.x = rotX - douxY * 0.2;
+
+    // La tête suit plus franchement le pointeur (effet de regard).
+    buste.userData.tete.rotation.y = douxX * 0.35;
+    buste.userData.tete.rotation.x = -douxY * 0.22;
+
+    // Noyaux internes pulsants.
+    const pulsation = 1 + Math.sin(temps * 1.6) * 0.08 + impulsion * 0.2;
+    buste.userData.noyauTete.scale.setScalar(pulsation);
+    buste.userData.noyauPoitrine.scale.setScalar(pulsation * 1.05);
+
+    anneaux.forEach((anneau, i) => {
+      anneau.rotation.z += dt * (0.08 + i * 0.05) * (1 + impulsion);
+      anneau.rotation.y += dt * 0.04;
+      anneau.position.x = busteX;
+      anneau.scale.setScalar(echelle);
+    });
+
+    eclats.forEach((eclat) => {
       const d = eclat.userData;
       d.angle += dt * d.vitesse * (1 + impulsion * 2.5);
       eclat.position.set(
-        motifX + Math.cos(d.angle) * d.rayon * echelle,
+        busteX + Math.cos(d.angle) * d.rayon * echelle,
         d.hauteur * echelle + Math.sin(temps * 0.6 + d.angle) * 0.3,
-        Math.sin(d.angle) * d.rayon * 0.55 * echelle
+        Math.sin(d.angle) * d.rayon * 0.5 * echelle
       );
       eclat.rotation.x += dt * 0.4;
       eclat.rotation.y += dt * 0.3;
     });
+
+    particules.rotation.y = temps * 0.03;
     base.camera.position.x = douxX * 2.2;
     base.camera.position.y = 1.2 - douxY * 1.4;
     base.camera.position.z = 16 - impulsion * 1.2;
     base.camera.lookAt(0, compact ? 1.1 : 0.4, 0);
-    lueur.position.set(motifX + douxX * 4, 2.5 - douxY * 3, 6);
+    lueur.position.set(busteX + douxX * 4, 2.5 - douxY * 3, 6);
     lueur.intensity = 26 + impulsion * 22;
   });
   return base;

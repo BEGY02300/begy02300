@@ -960,7 +960,8 @@ function initDecor3D() {
   for (const [id, fabrique] of [
     ["frise-3d", "initFrise"],
     ["contact-divider-3d", "initContactDivider3D"],
-    ["contact-3d", "initContact3D"]
+    ["contact-3d", "initContact3D"],
+    ["hero-canvas", "initHero3D"]
   ]) {
     const canvas = $(id);
     if (!canvas) continue;
@@ -2087,29 +2088,9 @@ function initBootLine() {
 }
 
 async function chargerScene3D() {
-  if (sceneDemandee || motionLite()) return;
-  const canvas = $("hero-canvas");
-  if (!canvas) return;
+  // Le hero est fourni par decor3d.js (initHero3D via initDecor3D) : un second
+  // renderer WebGL sur le même canvas casserait le rendu.
   sceneDemandee = true;
-  try {
-    const module = await import("./scene3d.js");
-    sceneHero = module.initHeroScene(canvas);
-    if (!sceneHero) {
-      canvas.hidden = true;
-      bootLine("scène 3D indisponible");
-      return;
-    }
-    if (motionLite()) {
-      sceneHero.setEnabled(false);
-      bootLine("scène 3D en pause");
-    } else {
-      bootLine("scène 3D active");
-    }
-  } catch (erreur) {
-    console.warn("Scène 3D indisponible :", erreur.message);
-    canvas.hidden = true;
-    bootLine("scène 3D indisponible");
-  }
 }
 
 function activerScene(actif) {
