@@ -216,14 +216,15 @@ export function creerMotifOrbital(rayon = 1, options = {}) {
     particules = 120,
     eclats = 4,
     facettes = true,
+    riche = true,
   } = options;
   const motif = new THREE.Group();
 
-  // Dôme géodésique filaire.
-  const geoDome = new THREE.IcosahedronGeometry(rayon, 1);
+  // Dôme géodésique filaire (deux niveaux pour les grandes scènes).
+  const geoDome = new THREE.IcosahedronGeometry(rayon, riche ? 2 : 1);
   const dome = new THREE.LineSegments(
     new THREE.WireframeGeometry(geoDome),
-    new THREE.LineBasicMaterial({ color: 0x8be0f0, transparent: true, opacity: 0.5 })
+    new THREE.LineBasicMaterial({ color: 0x8be0f0, transparent: true, opacity: 0.55 })
   );
   motif.add(dome);
   if (facettes) {
@@ -233,6 +234,38 @@ export function creerMotifOrbital(rayon = 1, options = {}) {
       new THREE.MeshBasicMaterial({ color: PALETTE.cyan, transparent: true, opacity: 0.035, side: THREE.DoubleSide, depthWrite: false })
     );
     motif.add(voile);
+  }
+
+  // Nœuds aux sommets de l'armature (les « rivets » des références).
+  const sommets = [];
+  {
+    const attr = geoDome.attributes.position;
+    const vus = new Set();
+    for (let i = 0; i < attr.count; i += 1) {
+      const cle = attr.getX(i).toFixed(2) + ":" + attr.getY(i).toFixed(2) + ":" + attr.getZ(i).toFixed(2);
+      if (vus.has(cle)) continue;
+      vus.add(cle);
+      sommets.push(new THREE.Vector3(attr.getX(i), attr.getY(i), attr.getZ(i)));
+    }
+  }
+  const noeudsDome = new THREE.Points(
+    new THREE.BufferGeometry().setFromPoints(sommets),
+    new THREE.PointsMaterial({ color: 0xe8f6fb, size: rayon * 0.055, transparent: true, opacity: 0.85, depthWrite: false })
+  );
+  motif.add(noeudsDome);
+
+  // LED colorées posées sur quelques sommets (vert, ambre, rouge, cyan).
+  const leds = [];
+  const couleursLeds = [0x67e8f9, 0x34d399, 0xfbbf24, 0xf87171];
+  const nombreLeds = riche ? Math.min(sommets.length, 6) : 0;
+  for (let i = 0; i < nombreLeds; i += 1) {
+    const led = new THREE.Mesh(
+      new THREE.OctahedronGeometry(rayon * 0.038, 0),
+      new THREE.MeshBasicMaterial({ color: couleursLeds[i % couleursLeds.length] })
+    );
+    led.position.copy(sommets[(i * 5 + 2) % sommets.length]).multiplyScalar(1.02);
+    motif.add(led);
+    leds.push(led);
   }
 
   // Noyau lumineux + motifs sombres (continents stylisés).
@@ -248,21 +281,70 @@ export function creerMotifOrbital(rayon = 1, options = {}) {
     new THREE.IcosahedronGeometry(rayon * 0.72, 2),
     new THREE.MeshBasicMaterial({ color: PALETTE.cyan, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false })
   );
-  motif.add(noyau, motifs, halo);
+  // Aura empilée : deux coquilles additives donnent un halo lumineux sans shader.
+  const aura = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(rayon * 0.82, 2),
+    new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  const auraExterne = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(rayon * 0.95, 1),
+    new THREE.MeshBasicMaterial({ color: 0x0891b2, transparent: true, opacity: 0.035, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  motif.add(noyau, motifs, halo, aura, auraExterne);
 
-  // Anneaux elliptiques fins.
+  // Gyroscope interne du noyau : deux anneaux fins qui tournent en sens inverse.
+  const gyro = [];
+  for (let i = 0; i < 2; i += 1) {
+    const g = new THREE.Mesh(
+      new THREE.TorusGeometry(rayon * (0.66 + i * 0.05), rayon * 0.008, 3, 72),
+      new THREE.MeshBasicMaterial({ color: 0xbdf3ff, transparent: true, opacity: 0.55 })
+    );
+    g.rotation.set(Math.PI * (0.2 + i * 0.35), i * 0.8, 0);
+    motif.add(g);
+    gyro.push(g);
+  }
+
+  // Anneaux : un trait fin lumineux + un ruban translucide gradué.
   const listeAnneaux = [];
+  const listeRubans = [];
   for (let i = 0; i < anneaux; i += 1) {
     const r = rayon * (1.5 + i * 0.42);
+    const groupeAnneau = new THREE.Group();
     const anneau = new THREE.Mesh(
-      new THREE.TorusGeometry(r, rayon * 0.008 + 0.004, 3, 120),
-      new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.38 })
+      new THREE.TorusGeometry(r, rayon * 0.01 + 0.003, 3, 140),
+      new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.5 })
     );
-    anneau.scale.y = 0.5 + (i % 2) * 0.12;
-    anneau.rotation.set(0.5 + i * 0.3, 0.25 + i * 0.2, i * 0.4);
-    anneau.userData.baseRotation = anneau.rotation.clone();
-    motif.add(anneau);
-    listeAnneaux.push(anneau);
+    groupeAnneau.add(anneau);
+    if (riche) {
+      const ruban = new THREE.Mesh(
+        new THREE.TorusGeometry(r, rayon * 0.05, 3, 140),
+        new THREE.MeshBasicMaterial({ color: 0x7dd3e8, transparent: true, opacity: 0.07, depthWrite: false })
+      );
+      groupeAnneau.add(ruban);
+      listeRubans.push(ruban);
+      // Graduations du cadran : petits traits radiaux le long du ruban.
+      const ticks = 56;
+      const positions = new Float32Array(ticks * 6);
+      for (let t = 0; t < ticks; t += 1) {
+        const a = (t / ticks) * Math.PI * 2;
+        const long = t % 5 === 0 ? rayon * 0.08 : rayon * 0.045;
+        positions[t * 6] = Math.cos(a) * r;
+        positions[t * 6 + 1] = Math.sin(a) * r;
+        positions[t * 6 + 3] = Math.cos(a) * (r + long);
+        positions[t * 6 + 4] = Math.sin(a) * (r + long);
+      }
+      const geoTicks = new THREE.BufferGeometry();
+      geoTicks.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      groupeAnneau.add(new THREE.LineSegments(
+        geoTicks,
+        new THREE.LineBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.3 })
+      ));
+    }
+    groupeAnneau.scale.y = 0.5 + (i % 2) * 0.12;
+    groupeAnneau.rotation.set(0.5 + i * 0.3, 0.25 + i * 0.2, i * 0.4);
+    groupeAnneau.userData.baseRotation = groupeAnneau.rotation.clone();
+    motif.add(groupeAnneau);
+    listeAnneaux.push(groupeAnneau);
   }
 
   // Poussière de particules autour du motif.
@@ -302,7 +384,7 @@ export function creerMotifOrbital(rayon = 1, options = {}) {
   }
 
   // Animation intégrée : lente, et accélérable par la scène hôte.
-  motif.userData = { dome, noyau, motifs, halo, poussiere, anneaux: listeAnneaux, eclats: listeEclats, phase: Math.random() * 6, vitesse: 1 };
+  motif.userData = { dome, noyau, motifs, halo, poussiere, noeudsDome, leds, gyro, anneaux: listeAnneaux, rubans: listeRubans, eclats: listeEclats, phase: Math.random() * 6, vitesse: 1 };
 
   // Palette adaptée au thème : en clair, les filaments blancs disparaîtraient
   // sur fond clair, on les remplace par des bleus profonds.
@@ -311,7 +393,13 @@ export function creerMotifOrbital(rayon = 1, options = {}) {
     const clair = themeClair();
     dome.material.color.set(clair ? 0x0e7490 : 0x8be0f0);
     dome.material.opacity = clair ? 0.65 : 0.5;
-    listeAnneaux.forEach((anneau) => anneau.material.color.set(clair ? 0x0891b2 : 0x67e8f9));
+    listeAnneaux.forEach((groupeAnneau) => {
+      groupeAnneau.traverse((objet) => {
+        if (objet.material?.color) objet.material.color.set(clair ? 0x0891b2 : 0x67e8f9);
+      });
+    });
+    gyro.forEach((g) => g.material.color.set(clair ? 0x0e7490 : 0xbdf3ff));
+    noeudsDome.material.color.set(clair ? 0x0e7490 : 0xe8f6fb);
     poussiere.material.color.set(clair ? 0x0369a1 : 0x9eeaf5);
     noyau.material.color.set(clair ? 0x0369a1 : 0x042f4a);
     noyau.material.emissive.set(clair ? 0x0e7490 : 0x0a6f8f);
@@ -324,18 +412,28 @@ export function creerMotifOrbital(rayon = 1, options = {}) {
     const v = (1 + boost) * motif.userData.vitesse;
     dome.rotation.y += dt * 0.12 * v;
     dome.rotation.x = Math.sin(temps * 0.2 + motif.userData.phase) * 0.08;
+    noeudsDome.rotation.copy(dome.rotation);
     noyau.rotation.y -= dt * 0.2 * v;
     noyau.rotation.x += dt * 0.06 * v;
     motifs.rotation.copy(noyau.rotation);
     halo.rotation.copy(noyau.rotation);
+    aura.rotation.copy(noyau.rotation);
+    auraExterne.rotation.copy(noyau.rotation);
     halo.scale.setScalar(1 + Math.sin(temps * 1.1 + motif.userData.phase) * 0.04);
-    listeAnneaux.forEach((anneau, i) => {
+    leds.forEach((led, i) => {
+      led.rotation.x += dt * (0.6 + i * 0.1);
+      led.rotation.y += dt * (0.4 + i * 0.1);
+    });
+    gyro.forEach((g, i) => {
+      g.rotation.z += dt * (i ? -0.5 : 0.7) * v;
+    });
+    listeAnneaux.forEach((groupeAnneau, i) => {
       // Rotation dans le plan de l'anneau + légère précession : jamais vu de
       // profil (une ellipse parfaitement de face resterait une ligne).
-      const r = anneau.userData.baseRotation;
-      anneau.rotation.z += dt * (0.1 + i * 0.06) * v;
-      anneau.rotation.x = r.x + Math.sin(temps * 0.3 + i) * 0.08;
-      anneau.rotation.y = r.y + Math.cos(temps * 0.25 + i) * 0.08;
+      const r = groupeAnneau.userData.baseRotation;
+      groupeAnneau.rotation.z += dt * (0.1 + i * 0.06) * v;
+      groupeAnneau.rotation.x = r.x + Math.sin(temps * 0.3 + i) * 0.08;
+      groupeAnneau.rotation.y = r.y + Math.cos(temps * 0.25 + i) * 0.08;
     });
     poussiere.rotation.y -= dt * 0.04 * v;
     listeEclats.forEach((eclat, i) => {
@@ -355,7 +453,8 @@ export function creerMotifOrbital(rayon = 1, options = {}) {
 export function initNavCristal(canvas) {
   const base = creerScene(canvas, { camera: [0, 0, 6.4], cible: [0, 0, 0], fov: 40 });
   if (!base) return null;
-  const motif = creerMotifOrbital(1.25, { anneaux: 2, particules: 110, eclats: 3 });
+  // Compact pour 34 px : le dôme de détail 2 serait une boule illisible ici.
+  const motif = creerMotifOrbital(1.25, { anneaux: 2, particules: 110, eclats: 3, riche: false });
   base.groupe.add(motif);
   base.definirAnimation(({ dt, temps, pointeur }) => {
     const survol = pointeur.actif ? 1 : 0;
