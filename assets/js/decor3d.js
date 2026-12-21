@@ -593,19 +593,19 @@ function creerBuste(rayon = 1) {
     new THREE.MeshStandardMaterial({ color: 0x0a2a38, transparent: true, opacity: opacite, flatShading: true, roughness: 0.55, metalness: 0.25 })
   );
 
-  // Silhouette humaine par révolution : poitrine large, épaules, trapèzes, cou.
+  // Silhouette humaine par révolution : poitrine, épaules, trapèzes, cou.
   const profil = [
-    new THREE.Vector2(0.78, -1.0),
-    new THREE.Vector2(0.92, -0.6),
-    new THREE.Vector2(1.0, -0.2),
-    new THREE.Vector2(1.05, 0.18),
-    new THREE.Vector2(0.8, 0.45),
-    new THREE.Vector2(0.45, 0.62),
-    new THREE.Vector2(0.3, 0.8),
-    new THREE.Vector2(0.27, 1.05),
+    new THREE.Vector2(0.6, -0.55),
+    new THREE.Vector2(0.8, -0.3),
+    new THREE.Vector2(1.0, -0.05),
+    new THREE.Vector2(1.12, 0.18),
+    new THREE.Vector2(0.95, 0.34),
+    new THREE.Vector2(0.55, 0.48),
+    new THREE.Vector2(0.33, 0.65),
+    new THREE.Vector2(0.28, 0.9),
   ];
   const geoBuste = new THREE.LatheGeometry(profil, 10);
-  const busteFil = fil(geoBuste, 0.45);
+  const busteFil = fil(geoBuste, 0.55);
   busteFil.scale.set(rayon, rayon, rayon * 0.62);
   buste.add(busteFil);
   const voileBuste = voile(geoBuste, 0.05);
@@ -627,7 +627,7 @@ function creerBuste(rayon = 1) {
   nez.position.set(0, -rayon * 0.04, rayon * 0.52);
   nez.rotation.x = Math.PI / 2;
   tete.add(nez);
-  tete.position.y = rayon * 1.55;
+  tete.position.y = rayon * 1.45;
   buste.add(tete);
 
   // Noyau interne bleu sarcelle translucide (tête + poitrine).
@@ -638,9 +638,9 @@ function creerBuste(rayon = 1) {
   noyauTete.position.copy(tete.position);
   const noyauPoitrine = new THREE.Mesh(
     new THREE.IcosahedronGeometry(rayon * 0.5, 1),
-    new THREE.MeshBasicMaterial({ color: 0x0d9488, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false })
+    new THREE.MeshBasicMaterial({ color: 0x0d9488, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
   );
-  noyauPoitrine.position.y = rayon * 0.1;
+  noyauPoitrine.position.y = rayon * 0.28;
   buste.add(noyauTete, noyauPoitrine);
 
   buste.userData = { tete, noyauTete, noyauPoitrine };
