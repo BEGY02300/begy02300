@@ -561,6 +561,8 @@ export function initNavCristal(canvas) {
     f1.rotation.x = -pointeur.y * 0.25;
     f1.rotation.z = Math.sin(temps * 0.7) * 0.04;
     f1.position.y = Math.sin(temps * 1.2) * 0.05;
+    f1.userData.turbo.scale.setScalar(1 + Math.sin(temps * 3) * 0.2);
+    f1.userData.turbo.material.opacity = 0.35 + Math.abs(Math.sin(temps * 2.4)) * 0.25;
     f1.scale.setScalar(0.95 * (1 + survol * 0.08));
     base.camera.position.x = pointeur.x * 0.3;
     base.camera.position.y = 0.45 - pointeur.y * 0.25;
@@ -582,183 +584,259 @@ export async function initFrise(canvas) {
   return initFond3D(canvas);
 }
 
-/* Buste humain low poly filaire : tête, mâchoire, cou, épaules, noyaux
-   internes translucides. Aucune texture, uniquement des primitives. */
-function creerBuste(rayon = 1) {
-  const buste = new THREE.Group();
-  const fil = (geo, opacite = 0.5, couleur = 0x8be0f0) => new THREE.LineSegments(
-    new THREE.WireframeGeometry(geo),
-    new THREE.LineBasicMaterial({ color: couleur, transparent: true, opacity: opacite })
-  );
-  const voile = (geo, opacite = 0.06) => new THREE.Mesh(
-    geo,
-    new THREE.MeshStandardMaterial({ color: 0x0a2a38, transparent: true, opacity: opacite, flatShading: true, roughness: 0.55, metalness: 0.25 })
-  );
+/* Imprimante 3D CoreXY filaire : cadre ouvert, portique, tête d'impression,
+   plateau chauffant et objet holographique construit couche par couche. */
+function creerImprimante3D() {
+  const machine = new THREE.Group();
+  const ligne = (opacite = 0.5, couleur = 0x67e8f9) => new THREE.LineBasicMaterial({ color: couleur, transparent: true, opacity: opacite });
 
-  // Silhouette humaine par révolution : poitrine, épaules, trapèzes, cou.
-  const profil = [
-    new THREE.Vector2(0.6, -0.55),
-    new THREE.Vector2(0.8, -0.3),
-    new THREE.Vector2(1.0, -0.05),
-    new THREE.Vector2(1.12, 0.18),
-    new THREE.Vector2(0.95, 0.34),
-    new THREE.Vector2(0.55, 0.48),
-    new THREE.Vector2(0.33, 0.65),
-    new THREE.Vector2(0.28, 0.9),
-  ];
-  const geoBuste = new THREE.LatheGeometry(profil, 10);
-  const busteFil = fil(geoBuste, 0.55);
-  busteFil.scale.set(rayon, rayon, rayon * 0.62);
-  buste.add(busteFil);
-  const voileBuste = voile(geoBuste, 0.05);
-  voileBuste.scale.set(rayon, rayon, rayon * 0.62);
-  buste.add(voileBuste);
+  const boite = (l, h, p, x, y, z, opacite = 0.5, couleur = 0x67e8f9) => {
+    const fil = new THREE.LineSegments(
+      new THREE.WireframeGeometry(new THREE.BoxGeometry(l, h, p)),
+      ligne(opacite, couleur)
+    );
+    fil.position.set(x, y, z);
+    machine.add(fil);
+    return fil;
+  };
 
-  // Tête ovoïde, mâchoire, nez.
+  // Cadre ouvert : quatre montants et traverses haute/basse.
+  const cote = 1.6;
+  const haut = 2.6;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) boite(0.1, haut, 0.1, sx * cote, haut / 2, sz * cote, 0.5);
+  }
+  for (const y of [0.05, haut]) {
+    boite(cote * 2, 0.08, 0.08, 0, y, -cote, 0.45);
+    boite(cote * 2, 0.08, 0.08, 0, y, cote, 0.45);
+    boite(0.08, 0.08, cote * 2, -cote, y, 0, 0.45);
+    boite(0.08, 0.08, cote * 2, cote, y, 0, 0.45);
+  }
+
+  // Portique (rail X qui se déplace sur Y).
+  const portique = new THREE.Group();
+  portique.add(new THREE.LineSegments(
+    new THREE.WireframeGeometry(new THREE.BoxGeometry(cote * 2, 0.08, 0.08)),
+    ligne(0.55, 0x9eeaf5)
+  ));
+  portique.position.y = haut - 0.1;
+  machine.add(portique);
+
+  // Chariot, tête d'impression et buse.
   const tete = new THREE.Group();
-  const geoTete = new THREE.IcosahedronGeometry(rayon * 0.55, 1);
-  tete.add(fil(geoTete, 0.6), voile(geoTete));
-  const menton = fil(new THREE.ConeGeometry(rayon * 0.34, rayon * 0.38, 6), 0.35);
-  menton.position.y = -rayon * 0.44;
-  menton.rotation.x = Math.PI;
-  tete.add(menton);
-  const nez = new THREE.Mesh(
-    new THREE.ConeGeometry(rayon * 0.08, rayon * 0.2, 4),
-    new THREE.MeshBasicMaterial({ color: 0x8be0f0, transparent: true, opacity: 0.7 })
+  tete.add(new THREE.LineSegments(
+    new THREE.WireframeGeometry(new THREE.BoxGeometry(0.3, 0.22, 0.3)),
+    ligne(0.6)
+  ));
+  const buse = new THREE.Mesh(
+    new THREE.ConeGeometry(0.06, 0.18, 5),
+    new THREE.MeshBasicMaterial({ color: 0x14b8a6 })
   );
-  nez.position.set(0, -rayon * 0.04, rayon * 0.52);
-  nez.rotation.x = Math.PI / 2;
-  tete.add(nez);
-  tete.position.y = rayon * 1.45;
-  buste.add(tete);
+  buse.position.y = -0.19;
+  buse.rotation.x = Math.PI;
+  const haloBuse = new THREE.Mesh(
+    new THREE.SphereGeometry(0.13, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  haloBuse.position.y = -0.25;
+  tete.add(buse, haloBuse);
+  portique.add(tete);
 
-  // Noyau interne bleu sarcelle translucide (tête + poitrine).
-  const noyauTete = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(rayon * 0.4, 1),
-    new THREE.MeshBasicMaterial({ color: 0x14b8a6, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false })
-  );
-  noyauTete.position.copy(tete.position);
-  const noyauPoitrine = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(rayon * 0.5, 1),
-    new THREE.MeshBasicMaterial({ color: 0x0d9488, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
-  );
-  noyauPoitrine.position.y = rayon * 0.28;
-  buste.add(noyauTete, noyauPoitrine);
+  // Plateau chauffant et sa grille lumineuse.
+  const plateau = new THREE.Group();
+  plateau.add(new THREE.LineSegments(
+    new THREE.WireframeGeometry(new THREE.BoxGeometry(cote * 1.7, 0.08, cote * 1.7)),
+    ligne(0.5, 0x9eeaf5)
+  ));
+  const grillePlateau = new THREE.GridHelper(cote * 1.7, 8, 0x22d3ee, 0x155e6e);
+  grillePlateau.position.y = 0.05;
+  grillePlateau.material.transparent = true;
+  grillePlateau.material.opacity = 0.4;
+  plateau.add(grillePlateau);
+  plateau.position.y = 0.75;
+  machine.add(plateau);
 
-  buste.userData = { tete, noyauTete, noyauPoitrine };
-  return buste;
+  // Objet holographique : anneaux empilés, révélés un à un.
+  const couches = [];
+  const nbCouches = 26;
+  const hauteurCouche = 0.045;
+  for (let i = 0; i < nbCouches; i += 1) {
+    const t = i / (nbCouches - 1);
+    const rayon = 0.35 + Math.sin(t * Math.PI) * 0.3;
+    const anneau = new THREE.Mesh(
+      new THREE.TorusGeometry(rayon, 0.012, 3, 26),
+      new THREE.MeshBasicMaterial({ color: 0x14b8a6, transparent: true, opacity: 0.75 })
+    );
+    anneau.rotation.x = Math.PI / 2;
+    anneau.position.y = 0.8 + i * hauteurCouche;
+    anneau.visible = false;
+    machine.add(anneau);
+    couches.push({ mesh: anneau, rayon });
+  }
+
+  // Ondes de choc émises par la buse.
+  const ondes = [];
+  for (let i = 0; i < 3; i += 1) {
+    const onde = new THREE.Mesh(
+      new THREE.TorusGeometry(0.12, 0.008, 3, 24),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.5 })
+    );
+    onde.rotation.x = Math.PI / 2;
+    onde.visible = false;
+    machine.add(onde);
+    ondes.push({ mesh: onde, vie: 1 });
+  }
+
+  machine.userData = { portique, tete, buse, couches, ondes, hauteurCouche, nbCouches, plateau };
+  return machine;
 }
 
 /* --------------------------------------------------------------------------
-   3. Hero Banner : buste humain filaire, anneaux orbitaux autour de la tête
-   et des épaules, éclats géométriques, particules et grille au sol.
+   3. Hero Banner : imprimante 3D filaire interactive, objet imprimé en
+   temps réel couche par couche, ondes de choc, aura, anneaux et particules.
    -------------------------------------------------------------------------- */
 export function initHero3D(canvas) {
-  const base = creerScene(canvas, { camera: [0, 1.2, 16], cible: [0, 0.4, 0], fov: 38 });
+  const base = creerScene(canvas, { camera: [0, 2.2, 10.5], cible: [0, 1.1, 0], fov: 38 });
   if (!base) return null;
 
-  const buste = creerBuste(2.1);
-  base.groupe.add(buste);
+  const machine = creerImprimante3D();
+  base.groupe.add(machine);
 
-  // Anneaux orbitaux fins autour de la tête et des épaules.
+  // Aura énergétique pulsante.
+  const aura = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(2.2, 2),
+    new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.04, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  aura.position.y = 1.2;
+  base.groupe.add(aura);
+
+  // Anneaux orbitaux autour du châssis.
   const anneaux = [];
   for (let i = 0; i < 3; i += 1) {
     const anneau = new THREE.Mesh(
-      new THREE.TorusGeometry(2.1 + i * 0.55, 0.012, 4, 140),
-      new THREE.MeshBasicMaterial({ color: i % 2 ? 0x67e8f9 : 0x9eeaf5, transparent: true, opacity: 0.32 })
+      new THREE.TorusGeometry(2.4 + i * 0.5, 0.01, 3, 120),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? 0x67e8f9 : 0x9eeaf5, transparent: true, opacity: 0.28 })
     );
-    anneau.rotation.set(Math.PI * (0.3 + i * 0.16), i * 0.7, Math.PI * 0.08 * i);
-    anneau.position.y = 1.2 + i * 0.3;
+    anneau.rotation.set(0.9 + i * 0.5, i * 0.4, 0.2);
     base.groupe.add(anneau);
     anneaux.push(anneau);
   }
 
-  // Cubes, diamants et formes en fil de fer flottants.
+  // Cubes et diamants flottants.
   const eclats = [];
   const formes = [
-    () => new THREE.BoxGeometry(0.3, 0.3, 0.3),
-    () => new THREE.OctahedronGeometry(0.22, 0),
-    () => new THREE.TetrahedronGeometry(0.24),
-    () => new THREE.TorusGeometry(0.16, 0.03, 3, 8),
+    () => new THREE.BoxGeometry(0.22, 0.22, 0.22),
+    () => new THREE.OctahedronGeometry(0.16, 0),
+    () => new THREE.TetrahedronGeometry(0.18),
   ];
-  for (let i = 0; i < 7; i += 1) {
+  for (let i = 0; i < 6; i += 1) {
     const eclat = new THREE.LineSegments(
-      new THREE.WireframeGeometry(formes[i % formes.length]()),
+      new THREE.WireframeGeometry(formes[i % 3]()),
       new THREE.LineBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.5 })
     );
-    eclat.userData = { angle: (i / 7) * Math.PI * 2, rayon: 3.2 + (i % 3) * 0.7, vitesse: 0.04 + i * 0.008, hauteur: (i % 2 ? 1 : -1) * (0.8 + i * 0.2) };
+    eclat.userData = { angle: (i / 6) * Math.PI * 2, rayon: 2.6 + (i % 3) * 0.5, vitesse: 0.06 + i * 0.01, hauteur: 0.5 + (i % 3) * 0.7 };
     base.groupe.add(eclat);
     eclats.push(eclat);
   }
 
-  // Particules de poussière cyan.
-  const nombre = 260;
+  // Particules lumineuses qui s'élèvent.
+  const nombre = 220;
   const positions = new Float32Array(nombre * 3);
   for (let i = 0; i < nombre; i += 1) {
-    const a = Math.random() * Math.PI * 2;
-    const b = Math.acos(2 * Math.random() - 1);
-    const r = 3 + Math.random() * 5;
-    positions[i * 3] = Math.sin(b) * Math.cos(a) * r;
-    positions[i * 3 + 1] = Math.cos(b) * r * 0.7;
-    positions[i * 3 + 2] = Math.sin(b) * Math.sin(a) * r * 0.6;
+    positions[i * 3] = (Math.random() - 0.5) * 4;
+    positions[i * 3 + 1] = Math.random() * 3.4;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 4;
   }
-  const geoP = new THREE.BufferGeometry();
-  geoP.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  const particules = new THREE.Points(geoP, new THREE.PointsMaterial({ color: 0x67e8f9, size: 0.05, transparent: true, opacity: 0.7, depthWrite: false }));
+  const geoPart = new THREE.BufferGeometry();
+  const attrPart = new THREE.BufferAttribute(positions, 3);
+  geoPart.setAttribute("position", attrPart);
+  const particules = new THREE.Points(geoPart, new THREE.PointsMaterial({
+    color: 0x67e8f9, size: 0.045, transparent: true, opacity: 0.7, depthWrite: false,
+  }));
   base.groupe.add(particules);
 
-  // Grille au sol en perspective.
-  const sol = new THREE.GridHelper(60, 40, 0x155e6e, 0x0b2d38);
-  sol.position.y = -3.4;
+  // Grille au sol en perspective lumineuse.
+  const sol = new THREE.GridHelper(50, 36, 0x155e6e, 0x0b2d38);
   sol.material.transparent = true;
-  sol.material.opacity = 0.3;
+  sol.material.opacity = 0.28;
   base.groupe.add(sol);
 
-  // Éclairage de contour studio.
-  const contourGauche = new THREE.DirectionalLight(0x22d3ee, 1.6);
-  contourGauche.position.set(-8, 4, 6);
-  const contourDroit = new THREE.DirectionalLight(0x9eeaf5, 1.2);
-  contourDroit.position.set(8, 2, -4);
-  const contreJour = new THREE.DirectionalLight(0x0e7490, 1.4);
-  contreJour.position.set(0, -2, -8);
-  base.scene.add(contourGauche, contourDroit, contreJour);
+  // Éclairage de contour.
+  const contour1 = new THREE.DirectionalLight(0x22d3ee, 1.5);
+  contour1.position.set(-7, 5, 6);
+  const contour2 = new THREE.DirectionalLight(0x9eeaf5, 1.1);
+  contour2.position.set(7, 3, -5);
+  base.scene.add(contour1, contour2);
 
   const controle = creerControle3D(canvas, base, { sensibilite: 0.009, rappel: 6 });
+  const mondeBuse = new THREE.Vector3();
 
   base.definirAnimation(({ dt, temps, pointeur, defilement, lueur }) => {
-    // Sous 1024 px, la grille passe en une colonne : buste compact au-dessus du titre.
+    // Sous 1024 px, une colonne : machine compacte au-dessus du titre.
     const compact = window.innerWidth <= 1024 || base.camera.aspect < 1.15;
-    const demiLargeur = 16 * Math.tan((38 * Math.PI) / 360) * base.camera.aspect;
-    const busteX = compact ? 0 : demiLargeur * 0.42;
+    const demiLargeur = 12 * Math.tan((38 * Math.PI) / 360) * base.camera.aspect;
+    const machineX = compact ? 0 : demiLargeur * 0.42;
     const echelle = compact ? 0.62 : Math.min(1, Math.max(0.78, base.camera.aspect / 1.85));
     const { x: douxX, y: douxY, rotY, rotX, impulsion } = controle.avancer(dt, pointeur);
+    const u = machine.userData;
 
-    buste.position.set(busteX, compact ? 0.6 : 0.2, 0);
-    buste.scale.setScalar(echelle * (1 + impulsion * 0.05));
-    buste.rotation.y = temps * 0.15 + rotY + douxX * 0.4;
-    buste.rotation.x = rotX - douxY * 0.2;
+    machine.position.set(machineX, 0, 0);
+    machine.scale.setScalar(echelle * 1.15);
+    machine.rotation.y = rotY * 0.4 + douxX * 0.3;
+    machine.rotation.x = rotX * 0.15 - douxY * 0.08;
 
-    // La tête suit plus franchement le pointeur (effet de regard).
-    buste.userData.tete.rotation.y = douxX * 0.35;
-    buste.userData.tete.rotation.x = -douxY * 0.22;
+    // Impression en temps réel : la couche courante pilote la tête et l'objet.
+    const progression = (temps * 1.6) % u.nbCouches;
+    const couche = Math.floor(progression);
+    const angle = temps * 2.4;
+    const donnees = u.couches[Math.max(0, Math.min(u.nbCouches - 1, couche))];
+    u.couches.forEach((c, i) => {
+      c.mesh.visible = i <= couche;
+      if (i === couche) {
+        c.mesh.material.color.setHex(0x9eeaf5);
+        c.mesh.material.opacity = 0.95;
+      } else {
+        c.mesh.material.color.setHex(0x14b8a6);
+        c.mesh.material.opacity = 0.7;
+      }
+    });
+    u.tete.position.set(Math.cos(angle) * donnees.rayon, 0.8 + couche * u.hauteurCouche - u.portique.position.y, Math.sin(angle) * donnees.rayon);
+    u.portique.position.z = Math.sin(angle) * donnees.rayon * 0.6;
 
-    // Noyaux internes pulsants.
-    const pulsation = 1 + Math.sin(temps * 1.6) * 0.08 + impulsion * 0.2;
-    buste.userData.noyauTete.scale.setScalar(pulsation);
-    buste.userData.noyauPoitrine.scale.setScalar(pulsation * 1.05);
+    // Ondes de choc depuis la buse.
+    u.ondes.forEach((onde) => {
+      if (onde.vie < 1) {
+        onde.vie = Math.min(1, onde.vie + dt * 1.4);
+        onde.mesh.visible = true;
+        onde.mesh.position.copy(onde.position);
+        onde.mesh.scale.setScalar(1 + onde.vie * 9);
+        onde.mesh.material.opacity = (1 - onde.vie) * 0.5;
+      } else {
+        onde.mesh.visible = false;
+      }
+    });
+    const ondeLibre = u.ondes.find((onde) => onde.vie >= 1);
+    if (ondeLibre) {
+      u.buse.getWorldPosition(mondeBuse);
+      ondeLibre.position = mondeBuse.clone();
+      ondeLibre.vie = 0;
+    }
 
+    // Aura qui respire, anneaux et éclats en mouvement.
+    aura.scale.setScalar(1 + Math.sin(temps * 1.4) * 0.06 + impulsion * 0.1);
+    aura.material.opacity = 0.03 + Math.abs(Math.sin(temps * 1.1)) * 0.03;
+    aura.position.x = machineX;
     anneaux.forEach((anneau, i) => {
       anneau.rotation.z += dt * (0.08 + i * 0.05) * (1 + impulsion);
       anneau.rotation.y += dt * 0.04;
-      anneau.position.x = busteX;
+      anneau.position.x = machineX;
       anneau.scale.setScalar(echelle);
     });
-
     eclats.forEach((eclat) => {
       const d = eclat.userData;
       d.angle += dt * d.vitesse * (1 + impulsion * 2.5);
       eclat.position.set(
-        busteX + Math.cos(d.angle) * d.rayon * echelle,
+        machineX + Math.cos(d.angle) * d.rayon * echelle,
         d.hauteur * echelle + Math.sin(temps * 0.6 + d.angle) * 0.3,
         Math.sin(d.angle) * d.rayon * 0.5 * echelle
       );
@@ -766,12 +844,23 @@ export function initHero3D(canvas) {
       eclat.rotation.y += dt * 0.3;
     });
 
-    particules.rotation.y = temps * 0.03;
+    // Particules qui montent et se recyclent.
+    const arr = attrPart.array;
+    for (let i = 0; i < nombre; i += 1) {
+      arr[i * 3 + 1] += dt * (0.25 + (i % 5) * 0.06);
+      if (arr[i * 3 + 1] > 3.6) {
+        arr[i * 3 + 1] = 0;
+        arr[i * 3] = (Math.random() - 0.5) * 4;
+        arr[i * 3 + 2] = (Math.random() - 0.5) * 4;
+      }
+    }
+    attrPart.needsUpdate = true;
+
     base.camera.position.x = douxX * 2.2;
-    base.camera.position.y = 1.2 - douxY * 1.4;
-    base.camera.position.z = 16 - impulsion * 1.2;
-    base.camera.lookAt(0, compact ? 1.1 : 0.4, 0);
-    lueur.position.set(busteX + douxX * 4, 2.5 - douxY * 3, 6);
+    base.camera.position.y = 2.4 - douxY * 1.4;
+    base.camera.position.z = 10.5 - impulsion * 1.2;
+    base.camera.lookAt(0, compact ? 1.3 : 1.0, 0);
+    lueur.position.set(machineX + douxX * 4, 2.5 - douxY * 3, 6);
     lueur.intensity = 26 + impulsion * 22;
   });
   return base;
@@ -785,14 +874,41 @@ export function initContactDivider3D(canvas) {
   const base = creerScene(canvas, { camera: [0, 2.1, 22], cible: [0, 0, 0], fov: 20 });
   if (!base) return null;
 
-  const sol = new THREE.GridHelper(60, 40, 0x155e6e, 0x0b2d38);
-  sol.position.set(0, -2.5, -1);
-  sol.material.transparent = true;
-  sol.material.opacity = 0.24;
-  base.groupe.add(sol);
-
   const avion = creerAvionA380();
   base.groupe.add(avion);
+
+  // Nuages translucides qui dérivent lentement dans la bande.
+  const nuages = [];
+  for (let i = 0; i < 7; i += 1) {
+    const nuage = new THREE.Group();
+    const amas = 4 + (i % 3);
+    for (let j = 0; j < amas; j += 1) {
+      const boule = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.8 + ((i + j) % 4) * 0.25, 1),
+        new THREE.MeshBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.018, depthWrite: false })
+      );
+      boule.scale.y = 0.28;
+      boule.position.set((j - amas / 2) * 0.9, ((j % 2) - 0.5) * 0.18, ((j % 3) - 1) * 0.35);
+      nuage.add(boule);
+    }
+    // Poussière de points dans le nuage : une brume plutôt qu'un volume net.
+    const positionsNuage = new Float32Array(70 * 3);
+    for (let k = 0; k < 70; k += 1) {
+      positionsNuage[k * 3] = (Math.random() - 0.5) * 3.4;
+      positionsNuage[k * 3 + 1] = (Math.random() - 0.5) * 0.6;
+      positionsNuage[k * 3 + 2] = (Math.random() - 0.5) * 1.4;
+    }
+    const geoNuage = new THREE.BufferGeometry();
+    geoNuage.setAttribute("position", new THREE.BufferAttribute(positionsNuage, 3));
+    nuage.add(new THREE.Points(geoNuage, new THREE.PointsMaterial({
+      color: 0x9eeaf5, size: 0.06, transparent: true, opacity: 0.18, depthWrite: false,
+    })));
+    nuage.position.set((i - 3) * 5.5, -2 + (i % 3) * 1.3, -3 - (i % 4) * 1.5);
+    nuage.scale.setScalar(1 + (i % 3) * 0.45);
+    nuage.userData.vitesse = 0.25 + (i % 4) * 0.08;
+    base.groupe.add(nuage);
+    nuages.push(nuage);
+  }
 
   const nombre = 180;
   const positions = new Float32Array(nombre * 3);
@@ -822,14 +938,14 @@ export function initContactDivider3D(canvas) {
     const p = conteneur?.dataset.p ? Number(conteneur.dataset.p) : defilement;
     // Aller-retour autonome : l'appareil traverse la bande en boucle, avec un
     // léger décalage lié au défilement.
-    const cibleX = Math.sin(temps * 0.25) * demiLargeur * 0.38 + (Math.max(0, Math.min(1, p)) - 0.5) * demiLargeur * 0.2;
+    const cibleX = Math.sin(temps * 0.6) * demiLargeur * 0.5 + (Math.max(0, Math.min(1, p)) - 0.5) * demiLargeur * 0.2;
     posX += (cibleX - posX) * Math.min(1, (dt || 0.016) * 4);
 
     const { x: douxX, y: douxY, rotY, rotX, impulsion } = controle.avancer(dt, pointeur);
     const survol = pointeur.actif || controle.etat.glisse ? 1 : 0;
     // A380 filaire en vol : flotte en grand, roule, tangue et suit le pointeur.
     // Il se retourne doucement quand l'aller-retour repart dans l'autre sens.
-    const sens = Math.cos(temps * 0.25);
+    const sens = Math.cos(temps * 0.6);
     avion.userData.lacet = (avion.userData.lacet ?? -0.55) + ((sens >= 0 ? -0.55 : Math.PI - 0.55) - (avion.userData.lacet ?? -0.55)) * Math.min(1, (dt || 0.016) * 2.5);
     avion.position.set(posX + douxX * 1.2, 0.15 + Math.sin(temps * 0.9) * 0.45 - douxY * 0.4, 0.4 + survol * 0.5);
     avion.rotation.set(
@@ -844,6 +960,15 @@ export function initContactDivider3D(canvas) {
     avion.userData.anneaux.forEach((anneau, i) => {
       anneau.rotation.z += dt * (0.1 + i * 0.05);
       anneau.rotation.y += dt * 0.03;
+    });
+    avion.userData.flux.forEach((tube, i) => {
+      tube.material.opacity = 0.22 + Math.abs(Math.sin(temps * 1.2 + i)) * 0.22;
+    });
+    nuages.forEach((nuage, i) => {
+      nuage.position.x += dt * nuage.userData.vitesse;
+      if (nuage.position.x > demiLargeur * 0.62) nuage.position.x = -demiLargeur * 0.62;
+      nuage.position.y += Math.sin(temps * 0.3 + i) * dt * 0.06;
+      nuage.rotation.y += dt * 0.015;
     });
 
     const arr = attrFlux.array;
@@ -914,6 +1039,16 @@ function creerAvionA380() {
   };
   avion.add(creerAile(1), creerAile(-1));
 
+  // Winglets relevés aux extrémités des ailes.
+  for (const cote of [-1, 1]) {
+    const winglet = new THREE.LineSegments(
+      new THREE.WireframeGeometry(new THREE.BoxGeometry(0.3, 0.28, 0.03)),
+      ligne(0.45, BLANC)
+    );
+    winglet.position.set(-0.35, 0.16, cote * 2.3);
+    avion.add(winglet);
+  }
+
   // Quatre réacteurs sous les ailes.
   const reacteurs = [];
   for (const cote of [-1, 1]) {
@@ -929,9 +1064,36 @@ function creerAvionA380() {
       fan.rotation.y = Math.PI / 2;
       fan.position.x = 0.21;
       reacteur.add(fan);
+      // Turbine suggérée par une lueur bleu sarcelle.
+      const turbine = new THREE.Mesh(
+        new THREE.CircleGeometry(0.1, 12),
+        new THREE.MeshBasicMaterial({ color: 0x14b8a6, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      turbine.rotation.y = Math.PI / 2;
+      turbine.position.x = 0.2;
+      reacteur.add(turbine);
       reacteur.position.set(x, -0.42, cote * ecart);
       avion.add(reacteur);
       reacteurs.push(fan);
+    }
+  }
+
+  // Trajectoires de flux d'air au-dessus des ailes.
+  const flux = [];
+  for (const cote of [-1, 1]) {
+    for (let i = 0; i < 2; i += 1) {
+      const courbe = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.9, 0.05, cote * 0.6),
+        new THREE.Vector3(0.5, 0.14 + i * 0.07, cote * 1.6),
+        new THREE.Vector3(-0.2, 0.1 + i * 0.07, cote * 2.3),
+        new THREE.Vector3(-0.8, 0.02, cote * 1.4),
+      ]);
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(courbe, 30, 0.006, 3, false),
+        new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.35 })
+      );
+      avion.add(tube);
+      flux.push(tube);
     }
   }
 
@@ -970,7 +1132,7 @@ function creerAvionA380() {
     anneaux.push(anneau);
   }
 
-  avion.userData = { reacteurs, anneaux };
+  avion.userData = { reacteurs, anneaux, flux };
   return avion;
 }
 
@@ -1001,19 +1163,31 @@ function creerSupercar() {
   geoCarrosserie.translate(0, 0, -0.525);
   voiture.add(new THREE.LineSegments(new THREE.WireframeGeometry(geoCarrosserie), ligne(0.55)));
 
-  // Roues : pneus filaires et jantes néon.
+  // Roues : pneus filaires, jantes néon multi-branches.
   for (const x of [-1.3, 1.3]) {
     for (const z of [-0.55, 0.55]) {
       const roue = new THREE.Group();
       const pneu = new THREE.CylinderGeometry(0.36, 0.36, 0.24, 14);
       pneu.rotateX(Math.PI / 2);
       roue.add(new THREE.LineSegments(new THREE.WireframeGeometry(pneu), ligne(0.45)));
+      const coteJante = z > 0 ? 0.13 : -0.13;
       const jante = new THREE.Mesh(
         new THREE.TorusGeometry(0.2, 0.025, 3, 16),
         new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.8 })
       );
-      jante.position.z = z > 0 ? 0.13 : -0.13;
+      jante.position.z = coteJante;
       roue.add(jante);
+      for (let b = 0; b < 10; b += 1) {
+        const angle = (b / 10) * Math.PI * 2;
+        const rayon = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, 0, coteJante),
+            new THREE.Vector3(Math.cos(angle) * 0.19, Math.sin(angle) * 0.19, coteJante),
+          ]),
+          ligne(0.45)
+        );
+        roue.add(rayon);
+      }
       roue.position.set(x, 0.36, z);
       voiture.add(roue);
     }
@@ -1040,6 +1214,54 @@ function creerSupercar() {
       new THREE.MeshBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.45 })
     ));
   }
+
+  // Phares LED effilés à l'avant.
+  for (const cote of [-1, 1]) {
+    const phare = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.05, 0.26),
+      new THREE.MeshBasicMaterial({ color: 0xe8f6fb, transparent: true, opacity: 0.9 })
+    );
+    phare.position.set(1.98, 0.42, cote * 0.34);
+    voiture.add(phare);
+  }
+
+  // Calandre Singleframe large, à l'avant.
+  const calandre = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.62, 0.3),
+    new THREE.MeshBasicMaterial({ color: 0x67e8f9, wireframe: true, transparent: true, opacity: 0.5 })
+  );
+  calandre.position.set(2.04, 0.3, 0);
+  calandre.rotation.y = Math.PI / 2;
+  voiture.add(calandre);
+
+  // Sideblades caractéristiques sur les flancs.
+  for (const cote of [-1, 1]) {
+    const blade = new THREE.LineSegments(
+      new THREE.WireframeGeometry(new THREE.BoxGeometry(0.95, 0.16, 0.04)),
+      ligne(0.4)
+    );
+    blade.position.set(-0.5, 0.62, cote * 0.57);
+    voiture.add(blade);
+  }
+
+  // Diffuseur arrière à lames.
+  for (let i = 0; i < 4; i += 1) {
+    const lame = new THREE.LineSegments(
+      new THREE.WireframeGeometry(new THREE.BoxGeometry(0.22, 0.12, 0.03)),
+      ligne(0.4)
+    );
+    lame.position.set(-2.0, 0.2, (i - 1.5) * 0.24);
+    voiture.add(lame);
+  }
+
+  // Moteur V10 central suggéré par un noyau sarcelle translucide.
+  const moteur = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.24, 1),
+    new THREE.MeshBasicMaterial({ color: 0x14b8a6, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  moteur.position.set(-1.45, 0.55, 0);
+  voiture.add(moteur);
+  voiture.userData = { moteur };
 
   return voiture;
 }
@@ -1071,13 +1293,23 @@ function creerFormule1() {
   casque.position.set(-0.15, 0.24, 0);
   f1.add(casque);
 
-  // Aileron avant bas et large.
-  const aileronAv = new THREE.LineSegments(
-    new THREE.WireframeGeometry(new THREE.BoxGeometry(0.3, 0.04, 1.15)),
-    ligne(0.5)
-  );
-  aileronAv.position.set(1.45, 0.08, 0);
-  f1.add(aileronAv);
+  // Aileron avant multi-plans + dérives.
+  for (let i = 0; i < 3; i += 1) {
+    const plan = new THREE.LineSegments(
+      new THREE.WireframeGeometry(new THREE.BoxGeometry(0.26 + i * 0.03, 0.03, 1.0 + i * 0.12)),
+      ligne(0.5 - i * 0.08)
+    );
+    plan.position.set(1.42 + i * 0.06, 0.06 + i * 0.05, 0);
+    f1.add(plan);
+  }
+  for (const cote of [-1, 1]) {
+    const derive = new THREE.LineSegments(
+      new THREE.WireframeGeometry(new THREE.BoxGeometry(0.24, 0.12, 0.03)),
+      ligne(0.35)
+    );
+    derive.position.set(1.42, 0.1, cote * 0.56);
+    f1.add(derive);
+  }
 
   // Aileron arrière haut avec deux montants.
   const aileronAr = new THREE.LineSegments(
@@ -1120,6 +1352,15 @@ function creerFormule1() {
       );
       jante.position.z = cote * largeur * 0.5;
       roue.add(jante);
+      // Flancs du pneu slick.
+      for (const flanc of [-1, 1]) {
+        const cercle = new THREE.Mesh(
+          new THREE.TorusGeometry(rayon * 0.82, 0.008, 3, 14),
+          new THREE.MeshBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.4 })
+        );
+        cercle.position.z = flanc * largeur * 0.5;
+        roue.add(cercle);
+      }
       roue.position.set(x, rayon, cote * 0.62);
       f1.add(roue);
       roues.push(roue);
@@ -1130,10 +1371,32 @@ function creerFormule1() {
         0x67e8f9, 0.3
       );
       f1.add(suspension);
+      const suspension2 = creerLigne(
+        new THREE.Vector3(x * 0.8, -0.05, 0),
+        new THREE.Vector3(x, rayon * 0.7, cote * 0.62),
+        0x67e8f9, 0.22
+      );
+      f1.add(suspension2);
     }
   }
 
-  f1.userData = { casque, roues };
+  // Prise d'air moteur au-dessus du casque.
+  const prise = new THREE.LineSegments(
+    new THREE.WireframeGeometry(new THREE.BoxGeometry(0.34, 0.14, 0.2)),
+    ligne(0.4)
+  );
+  prise.position.set(-0.5, 0.28, 0);
+  f1.add(prise);
+
+  // Cœur turbo V6 suggéré par une lueur sarcelle à l'arrière.
+  const turbo = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.13, 1),
+    new THREE.MeshBasicMaterial({ color: 0x14b8a6, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  turbo.position.set(-1.35, 0.22, 0);
+  f1.add(turbo);
+
+  f1.userData = { casque, roues, turbo };
   return f1;
 }
 
@@ -1144,13 +1407,6 @@ export function initContact3D(canvas) {
   const voiture = creerSupercar();
   voiture.rotation.y = -0.62; // vue trois-quarts avant
   base.groupe.add(voiture);
-
-  // Grille au sol en perspective.
-  const sol = new THREE.GridHelper(44, 30, 0x155e6e, 0x0b2d38);
-  sol.position.y = -0.02;
-  sol.material.transparent = true;
-  sol.material.opacity = 0.3;
-  base.groupe.add(sol);
 
   // Particules flottantes.
   const nombre = 140;
@@ -1175,6 +1431,9 @@ export function initContact3D(canvas) {
     voiture.rotation.x = rotX - douxY * 0.15;
     voiture.position.y = 0.12 + Math.sin(temps * 0.8) * 0.04;
     voiture.scale.setScalar(1 + impulsion * 0.05);
+    // Le cœur V10 respire.
+    voiture.userData.moteur.scale.setScalar(1 + Math.sin(temps * 2.2) * 0.14);
+    voiture.userData.moteur.material.opacity = 0.35 + Math.abs(Math.sin(temps * 1.8)) * 0.25;
     particules.rotation.y = temps * 0.05;
     base.camera.position.x = douxX * 1.2;
     base.camera.position.y = 1.5 - douxY * 0.8;
