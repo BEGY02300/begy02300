@@ -858,13 +858,135 @@ export function initContactDivider3D(canvas) {
    5. Contact : motif orbital géodésique dans la carte Comptes, manipulable
    au glisser-déposer et réactif au survol et au clic.
    -------------------------------------------------------------------------- */
+/* Panneau de texte généré à la volée (canvas 2D → texture) : aucun fichier
+   d'image externe, utilisé pour les écrans / logos du masque cyberpunk. */
+function creerPanneauTexte(texte, couleur = "#22d3ee", largeur = 256) {
+  const canvasTexte = document.createElement("canvas");
+  canvasTexte.width = largeur;
+  canvasTexte.height = 64;
+  const ctx = canvasTexte.getContext("2d");
+  if (!ctx) return null;
+  ctx.clearRect(0, 0, largeur, 64);
+  ctx.font = "bold 26px 'JetBrains Mono', monospace";
+  ctx.fillStyle = couleur;
+  ctx.textBaseline = "middle";
+  ctx.fillText(texte, 12, 32);
+  ctx.globalAlpha = 0.45;
+  ctx.strokeStyle = couleur;
+  ctx.strokeRect(3, 3, largeur - 6, 58);
+  const texture = new THREE.CanvasTexture(canvasTexte);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(1.5, 0.375),
+    new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+  );
+}
+
+/* Masque horrifique cyberpunk : crâne filaire, orbites creuses aux pupilles
+   néon, mâchoire dentée, câbles lumineux et panneaux de texte flottants. */
+function creerMasqueCyberpunk(rayon = 1) {
+  const groupe = new THREE.Group();
+
+  const geoCrane = new THREE.IcosahedronGeometry(rayon, 1);
+  groupe.add(new THREE.LineSegments(
+    new THREE.WireframeGeometry(geoCrane),
+    new THREE.LineBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.5 })
+  ));
+  groupe.add(new THREE.Mesh(
+    geoCrane,
+    new THREE.MeshStandardMaterial({ color: 0x081722, transparent: true, opacity: 0.72, flatShading: true, roughness: 0.92, metalness: 0.05 })
+  ));
+
+  // Mâchoire ouverte.
+  const geoMacho = new THREE.ConeGeometry(rayon * 0.55, rayon * 0.8, 5);
+  const machoire = new THREE.LineSegments(
+    new THREE.WireframeGeometry(geoMacho),
+    new THREE.LineBasicMaterial({ color: 0x9eeaf5, transparent: true, opacity: 0.38 })
+  );
+  machoire.position.y = -rayon * 0.9;
+  machoire.rotation.x = Math.PI;
+  machoire.material.opacity = 0.5;
+  groupe.add(machoire);
+
+  // Orbites creuses + pupilles néon.
+  const pupilles = [];
+  for (const cote of [-1, 1]) {
+    const orbite = new THREE.Mesh(
+      new THREE.SphereGeometry(rayon * 0.2, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0x12030a })
+    );
+    orbite.position.set(cote * rayon * 0.32, rayon * 0.12, rayon * 0.84);
+    const pupille = new THREE.Mesh(
+      new THREE.SphereGeometry(rayon * 0.065, 6, 4),
+      new THREE.MeshBasicMaterial({ color: 0xff2d6f })
+    );
+    pupille.position.set(cote * rayon * 0.3, rayon * 0.1, rayon * 0.99);
+    groupe.add(orbite, pupille);
+    pupilles.push(pupille);
+  }
+
+  // Bouche béante + dents.
+  const bouche = new THREE.Mesh(
+    new THREE.BoxGeometry(rayon * 0.5, rayon * 0.2, rayon * 0.08),
+    new THREE.MeshBasicMaterial({ color: 0x05010a })
+  );
+  bouche.position.set(0, -rayon * 0.42, rayon * 0.88);
+  groupe.add(bouche);
+  for (let i = 0; i < 6; i += 1) {
+    const dent = new THREE.Mesh(
+      new THREE.ConeGeometry(rayon * 0.028, rayon * 0.1, 3),
+      new THREE.MeshBasicMaterial({ color: 0xd8eef5 })
+    );
+    dent.position.set((i / 5 - 0.5) * rayon * 0.44, -rayon * 0.42 + (i % 2 ? -1 : 1) * rayon * 0.08, rayon * 0.93);
+    dent.rotation.x = i % 2 ? 0 : Math.PI;
+    groupe.add(dent);
+  }
+
+  // Câbles néon sortant du crâne.
+  const cables = [];
+  const couleursCables = [0x22d3ee, 0xff2d6f, 0x8b5cf6];
+  for (let i = 0; i < 5; i += 1) {
+    const angle = (i / 5) * Math.PI * 2;
+    const points = [
+      new THREE.Vector3(Math.cos(angle) * rayon * 0.8, rayon * 0.5, Math.sin(angle) * rayon * 0.3),
+      new THREE.Vector3(Math.cos(angle) * rayon * 1.5, rayon * 0.95 + i * 0.1, Math.sin(angle) * rayon * 0.7),
+      new THREE.Vector3(Math.cos(angle) * rayon * 2.1, rayon * 0.3 + i * 0.15, Math.sin(angle) * rayon * 1.1),
+    ];
+    const cable = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 16, rayon * 0.012, 4, false),
+      new THREE.MeshBasicMaterial({ color: couleursCables[i % 3], transparent: true, opacity: 0.7 })
+    );
+    groupe.add(cable);
+    cables.push(cable);
+  }
+
+  // Panneaux de texte / logos flottants.
+  const panneaux = [];
+  const textes = [["SYS.ERR", "#ff2d6f"], ["BEGY02300", "#22d3ee"], ["0xDEAD", "#ff4d4d"], ["NEURAL.LINK", "#8b5cf6"]];
+  textes.forEach(([texte, couleur], i) => {
+    const panneau = creerPanneauTexte(texte, couleur);
+    if (!panneau) return;
+    panneau.userData = { angle: (i / textes.length) * Math.PI * 2 + 0.6, rayon: rayon * 2.3, hauteur: (i % 2 ? 1 : -1) * rayon * 0.8 };
+    groupe.add(panneau);
+    panneaux.push(panneau);
+  });
+
+  groupe.userData = { cables, panneaux, pupilles };
+  return groupe;
+}
+
 export function initContact3D(canvas) {
   const base = creerScene(canvas, { camera: [0, 1.9, 10.6], cible: [0, 0.35, 0], fov: 36 });
   if (!base) return null;
 
-  const motif = creerMotifOrbital(2.0, { anneaux: 3, particules: 220, eclats: 5 });
-  motif.position.y = 0.4;
+  const motif = creerMotifOrbital(1.6, { anneaux: 2, particules: 160, eclats: 3 });
+  motif.position.y = -0.3;
   base.groupe.add(motif);
+
+  // Visage horrifique cyberpunk en arrière-plan, derrière le motif.
+  const masque = creerMasqueCyberpunk(2.4);
+  masque.position.set(0, 1.2, -2.6);
+  base.groupe.add(masque);
 
   // Sol technique en perspective : ancre le motif sans l'enfermer.
   const sol = new THREE.GridHelper(54, 36, 0x155e6e, 0x0b2d38);
@@ -881,8 +1003,29 @@ export function initContact3D(canvas) {
     motif.userData.animer(dt, temps, 0.5 + defilement * 0.8 + survol * 1.2 + impulsion * 3);
     motif.rotation.y = Math.sin(temps * 0.25) * 0.18 + rotY + douxX * 0.55;
     motif.rotation.x = rotX - douxY * 0.35;
-    motif.position.y = 0.4 + Math.sin(temps * 0.6) * 0.12;
+    motif.position.y = -0.3 + Math.sin(temps * 0.6) * 0.12;
     motif.scale.setScalar(1 + impulsion * 0.08);
+
+    // Masque d'arrière-plan : respiration lente, câbles qui ondulent,
+    // pupilles clignotantes et panneaux qui font face au visiteur.
+    masque.rotation.y = Math.sin(temps * 0.18) * 0.2 + douxX * 0.15;
+    masque.rotation.x = Math.sin(temps * 0.24) * 0.05 - douxY * 0.1;
+    masque.position.y = 1.2 + Math.sin(temps * 0.35) * 0.08;
+    masque.userData.pupilles.forEach((pupille, i) => {
+      pupille.scale.setScalar(1 + Math.abs(Math.sin(temps * 2.4 + i * 1.7)) * 0.45);
+      pupille.material.color.setHex(Math.sin(temps * 0.7 + i) > 0.6 ? 0x22d3ee : 0xff2d6f);
+    });
+    masque.userData.cables.forEach((cable, i) => {
+      cable.rotation.y = Math.sin(temps * 0.4 + i) * 0.12;
+    });
+    masque.userData.panneaux.forEach((panneau, i) => {
+      const d = panneau.userData;
+      const angle = d.angle + temps * 0.12;
+      panneau.position.set(Math.cos(angle) * d.rayon, d.hauteur + Math.sin(temps * 0.5 + i) * 0.2, Math.sin(angle) * d.rayon * 0.5 - 1);
+      panneau.lookAt(base.camera.position);
+      panneau.material.opacity = 0.5 + Math.abs(Math.sin(temps * 1.1 + i)) * 0.4;
+    });
+
     base.camera.position.x = douxX * 1.4;
     base.camera.position.y = 1.9 - douxY * 0.9;
     base.camera.position.z = 10.6 - impulsion * 0.9;
