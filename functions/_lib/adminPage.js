@@ -390,11 +390,15 @@ button:disabled { opacity:.55; cursor:default; filter:none; }
 .competence-list li:last-child { border-bottom:0; }
 .competence-count { font-family:var(--font-mono); font-size:11px; color:var(--accent); }
 
-.appearance-preview {
-  display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+.appearance-preview {  display:flex; align-items:center; gap:14px; flex-wrap:wrap;
   margin-top:14px; padding:14px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface);
 }
 .appearance-swatch { width:44px; height:44px; border-radius:12px; border:2px solid var(--line-strong); flex:none; }
+
+/* Choix d'image : champ libre + aperçu (galerie proposée en liste). */
+.image-field { display:flex; align-items:center; gap:10px; }
+.image-field input { flex:1; min-width:0; }
+.image-field img { flex:none; object-fit:contain; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
 
 .integration-list { display:grid; gap:0; margin:0; }
 .integration-list div { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
@@ -1100,15 +1104,22 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 </div>
 <div>
 <label for="seo-favicon">Icône du site (favicon)</label>
-<input id="seo-favicon" name="favicon" type="text" placeholder="/assets/favicon.svg">
-<p class="field-help">Chemin /assets/… ou image de la galerie (/api/gallery/…).</p>
+<div class="image-field">
+<input id="seo-favicon" name="favicon" type="text" list="images-disponibles" placeholder="auto">
+<img id="seo-favicon-apercu" alt="" width="34" height="34">
+</div>
+<p class="field-help">« auto » = icône du site. Sinon : image de la galerie ou fichier /assets/… (liste proposée, saisie libre possible).</p>
 </div>
 <div>
 <label for="seo-og">Image de partage (OpenGraph)</label>
-<input id="seo-og" name="og" type="text" placeholder="/assets/og.png">
-<p class="field-help">Affichée lors d'un partage (1200 × 630 conseillé).</p>
+<div class="image-field">
+<input id="seo-og" name="og" type="text" list="images-disponibles" placeholder="auto">
+<img id="seo-og-apercu" alt="" width="80" height="42">
+</div>
+<p class="field-help">« auto » = image actuelle du site. Galerie ou /assets/… au choix (1200 × 630 conseillé).</p>
 </div>
 </div>
+<datalist id="images-disponibles"></datalist>
 <p class="small">Indexation : <a href="/sitemap.xml" target="_blank" rel="noopener">sitemap.xml</a> · <a href="/robots.txt" target="_blank" rel="noopener">robots.txt</a> (générés automatiquement).</p>
 <div class="form-actions"><button type="submit" class="primary" id="identite-save">Enregistrer l'identité</button></div>
 </form>
@@ -2329,6 +2340,38 @@ function fillIdentite(seo) {
   form.elements.canonical.value = seo.canonical || "";
   form.elements.favicon.value = seo.favicon || "";
   form.elements.og.value = seo.og || "";
+  apercuImage("seo-favicon");
+  apercuImage("seo-og");
+}
+
+/* Images du site : valeurs par défaut, propositions de la galerie et aperçu
+   en direct. Le champ reste libre : on peut écrire un chemin à la main. */
+const IMAGES_DEFAUT = { "seo-favicon": "/assets/favicon.svg", "seo-og": "/assets/og.png" };
+function imagesDisponibles() {
+  const liste = $("images-disponibles");
+  if (!liste) return;
+  liste.textContent = "";
+  for (const valeur of ["auto", "/assets/favicon.svg", "/assets/og.png"]) {
+    const option = document.createElement("option");
+    option.value = valeur;
+    liste.appendChild(option);
+  }
+  for (const img of galleryState || []) {
+    const option = document.createElement("option");
+    option.value = "/api/gallery/" + img.id;
+    option.label = (img.caption || img.id) + (img.visibility === "private" ? " (privée)" : "");
+    liste.appendChild(option);
+  }
+}
+function apercuImage(champ) {
+  const input = $(champ);
+  const img = $(champ + "-apercu");
+  if (!input || !img) return;
+  const valeur = input.value.trim();
+  img.src = !valeur || valeur === "auto" ? IMAGES_DEFAUT[champ] : valeur;
+}
+for (const champ of ["seo-favicon", "seo-og"]) {
+  $(champ)?.addEventListener("input", () => apercuImage(champ));
 }
 $("identite-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -2337,6 +2380,10 @@ $("identite-form").addEventListener("submit", async (event) => {
   button.disabled = true;
   const oldLabel = button.textContent;
   button.textContent = "Enregistrement…";
+  const choix = (valeur) => {
+    const texte = valeur.trim();
+    return texte === "auto" ? "" : texte;
+  };
   try {
     const saved = await api("/api/admin/identite", {
       method: "PUT",
@@ -2345,8 +2392,8 @@ $("identite-form").addEventListener("submit", async (event) => {
         description: form.elements.description.value,
         alt: form.elements.alt.value,
         canonical: form.elements.canonical.value,
-        favicon: form.elements.favicon.value,
-        og: form.elements.og.value,
+        favicon: choix(form.elements.favicon.value),
+        og: choix(form.elements.og.value),
       }),
     });
     fillIdentite(saved);
@@ -2429,6 +2476,7 @@ async function loadAll() {
     : { categories: [], skills: [], error: skillsRes.error };
   populateClassSelects();
   populateAddGallerySelect();
+  imagesDisponibles();
   updateAddImagePreview();
   renderAccounts(accounts.accounts || []);
   renderAccountPreview();
