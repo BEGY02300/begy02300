@@ -476,6 +476,16 @@ ol.top b { font-variant-numeric: tabular-nums; }
     else if (e.key === " " && !/^(A|BUTTON|INPUT|TEXTAREA|SELECT)$/.test(tag)) { e.preventDefault(); go(current + 1); }
   });
 
+  // Piloté depuis la page parente (même origine) : les flèches marchent sans
+  // avoir cliqué dans le cadre.
+  window.addEventListener("message", function (e) {
+    if (e.origin !== location.origin) return;
+    var d = e.data || {};
+    if (d.type !== "wrapped:key") return;
+    if (d.key === "ArrowRight") go(current + 1);
+    else if (d.key === "ArrowLeft") go(current - 1);
+  });
+
   // Glissement tactile horizontal (vertical = défilement du contenu).
   var depart = null;
   stage.addEventListener("pointerdown", function (e) {

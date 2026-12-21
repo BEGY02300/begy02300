@@ -2141,6 +2141,23 @@ function initWrappedFrame() {
     if (href && href !== "about:blank") terminer();
   });
   setTimeout(terminer, 8000);
+
+  // Flèches sans cliquer : dès que la section Wrapped est à l'écran, les
+  // flèches gauche/droite sont transmises à l'iframe (même origine).
+  let visible = false;
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(([entree]) => { visible = entree.isIntersecting; }, { threshold: 0.35 }).observe(frame);
+  } else {
+    visible = true;
+  }
+  document.addEventListener("keydown", (evenement) => {
+    if (!visible || evenement.altKey || evenement.ctrlKey || evenement.metaKey) return;
+    if (evenement.key !== "ArrowLeft" && evenement.key !== "ArrowRight") return;
+    const actif = document.activeElement;
+    if (actif && (/^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName) || actif.closest?.("dialog"))) return;
+    evenement.preventDefault();
+    iframe.contentWindow?.postMessage({ type: "wrapped:key", key: evenement.key }, location.origin);
+  });
 }
 
 /* -------------------------------------------------------------------------
