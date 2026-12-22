@@ -7,6 +7,7 @@
 
 export const COULEURS_PLATEFORMES = {
   github: "#e8f6fb",
+  gitlab: "#fc6d26",
   youtube: "#ff0033",
   discord: "#5865f2",
   playstation: "#0070d1",
