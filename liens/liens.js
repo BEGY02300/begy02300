@@ -189,6 +189,36 @@ function initTheme() {
 }
 
 initTheme();
+
+/* Apparence réglée dans le dashboard : accent du site et icône de l'onglet,
+   appliqués ici comme sur l'accueil (la page /liens/ n'utilise pas site.js). */
+async function initApparence() {
+  let status = null;
+  try {
+    const reponse = await fetch("/api/public/status", { headers: { Accept: "application/json" } });
+    if (reponse.ok) status = await reponse.json();
+  } catch { /* réglages indisponibles : valeurs du CSS conservées */ }
+  const accent = status?.appearance?.accent;
+  const theme = status?.appearance?.theme;
+  let choisi = null;
+  try { choisi = localStorage.getItem("begy-theme"); } catch { /* stockage indisponible */ }
+  if ((theme === "light" || theme === "dark") && !choisi) document.documentElement.setAttribute("data-theme", theme);
+  const couleur = /^#[0-9a-f]{6}$/i.test(accent || "") ? accent : null;
+  if (couleur) document.documentElement.style.setProperty("--accent-raw", couleur);
+  if (status?.seo?.favicon) return;
+  const effective = couleur || "#22d3ee";
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    + '<rect width="64" height="64" rx="16" fill="#050b14"/>'
+    + '<path d="M17 50 32 14l15 36" fill="none" stroke="' + effective + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<path d="M25 37h14" stroke="' + effective + '" stroke-width="5" stroke-linecap="round"/></svg>';
+  const icone = document.head.querySelector('link[rel="icon"]');
+  if (icone) {
+    icone.setAttribute("type", "image/svg+xml");
+    icone.setAttribute("href", "data:image/svg+xml," + encodeURIComponent(svg));
+  }
+}
+initApparence();
+
 initNavGlider(document.querySelector(".main-nav"));
 initFond3D(document.getElementById("fond-3d"));
 start();
