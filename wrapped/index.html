@@ -415,6 +415,36 @@ ol.top b { font-variant-numeric: tabular-nums; }
     document.body.style.setProperty("--a2", p[1]);
   }
 
+  // Mélange deux couleurs hex (part de la seconde, 0 à 1).
+  function melange(hexA, hexB, part) {
+    var a = parseInt(hexA.slice(1), 16);
+    var b = parseInt(hexB.slice(1), 16);
+    var canaux = [16, 8, 0].map(function (decalage) {
+      var va = (a >> decalage) & 255;
+      var vb = (b >> decalage) & 255;
+      return Math.round(va * (1 - part) + vb * part);
+    });
+    return "#" + canaux.map(function (v) { return (v < 16 ? "0" : "") + v.toString(16); }).join("");
+  }
+
+  // Couleur du site parent : l'accent effectif (saison comprise) colore le
+  // Wrapped comme /liens, au lieu de rester sur le cyan d'origine. La couleur
+  // secondaire de chaque slide est ramenée dans la même famille. Repli sur
+  // les palettes d'origine si l'API est indisponible.
+  fetch("/api/public/status", { headers: { Accept: "application/json" } })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (status) {
+      var look = (status && status.appearance) || {};
+      var accent = look.accentEffectif || look.accent;
+      if (!/^#[0-9a-f]{6}$/i.test(accent || "")) return;
+      document.documentElement.style.setProperty("--accent", accent);
+      if (look.saison && look.saison.id) document.documentElement.setAttribute("data-saison", look.saison.id);
+      for (var i = 0; i < PALETTES.length; i++) PALETTES[i] = [accent, melange(accent, PALETTES[i][1], 0.3)];
+      reglerPalette(current >= 0 ? current : 0);
+      document.dispatchEvent(new CustomEvent("wrapped:accent", { detail: { accent: accent } }));
+    })
+    .catch(function () { /* API indisponible : palettes d'origine */ });
+
   function animerCompteurs(slide) {
     if (!slide) return;
     slide.querySelectorAll(".big, .stat .v").forEach(function (node) {
@@ -567,8 +597,9 @@ ol.top b { font-variant-numeric: tabular-nums; }
     var groupe = new THREE.Group();
     scene.add(groupe);
 
-    var couleur1 = new THREE.Color("#22d3ee");
-    var couleur2 = new THREE.Color("#58a6ff");
+    var paletteInitiale = PALETTES[current >= 0 ? current % PALETTES.length : 0];
+    var couleur1 = new THREE.Color(paletteInitiale[0]);
+    var couleur2 = new THREE.Color(paletteInitiale[1]);
     var cible1 = couleur1.clone();
     var cible2 = couleur2.clone();
 
@@ -636,6 +667,11 @@ ol.top b { font-variant-numeric: tabular-nums; }
     document.addEventListener("wrapped:slide", function (e) {
       cibleRotation = e.detail.index * 0.55;
       var p = PALETTES[e.detail.index % PALETTES.length];
+      cible1.set(p[0]);
+      cible2.set(p[1]);
+    });
+    document.addEventListener("wrapped:accent", function () {
+      var p = PALETTES[current >= 0 ? current % PALETTES.length : 0];
       cible1.set(p[0]);
       cible2.set(p[1]);
     });
