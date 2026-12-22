@@ -169,11 +169,13 @@ async function initApparence() {
     const reponse = await fetch("/api/public/status", { headers: { Accept: "application/json" } });
     if (reponse.ok) status = await reponse.json();
   } catch { /* réglages indisponibles : valeurs du CSS conservées */ }
-  const accent = status?.appearance?.accent;
+  const accent = status?.appearance?.accentEffectif || status?.appearance?.accent;
   const theme = status?.appearance?.theme;
+  const saison = status?.appearance?.saison;
   let choisi = null;
   try { choisi = localStorage.getItem("begy-theme"); } catch { /* stockage indisponible */ }
   if ((theme === "light" || theme === "dark") && !choisi) document.documentElement.setAttribute("data-theme", theme);
+  if (saison?.id) document.documentElement.setAttribute("data-saison", String(saison.id));
   const couleur = /^#[0-9a-f]{6}$/i.test(accent || "") ? accent : null;
   if (couleur) document.documentElement.style.setProperty("--accent-raw", couleur);
   if (status?.seo?.favicon) return;

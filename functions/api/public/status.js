@@ -2,6 +2,7 @@
 // Le profil stocké prime sur les valeurs par défaut de profile.js côté site ;
 // les champs vides retombent sur ces défauts (jamais de texte inventé ici).
 import { jsonResponse } from "../../_lib/util.js";
+import { resoudreSaison } from "../../_lib/saisons.js";
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -9,17 +10,22 @@ export async function onRequest(context) {
   const empty = {
     text: null,
     profile: { name: null, slogan: null, location: null },
-    appearance: { accent: null, theme: null },
+    appearance: { accent: null, theme: null, accentEffectif: null, saison: null, saisonForcee: "auto" },
     seo: { title: null, description: null, alt: null, canonical: null, favicon: null, og: null },
   };
   if (!env.DB) return jsonResponse(empty);
   try {
     const { results } = await env.DB.prepare(
-      "SELECT key, value FROM settings WHERE key IN ('status_text', 'profile_name', 'profile_slogan', 'profile_location', 'appearance_accent', 'appearance_theme', 'seo_title', 'seo_description', 'seo_alt', 'seo_canonical', 'image_favicon', 'image_og')"
+      "SELECT key, value FROM settings WHERE key IN ('status_text', 'profile_name', 'profile_slogan', 'profile_location', 'appearance_accent', 'appearance_theme', 'appearance_saison', 'seo_title', 'seo_description', 'seo_alt', 'seo_canonical', 'image_favicon', 'image_og')"
     ).all();
     const map = {};
     for (const row of results || []) map[row.key] = row.value;
     const clean = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+    const accent = /^#[0-9a-f]{6}$/i.test(map.appearance_accent || "") ? map.appearance_accent : null;
+    const saisonForcee = String(map.appearance_saison || "").trim().toLowerCase() || "auto";
+    // Thème saisonnier : période couverte par la date du jour, ou saison
+    // forcée depuis le dashboard. Son accent prime sur l'accent de base.
+    const saison = resoudreSaison(saisonForcee);
     return jsonResponse(
       {
         text: clean(map.status_text),
@@ -29,8 +35,21 @@ export async function onRequest(context) {
           location: clean(map.profile_location),
         },
         appearance: {
-          accent: /^#[0-9a-f]{6}$/i.test(map.appearance_accent || "") ? map.appearance_accent : null,
+          accent,
           theme: ["dark", "light"].includes(map.appearance_theme) ? map.appearance_theme : null,
+          accentEffectif: saison ? saison.accent : accent,
+          saison: saison
+            ? {
+                id: saison.id,
+                nom: saison.nom,
+                discipline: saison.discipline,
+                accent: saison.accent,
+                evenement: saison.evenement,
+                ambiance: saison.ambiance,
+                forcee: saisonForcee === saison.id,
+              }
+            : null,
+          saisonForcee,
         },
         seo: {
           title: clean(map.seo_title),

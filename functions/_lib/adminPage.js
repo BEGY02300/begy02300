@@ -1,6 +1,7 @@
 // Page du dashboard privé, servie uniquement sur le chemin secret (ADMIN_PATH).
 // Aucun secret n'est contenu ici : ni le chemin, ni les jetons (ils arrivent
 // par l'API après authentification passkey).
+import { SAISONS } from "./saisons.js";
 
 export function renderAdminPage(nonce, turnstileSiteKey = "") {
   return `<!doctype html>
@@ -1070,6 +1071,18 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 <label for="appearance-theme">Thème par défaut</label>
 <select id="appearance-theme" name="theme"><option value="dark">Sombre (recommandé)</option><option value="light">Clair</option></select>
 <p class="field-help">S'applique aux visiteurs sans choix explicite ; leur choix reste prioritaire.</p>
+</div>
+<div>
+<label for="appearance-saison">Thème saisonnier</label>
+<select id="appearance-saison" name="saison">
+<option value="auto" data-accent="">Automatique (selon les dates du jour)</option>
+${SAISONS.map((saison) => {
+  const jm = ([mois, jour]) => String(jour).padStart(2, "0") + "/" + String(mois).padStart(2, "0");
+  return `<option value="${saison.id}" data-accent="${saison.accent}" data-nom="${saison.nom} · ${saison.evenement}">${saison.nom} · ${saison.discipline} (${jm(saison.debut)} – ${jm(saison.fin)})</option>`;
+}).join("\n")}
+<option value="aucune" data-accent="">Aucun thème saisonnier</option>
+</select>
+<p class="field-help">« Auto » = le championnat en cours le plus proche de son événement phare ; forcer garde le thème toute l'année (couleur d'accent comprise).</p>
 </div>
 </div>
 <div class="appearance-preview">
@@ -2297,6 +2310,7 @@ function fillAppearance(appearance) {
   if (!form || !appearance) return;
   form.elements.accent.value = appearance.accent || "#22d3ee";
   form.elements.theme.value = appearance.theme === "light" ? "light" : "dark";
+  if (form.elements.saison) form.elements.saison.value = appearance.saison || "auto";
   updateAppearancePreview();
 }
 function updateAppearancePreview() {
@@ -2304,8 +2318,15 @@ function updateAppearancePreview() {
   const swatch = $("appearance-swatch");
   const label = $("appearance-preview-text");
   if (!form || !swatch) return;
-  swatch.style.background = form.elements.accent.value;
-  if (label) label.textContent = (form.elements.theme.value === "light" ? "thème clair" : "thème sombre") + " · accent " + form.elements.accent.value;
+  const saison = form.elements.saison?.value || "auto";
+  const option = form.elements.saison?.selectedOptions?.[0];
+  const accentSaison = saison !== "auto" && saison !== "aucune" ? option?.dataset.accent : "";
+  const accent = accentSaison || form.elements.accent.value;
+  swatch.style.background = accent;
+  if (label) {
+    const saisonTexte = saison === "auto" ? "saison auto" : saison === "aucune" ? "sans saison" : option?.dataset.nom || saison;
+    label.textContent = (form.elements.theme.value === "light" ? "thème clair" : "thème sombre") + " · " + saisonTexte + " · accent " + accent;
+  }
 }
 $("appearance-form").addEventListener("input", updateAppearancePreview);
 $("appearance-form").addEventListener("submit", async (event) => {
@@ -2318,7 +2339,7 @@ $("appearance-form").addEventListener("submit", async (event) => {
   try {
     const saved = await api("/api/admin/appearance", {
       method: "PUT",
-      body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value }),
+      body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value, saison: form.elements.saison?.value || "auto" }),
     });
     fillAppearance(saved);
     showMsg("Apparence enregistrée (visible sur le site en moins d'une minute).");

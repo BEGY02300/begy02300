@@ -8,6 +8,7 @@ import { MAX_GALLERY_IMAGES } from "./gallery.js";
 import { readPresenceSettings, DEFAULT_DISCORD_ID } from "./presence.js";
 import { parseLinks, parseTags, validateProject } from "./showcase.js";
 import { isSkillCategoryId, slugifySkillCategory, validateSkill, validateSkillCategory } from "./skills.js";
+import { estSaisonConnue } from "./saisons.js";
 import { randomToken } from "./util.js";
 
 export const BACKUP_FORMAT = "begy-dashboard-backup";
@@ -22,6 +23,7 @@ export const BACKUP_SETTING_KEYS = [
   "profile_location",
   "appearance_accent",
   "appearance_theme",
+  "appearance_saison",
   "status_text",
   "presence_enabled",
   "presence_show_game",
@@ -205,6 +207,7 @@ export function assembleBackupDocument(data = {}, { exportedAt = new Date().toIS
       appearance: {
         accent: /^#[0-9a-f]{6}$/i.test(accentRaw) ? accentRaw : "#22d3ee",
         theme: settingsMap.appearance_theme === "light" ? "light" : "dark",
+        saison: estSaisonConnue(settingsMap.appearance_saison) ? String(settingsMap.appearance_saison).trim().toLowerCase() : "auto",
       },
       status: { text: String(settingsMap.status_text || "").trim().slice(0, 140) },
       presence,
@@ -573,7 +576,9 @@ export function normalizeBackupDocument(input, { validateAccount } = {}) {
     if (!/^#[0-9a-f]{6}$/.test(accent)) fail("settings.appearance.accent : couleur #rrggbb attendue");
     const theme = raw.appearance.theme;
     if (theme !== "dark" && theme !== "light") fail("settings.appearance.theme : dark ou light attendu");
-    const appearance = { accent, theme };
+    const saisonBrute = raw.appearance.saison === undefined ? "auto" : raw.appearance.saison;
+    if (!estSaisonConnue(saisonBrute)) fail("settings.appearance.saison : auto, aucune ou une saison connue attendu");
+    const appearance = { accent, theme, saison: String(saisonBrute).trim().toLowerCase() };
 
     const status = { text: textField(raw.status, "text", 140, "settings.status") };
 
@@ -718,6 +723,7 @@ export function flattenBackupSettings(settings) {
     profile_location: s.profile?.location || "",
     appearance_accent: s.appearance?.accent || "#22d3ee",
     appearance_theme: s.appearance?.theme === "light" ? "light" : "dark",
+    appearance_saison: estSaisonConnue(s.appearance?.saison) ? String(s.appearance.saison).trim().toLowerCase() : "auto",
     status_text: s.status?.text || "",
     presence_enabled: p.enabled === false ? "0" : "1",
     presence_show_game: p.showGame === false ? "0" : "1",

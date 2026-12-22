@@ -27,8 +27,10 @@ const domaine = new URL(BASE).host;
 const fuseau = (() => {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris"; } catch { return "Europe/Paris"; }
 })();
-// Couleur d'accent réglée dans le dashboard (Apparence), sinon le cyan du site.
-const accent = /^#[0-9a-f]{6}$/i.test(status.appearance?.accent || "") ? status.appearance.accent : "#22d3ee";
+// Couleur d'accent réglée dans le dashboard (Apparence), saison forcée ou
+// saison en cours comprise, sinon le cyan du site.
+const accent = [status.appearance?.accentEffectif, status.appearance?.accent]
+  .find((valeur) => /^#[0-9a-f]{6}$/i.test(valeur || "")) || "#22d3ee";
 const [aR, aV, aB] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16));
 const accentA = (alpha) => `rgba(${aR}, ${aV}, ${aB}, ${alpha})`;
 
