@@ -635,6 +635,12 @@ body.dialog-open {
   background: currentColor;
 }
 
+/* Pastille de fête (Noël, Halloween, anniversaire) : même pilule que le statut. */
+.hero-fete {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
 /* Événement motorsport en cours ou à venir (data/motorsport-calendar.json). */
 .hero-event {
   display: flex;

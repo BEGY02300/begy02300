@@ -514,7 +514,17 @@ function applyProfile() {
   const username = CONFIG.githubUsername || "BEGY02300";
 
   const nameEl = $("name");
-  if (nameEl) nameEl.textContent = name;
+  if (nameEl) {
+    nameEl.textContent = name;
+    const fete = look.fete && typeof look.fete === "object" ? look.fete : null;
+    if (fete && fete.emoji) {
+      const ornement = document.createElement("span");
+      ornement.className = "hero-fete-emoji";
+      ornement.setAttribute("aria-hidden", "true");
+      ornement.textContent = " " + fete.emoji;
+      nameEl.append(ornement);
+    }
+  }
   const alias = $("alias");
   if (alias) alias.textContent = username;
   const bio = $("bio");
@@ -550,6 +560,17 @@ function applyProfile() {
     document.documentElement.setAttribute("data-saison", String(saison.id));
   } else {
     document.documentElement.removeAttribute("data-saison");
+  }
+
+  // Fêtes spéciales (Noël, Halloween, anniversaire) : priorité sur la saison,
+  // pastille dédiée et emoji sur le nom (déjà ajouté plus haut).
+  const fete = look.fete && typeof look.fete === "object" ? look.fete : null;
+  if (fete && fete.id) document.documentElement.setAttribute("data-fete", String(fete.id));
+  else document.documentElement.removeAttribute("data-fete");
+  const puceFete = $("hero-fete");
+  if (puceFete) {
+    puceFete.textContent = fete && fete.id ? fete.emoji + " " + fete.message : "";
+    puceFete.hidden = !(fete && fete.id);
   }
   let storedTheme = null;
   try { storedTheme = localStorage.getItem("begy-theme"); } catch { /* stockage indisponible */ }

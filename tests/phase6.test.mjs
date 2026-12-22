@@ -44,11 +44,15 @@ test("endpoint statut : base vide = défauts null, jamais de texte inventé", as
   assert.equal(data.appearance.accent, null);
   assert.equal(data.appearance.theme, null);
   assert.equal(data.appearance.saisonForcee, "auto");
-  // Saison automatique selon la date du jour : présente et cohérente.
-  if (data.appearance.saison) {
-    assert.equal(data.appearance.saison.forcee, false);
+  // Saison et fête automatiques selon la date du jour : cohérentes.
+  if (data.appearance.saison) assert.equal(data.appearance.saison.forcee, false);
+  const fete = data.appearance.fete;
+  if (fete) {
+    assert.match(fete.accent, /^#[0-9a-f]{6}$/i);
+    assert.equal(data.appearance.accentEffectif, fete.accent, "une fête auto prime sur l'accent de base");
+  } else {
+    assert.equal(data.appearance.accentEffectif, null, "ni fête ni saison forcée : accent de base");
   }
-  assert.equal(data.appearance.accentEffectif, null, "une saison auto ne remplace pas l'accent de base");
   assert.deepEqual(data.seo, { title: null, description: null, alt: null, canonical: null, favicon: null, og: null });
 });
 
@@ -60,6 +64,7 @@ test("endpoint statut : apparence validée (accent hex, thème connu)", async ()
         { key: "appearance_accent", value: "#00ffaa" },
         { key: "appearance_theme", value: "light" },
         { key: "appearance_saison", value: "aucune" },
+        { key: "fete_mode", value: "aucune" },
       ]),
     },
   });
@@ -96,6 +101,7 @@ test("endpoint statut : saison forcée depuis l'admin", async () => {
       DB: fakeDb([
         { key: "appearance_accent", value: "#00ffaa" },
         { key: "appearance_saison", value: "dtm" },
+        { key: "fete_mode", value: "aucune" },
       ]),
     },
   });
@@ -112,6 +118,7 @@ test("endpoint statut : couleur de saison personnalisée dans l'admin", async ()
     env: {
       DB: fakeDb([
         { key: "appearance_saison", value: "f1" },
+        { key: "fete_mode", value: "aucune" },
         { key: "saison_couleurs", value: JSON.stringify({ f1: "#123456", inconnue: "#ffffff" }) },
       ]),
     },
@@ -127,7 +134,7 @@ test("endpoint statut : couleur de saison personnalisée dans l'admin", async ()
 test("endpoint statut : la saison auto ne remplace pas l'accent, forcée si", async () => {
   const auto = await publicStatus({
     request: new Request("https://site.example/api/public/status"),
-    env: { DB: fakeDb([{ key: "appearance_accent", value: "#123456" }]) },
+    env: { DB: fakeDb([{ key: "appearance_accent", value: "#123456" }, { key: "fete_mode", value: "aucune" }]) },
   });
   const autoData = await auto.json();
   assert.equal(autoData.appearance.accentEffectif, "#123456", "accent de base conservé");
@@ -135,11 +142,29 @@ test("endpoint statut : la saison auto ne remplace pas l'accent, forcée si", as
 
   const forcee = await publicStatus({
     request: new Request("https://site.example/api/public/status"),
-    env: { DB: fakeDb([{ key: "appearance_accent", value: "#123456" }, { key: "appearance_saison", value: "wrc" }]) },
+    env: { DB: fakeDb([{ key: "appearance_accent", value: "#123456" }, { key: "appearance_saison", value: "wrc" }, { key: "fete_mode", value: "aucune" }]) },
   });
   const forceeData = await forcee.json();
   assert.equal(forceeData.appearance.saison.id, "wrc");
   assert.equal(forceeData.appearance.accentEffectif, SAISONS.find((s) => s.id === "wrc").accent, "saison forcée = sa couleur");
+});
+
+test("endpoint statut : fête prioritaire sur la saison", async () => {
+  const res = await publicStatus({
+    request: new Request("https://site.example/api/public/status"),
+    env: {
+      DB: fakeDb([
+        { key: "appearance_accent", value: "#00ffaa" },
+        { key: "appearance_saison", value: "f1" },
+        { key: "fete_mode", value: "noel" },
+      ]),
+    },
+  });
+  const data = await res.json();
+  assert.equal(data.appearance.fete.id, "noel");
+  assert.equal(data.appearance.fete.emoji, "🎄");
+  assert.equal(data.appearance.accentEffectif, "#e63946", "l'accent de la fête prime");
+  assert.equal(data.appearance.saison.id, "f1", "la saison reste indiquée");
 });
 
 test("endpoint statut : élément saisonnier de partage forcé ou coupé", async () => {

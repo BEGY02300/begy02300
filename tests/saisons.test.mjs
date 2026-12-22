@@ -76,6 +76,10 @@ test("admin : le sélecteur de saison propose auto, chaque saison et aucune", ()
   assert.match(html, /id="appearance-og-saison"/);
   assert.match(html, /name="ogSaison"/);
   assert.match(html, /id="og-regen-btn"/);
+  assert.match(html, /id="fete-mode"/);
+  assert.match(html, /id="fete-debut"/);
+  assert.match(html, /id="fete-fin"/);
+  assert.match(html, /id="fete-anniversaire"/);
   for (const saison of SAISONS) {
     assert.ok(html.includes(`value="${saison.id}"`), "option " + saison.id);
     assert.ok(html.includes(`data-couleur-saison="${saison.id}"`), "couleur " + saison.id);

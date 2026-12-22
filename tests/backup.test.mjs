@@ -104,6 +104,10 @@ function rawData() {
       appearance_saison: "F1",
       og_saison: "motogp",
       saison_couleurs: '{"f1":"#FF0000"}',
+      fete_mode: "Halloween",
+      fete_debut: "2026-10-31T18:00",
+      fete_fin: "2026-11-01",
+      fete_anniversaire: "2000-06-10",
       status_text: "En cours",
       presence_enabled: "1",
       presence_show_game: "0",
@@ -157,7 +161,10 @@ test("sauvegarde : assemble le contenu éditable sans aucun secret", () => {
     { label: "Roue", x: 32, y: 68, url: "https://exemple.fr/roue", description: "Pièce" },
   ]);
   assert.deepEqual(doc.settings.profile, { name: "Auguste", slogan: "Slogan", location: "France" });
-  assert.deepEqual(doc.settings.appearance, { accent: "#22d3ee", theme: "light", saison: "f1", ogSaison: "motogp", saisonCouleurs: { f1: "#ff0000" } });
+  assert.deepEqual(doc.settings.appearance, {
+    accent: "#22d3ee", theme: "light", saison: "f1", ogSaison: "motogp", saisonCouleurs: { f1: "#ff0000" },
+    fete: { mode: "halloween", debut: "2026-10-31T18:00", fin: "2026-11-01T23:59", anniversaire: "2000-06-10" },
+  });
   assert.equal(doc.settings.status.text, "En cours");
   assert.equal(doc.settings.presence.showGame, false);
   assert.equal(doc.settings.presence.showSpotify, true);
@@ -194,6 +201,9 @@ test("sauvegarde : normalisation aller-retour valide, réglages aplatis limités
   assert.equal(flat.appearance_saison, "f1");
   assert.equal(flat.og_saison, "motogp");
   assert.equal(flat.saison_couleurs, '{"f1":"#ff0000"}');
+  assert.equal(flat.fete_mode, "halloween");
+  assert.equal(flat.fete_fin, "2026-11-01T23:59");
+  assert.equal(flat.fete_anniversaire, "2000-06-10");
   assert.equal(flat.presence_show_game, "0");
   assert.equal(flat.presence_hidden_games, '["Secret Game"]');
   assert.ok(!("preview_token_hash" in flat));
@@ -369,6 +379,22 @@ test("sauvegarde : valide strictement les réglages publics restaurés", () => {
   const saisonInconnue = clone(sampleDoc());
   saisonInconnue.settings.appearance.saisonCouleurs.formule2 = "#ffffff";
   assert.ok(normalizeBackupDocument(saisonInconnue, { validateAccount }).errors.some((e) => e.includes("saison inconnue")));
+
+  const badFete = clone(sampleDoc());
+  badFete.settings.appearance.fete.mode = "paques";
+  assert.ok(normalizeBackupDocument(badFete, { validateAccount }).errors.some((e) => e.includes("fete.mode")));
+
+  const badPlage = clone(sampleDoc());
+  badPlage.settings.appearance.fete.fin = "2026-01-01";
+  badPlage.settings.appearance.fete.debut = "2026-12-24";
+  assert.ok(normalizeBackupDocument(badPlage, { validateAccount }).errors.some((e) => e.includes("fin avant début")));
+
+  // Les anciennes sauvegardes sans fête restent valides (auto, sans plage).
+  const sansFete = clone(sampleDoc());
+  delete sansFete.settings.appearance.fete;
+  const sansFeteNormalisee = normalizeBackupDocument(sansFete, { validateAccount });
+  assert.deepEqual(sansFeteNormalisee.errors, []);
+  assert.deepEqual(sansFeteNormalisee.value.settings.appearance.fete, { mode: "auto", debut: "", fin: "", anniversaire: "" });
 
   // Les anciennes sauvegardes sans saison restent valides (auto par défaut).
   const ancienne = clone(sampleDoc());

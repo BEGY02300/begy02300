@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  FETES, borneMinute, estFeteConnue, maintenantParis, resoudreFete,
+} from "../functions/_lib/fetes.js";
+
+const le = (iso) => new Date(iso);
+
+test("fêtes : liste complète et valeurs connues", () => {
+  const ids = FETES.map((fete) => fete.id);
+  assert.deepEqual(ids, ["noel", "halloween", "anniversaire"]);
+  for (const fete of FETES) {
+    assert.match(fete.accent, /^#[0-9a-f]{6}$/i, "accent " + fete.id);
+    assert.ok(fete.nom && fete.emoji && fete.message, "textes " + fete.id);
+    assert.ok(estFeteConnue(fete.id));
+  }
+  assert.ok(estFeteConnue("auto"));
+  assert.ok(estFeteConnue("aucune"));
+  assert.ok(!estFeteConnue("paques"));
+});
+
+test("fêtes : heure de Paris hiver et été", () => {
+  assert.equal(maintenantParis(le("2026-12-25T10:30:00Z")), "2026-12-25T11:30");
+  assert.equal(maintenantParis(le("2026-07-01T22:30:00Z")), "2026-07-02T00:30");
+});
+
+test("fêtes : détection automatique par période", () => {
+  assert.equal(resoudreFete({}, le("2026-12-25T12:00:00Z"))?.fete.id, "noel");
+  assert.equal(resoudreFete({}, le("2026-10-31T12:00:00Z"))?.fete.id, "halloween");
+  assert.equal(resoudreFete({}, le("2026-11-01T12:00:00Z"))?.fete.id, "halloween", "dernier jour");
+  assert.equal(resoudreFete({}, le("2026-06-10T12:00:00Z")), null, "rien en juin");
+});
+
+test("fêtes : anniversaire automatique", () => {
+  assert.equal(resoudreFete({ anniversaire: "2000-06-10" }, le("2026-06-10T12:00:00Z"))?.fete.id, "anniversaire");
+  assert.equal(resoudreFete({ anniversaire: "2000-06-11" }, le("2026-06-10T12:00:00Z")), null);
+  assert.equal(resoudreFete({}, le("2026-06-10T12:00:00Z")), null, "sans date, jamais");
+});
+
+test("fêtes : forcée, coupée et plage horaire", () => {
+  assert.equal(resoudreFete({ mode: "halloween" }, le("2026-03-01T12:00:00Z"))?.fete.id, "halloween", "forcée hors période");
+  assert.equal(resoudreFete({ mode: "aucune" }, le("2026-12-25T12:00:00Z")), null);
+  const plage = { mode: "noel", debut: "2026-12-24T18:00", fin: "2026-12-25T23:00" };
+  assert.equal(resoudreFete(plage, le("2026-12-24T16:00:00Z")), null, "17 h Paris : trop tôt");
+  assert.equal(resoudreFete(plage, le("2026-12-24T17:30:00Z"))?.fete.id, "noel", "18 h 30 Paris");
+  assert.equal(resoudreFete(plage, le("2026-12-25T23:30:00Z")), null, "après la fin (00 h 30)");
+});
+
+test("fêtes : une plage explicite restreint l'automatique", () => {
+  assert.equal(resoudreFete({ debut: "2026-12-26", fin: "2026-12-30" }, le("2026-12-25T12:00:00Z")), null);
+  assert.equal(resoudreFete({ debut: "2026-12-26", fin: "2026-12-30" }, le("2026-12-27T12:00:00Z"))?.fete.id, "noel");
+});
+
+test("fêtes : bornes normalisées", () => {
+  assert.equal(borneMinute("2026-12-24"), "2026-12-24T00:00");
+  assert.equal(borneMinute("2026-12-24", "fin"), "2026-12-24T23:59");
+  assert.equal(borneMinute("2026-12-24T18:30"), "2026-12-24T18:30");
+  assert.equal(borneMinute("n'importe quoi"), "");
+});
