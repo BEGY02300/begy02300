@@ -2,6 +2,7 @@
 // Aucun secret n'est contenu ici : ni le chemin, ni les jetons (ils arrivent
 // par l'API après authentification passkey).
 import { SAISONS } from "./saisons.js";
+import { FETES } from "./fetes.js";
 
 export function renderAdminPage(nonce, turnstileSiteKey = "") {
   return `<!doctype html>
@@ -1116,6 +1117,33 @@ ${SAISONS.map((saison) => `<div class="saison-color">
 <input id="saison-couleur-${saison.id}" type="color" value="${saison.accent}" data-couleur-saison="${saison.id}" data-defaut="${saison.accent}">
 <label class="saison-auto"><input type="checkbox" data-auto-saison="${saison.id}" checked> Auto</label>
 </div>`).join("\n")}
+</div>
+</fieldset>
+<fieldset class="admin-fieldset saison-colors-field">
+<legend>Fêtes & événements</legend>
+<p class="field-help">Noël, Halloween et anniversaire passent avant les saisons. Sans plage, chaque fête suit sa période automatique ; avec une plage, elle ne s'affiche qu'entre ces dates (heure de Paris).</p>
+<div class="form-grid">
+<div>
+<label for="fete-mode">Fête</label>
+<select id="fete-mode" name="feteMode">
+<option value="auto">Automatique (dates du jour)</option>
+${FETES.map((fete) => `<option value="${fete.id}">${fete.emoji} ${fete.nom}</option>`).join("\n")}
+<option value="aucune">Aucune</option>
+</select>
+</div>
+<div>
+<label for="fete-anniversaire">Anniversaire (jour)</label>
+<input id="fete-anniversaire" name="feteAnniversaire" type="date">
+<p class="field-help">Utilisé quand la fête est « Automatique ».</p>
+</div>
+<div>
+<label for="fete-debut">Début (facultatif)</label>
+<input id="fete-debut" name="feteDebut" type="datetime-local">
+</div>
+<div>
+<label for="fete-fin">Fin (facultatif)</label>
+<input id="fete-fin" name="feteFin" type="datetime-local">
+</div>
 </div>
 </fieldset>
 <div class="form-actions"><button type="submit" class="primary" id="appearance-save">Enregistrer l'apparence</button><button type="button" id="og-regen-btn">Régénérer l'image de partage</button></div>
@@ -2341,6 +2369,11 @@ function fillAppearance(appearance) {
   form.elements.theme.value = appearance.theme === "light" ? "light" : "dark";
   if (form.elements.saison) form.elements.saison.value = appearance.saison || "auto";
   if (form.elements.ogSaison) form.elements.ogSaison.value = appearance.ogSaison || "auto";
+  const fete = appearance.fete || {};
+  if (form.elements.feteMode) form.elements.feteMode.value = fete.mode || "auto";
+  if (form.elements.feteAnniversaire) form.elements.feteAnniversaire.value = fete.anniversaire || "";
+  if (form.elements.feteDebut) form.elements.feteDebut.value = fete.debut || "";
+  if (form.elements.feteFin) form.elements.feteFin.value = fete.fin || "";
   for (const input of form.querySelectorAll("[data-couleur-saison]")) {
     const perso = appearance.saisonCouleurs?.[input.dataset.couleurSaison] || "";
     input.value = perso || input.dataset.defaut;
@@ -2405,7 +2438,7 @@ async function sauvegarderApparence() {
   }
   const saved = await api("/api/admin/appearance", {
     method: "PUT",
-    body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value, saison: form.elements.saison?.value || "auto", ogSaison: form.elements.ogSaison?.value || "auto", saisonCouleurs }),
+    body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value, saison: form.elements.saison?.value || "auto", ogSaison: form.elements.ogSaison?.value || "auto", saisonCouleurs, fete: { mode: form.elements.feteMode?.value || "auto", debut: form.elements.feteDebut?.value || "", fin: form.elements.feteFin?.value || "", anniversaire: form.elements.feteAnniversaire?.value || "" } }),
   });
   fillAppearance(saved);
   dashboardDirty = false;

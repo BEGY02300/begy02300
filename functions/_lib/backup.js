@@ -9,6 +9,7 @@ import { readPresenceSettings, DEFAULT_DISCORD_ID } from "./presence.js";
 import { parseLinks, parseTags, validateProject } from "./showcase.js";
 import { isSkillCategoryId, slugifySkillCategory, validateSkill, validateSkillCategory } from "./skills.js";
 import { SAISONS, estSaisonConnue, lireCouleursSaisons } from "./saisons.js";
+import { borneMinute, estFeteConnue } from "./fetes.js";
 import { randomToken } from "./util.js";
 
 export const BACKUP_FORMAT = "begy-dashboard-backup";
@@ -26,6 +27,10 @@ export const BACKUP_SETTING_KEYS = [
   "appearance_saison",
   "og_saison",
   "saison_couleurs",
+  "fete_mode",
+  "fete_debut",
+  "fete_fin",
+  "fete_anniversaire",
   "status_text",
   "presence_enabled",
   "presence_show_game",
@@ -212,6 +217,12 @@ export function assembleBackupDocument(data = {}, { exportedAt = new Date().toIS
         saison: estSaisonConnue(settingsMap.appearance_saison) ? String(settingsMap.appearance_saison).trim().toLowerCase() : "auto",
         ogSaison: estSaisonConnue(settingsMap.og_saison) ? String(settingsMap.og_saison).trim().toLowerCase() : "auto",
         saisonCouleurs: lireCouleursSaisons(settingsMap.saison_couleurs),
+        fete: {
+          mode: estFeteConnue(settingsMap.fete_mode) ? String(settingsMap.fete_mode).trim().toLowerCase() : "auto",
+          debut: borneMinute(settingsMap.fete_debut),
+          fin: borneMinute(settingsMap.fete_fin, "fin"),
+          anniversaire: /^\d{4}-\d{2}-\d{2}$/.test(settingsMap.fete_anniversaire || "") ? settingsMap.fete_anniversaire : "",
+        },
       },
       status: { text: String(settingsMap.status_text || "").trim().slice(0, 140) },
       presence,
@@ -592,6 +603,16 @@ export function normalizeBackupDocument(input, { validateAccount } = {}) {
       if (!/^#[0-9a-f]{6}$/i.test(String(valeur || ""))) fail("settings.appearance.saisonCouleurs." + cle + " : couleur #rrggbb attendue");
     }
     const appearance = { accent, theme, saison: String(saisonBrute).trim().toLowerCase(), ogSaison: String(ogSaisonBrute).trim().toLowerCase(), saisonCouleurs };
+    const feteBrute = raw.appearance.fete === undefined ? { mode: "auto", debut: "", fin: "", anniversaire: "" } : raw.appearance.fete;
+    if (!isPlainObject(feteBrute)) fail("settings.appearance.fete : objet attendu");
+    if (!estFeteConnue(feteBrute.mode)) fail("settings.appearance.fete.mode : auto, aucune ou une fête connue attendu");
+    const feteDebut = borneMinute(feteBrute.debut);
+    const feteFin = borneMinute(feteBrute.fin, "fin");
+    if ((feteBrute.debut && !feteDebut) || (feteBrute.fin && !feteFin)) fail("settings.appearance.fete : plage AAAA-MM-JJ ou AAAA-MM-JJTHH:MM attendue");
+    if (feteDebut && feteFin && feteFin < feteDebut) fail("settings.appearance.fete : fin avant début");
+    const anniversaire = String(feteBrute.anniversaire || "").trim();
+    if (anniversaire && !/^\d{4}-\d{2}-\d{2}$/.test(anniversaire)) fail("settings.appearance.fete.anniversaire : date AAAA-MM-JJ attendue");
+    appearance.fete = { mode: String(feteBrute.mode || "auto").trim().toLowerCase(), debut: feteDebut, fin: feteFin, anniversaire };
 
     const status = { text: textField(raw.status, "text", 140, "settings.status") };
 
@@ -739,6 +760,10 @@ export function flattenBackupSettings(settings) {
     appearance_saison: estSaisonConnue(s.appearance?.saison) ? String(s.appearance.saison).trim().toLowerCase() : "auto",
     og_saison: estSaisonConnue(s.appearance?.ogSaison) ? String(s.appearance.ogSaison).trim().toLowerCase() : "auto",
     saison_couleurs: JSON.stringify(lireCouleursSaisons(s.appearance?.saisonCouleurs)),
+    fete_mode: estFeteConnue(s.appearance?.fete?.mode) ? String(s.appearance.fete.mode).trim().toLowerCase() : "auto",
+    fete_debut: borneMinute(s.appearance?.fete?.debut),
+    fete_fin: borneMinute(s.appearance?.fete?.fin, "fin"),
+    fete_anniversaire: /^\d{4}-\d{2}-\d{2}$/.test(s.appearance?.fete?.anniversaire || "") ? s.appearance.fete.anniversaire : "",
     status_text: s.status?.text || "",
     presence_enabled: p.enabled === false ? "0" : "1",
     presence_show_game: p.showGame === false ? "0" : "1",

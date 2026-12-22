@@ -677,6 +677,13 @@ export async function initFrise(canvas) {
   return initFond3D(canvas);
 }
 
+/* Silhouette de l'objet imprimé selon la fête (t = 0 en bas, 1 en haut). */
+const PROFILS_FETES = {
+  noel: (t) => 0.6 - 0.48 * t + 0.03 * Math.sin(t * 16),
+  halloween: (t) => 0.26 + Math.sin(t * Math.PI) * 0.44 + 0.02 * Math.sin(t * 36),
+  anniversaire: (t) => (t < 0.38 ? 0.54 : t < 0.72 ? 0.42 : 0.3),
+};
+
 /* Imprimante 3D CoreXY filaire : cadre ouvert, portique, tête d'impression,
    plateau chauffant et objet holographique construit couche par couche. */
 function creerImprimante3D() {
@@ -832,7 +839,37 @@ function creerImprimante3D() {
     ondes.push({ mesh: onde, vie: 1 });
   }
 
-  machine.userData = { portique, tete, buse, helice, couches, ondes, hauteurCouche, nbCouches, plateau };
+  // Ornement de sommet selon la fête : étoile de Noël, tige de citrouille,
+  // bougies d'anniversaire (visibles seulement quand la fête est active).
+  const sommet = new THREE.Group();
+  sommet.position.y = 0.8 + nbCouches * hauteurCouche;
+  const etoile = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.09),
+    new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.9 })
+  );
+  const tige = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.02, 0.035, 0.13, 5),
+    new THREE.MeshBasicMaterial({ color: 0x7a5cff, transparent: true, opacity: 0.85 })
+  );
+  tige.position.y = 0.05;
+  const bougies = new THREE.Group();
+  for (let i = 0; i < 3; i += 1) {
+    const bougie = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.012, 0.16, 4),
+      new THREE.MeshBasicMaterial({ color: 0xfff1a8, transparent: true, opacity: 0.9 })
+    );
+    bougie.position.set((i - 1) * 0.09, 0.08, 0);
+    const flamme = new THREE.Mesh(
+      new THREE.ConeGeometry(0.02, 0.055, 4),
+      new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.95 })
+    );
+    flamme.position.y = 0.2;
+    bougies.add(bougie, flamme);
+  }
+  sommet.add(etoile, tige, bougies);
+  machine.add(sommet);
+
+  machine.userData = { portique, tete, buse, helice, couches, ondes, hauteurCouche, nbCouches, plateau, sommet, etoile, tige, bougies };
   return machine;
 }
 
@@ -984,9 +1021,13 @@ export function initHero3D(canvas) {
     const progression = (temps * 1.6) % u.nbCouches;
     const couche = Math.floor(progression);
     const angle = temps * 2.4;
-    const donnees = u.couches[Math.max(0, Math.min(u.nbCouches - 1, couche))];
+    const coucheCourante = Math.max(0, Math.min(u.nbCouches - 1, couche));
+    const fete = document.documentElement.getAttribute("data-fete") || "";
+    const profil = PROFILS_FETES[fete] || null;
+    const rayonCouche = (i) => (profil ? Math.max(0.2, profil(i / (u.nbCouches - 1))) : u.couches[i].rayon);
     u.couches.forEach((c, i) => {
       c.mesh.visible = i <= couche;
+      c.mesh.scale.setScalar(rayonCouche(i) / c.rayon);
       if (i === couche) {
         c.mesh.material.color.copy(couleurTeintee(0x9eeaf5));
         c.mesh.material.opacity = 0.95;
@@ -995,8 +1036,19 @@ export function initHero3D(canvas) {
         c.mesh.material.opacity = 0.7;
       }
     });
-    u.tete.position.set(Math.cos(angle) * donnees.rayon, 0.8 + couche * u.hauteurCouche - u.portique.position.y, Math.sin(angle) * donnees.rayon);
-    u.portique.position.z = Math.sin(angle) * donnees.rayon * 0.6;
+    // Ornement de fête au sommet de l'objet imprimé.
+    u.etoile.visible = fete === "noel";
+    u.tige.visible = fete === "halloween";
+    u.bougies.visible = fete === "anniversaire";
+    if (u.etoile.visible) u.etoile.rotation.y += dt * 0.9;
+    if (u.bougies.visible) {
+      u.bougies.children.forEach((enfant, i) => {
+        if (i % 2) enfant.scale.y = 0.75 + Math.abs(Math.sin(temps * 7 + i)) * 0.5;
+      });
+    }
+    const rayonBuse = rayonCouche(coucheCourante);
+    u.tete.position.set(Math.cos(angle) * rayonBuse, 0.8 + couche * u.hauteurCouche - u.portique.position.y, Math.sin(angle) * rayonBuse);
+    u.portique.position.z = Math.sin(angle) * rayonBuse * 0.6;
 
     // Ondes de choc depuis la buse.
     u.ondes.forEach((onde) => {

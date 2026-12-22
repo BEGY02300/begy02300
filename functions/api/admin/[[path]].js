@@ -27,6 +27,7 @@ import {
 } from "../../_lib/accounts.js";
 import { fetchPublicRepos } from "../../_lib/githubRepos.js";
 import { SAISONS, estSaisonConnue, lireCouleursSaisons } from "../../_lib/saisons.js";
+import { borneMinute, estFeteConnue } from "../../_lib/fetes.js";
 import { PRESENCE_KEYS, readPresenceSettings } from "../../_lib/presence.js";
 import { parseLinks, parseTags, validateProject } from "../../_lib/showcase.js";
 import { imageStorage } from "../../_lib/storage.js";
@@ -952,6 +953,12 @@ export async function onRequest(context) {
       saison: estSaisonConnue(map.appearance_saison) ? String(map.appearance_saison).trim().toLowerCase() : "auto",
       ogSaison: estSaisonConnue(map.og_saison) ? String(map.og_saison).trim().toLowerCase() : "auto",
       saisonCouleurs: lireCouleursSaisons(map.saison_couleurs),
+      fete: {
+        mode: estFeteConnue(map.fete_mode) ? String(map.fete_mode).trim().toLowerCase() : "auto",
+        debut: borneMinute(map.fete_debut),
+        fin: borneMinute(map.fete_fin, "fin"),
+        anniversaire: /^\d{4}-\d{2}-\d{2}$/.test(map.fete_anniversaire || "") ? map.fete_anniversaire : "",
+      },
     });
   }
   if (route === "appearance" && request.method === "PUT") {
@@ -983,9 +990,21 @@ export async function onRequest(context) {
     await setSetting(env.DB, "appearance_saison", saison);
     await setSetting(env.DB, "og_saison", ogSaison);
     await setSetting(env.DB, "saison_couleurs", JSON.stringify(saisonCouleurs));
+    const feteMode = String(body?.fete?.mode || "auto").trim().toLowerCase();
+    if (!estFeteConnue(feteMode)) return jsonResponse({ error: "Fête inconnue" }, 400);
+    const feteDebut = borneMinute(body?.fete?.debut);
+    const feteFin = borneMinute(body?.fete?.fin, "fin");
+    if ((body?.fete?.debut && !feteDebut) || (body?.fete?.fin && !feteFin)) return jsonResponse({ error: "Plage de fête invalide (AAAA-MM-JJ ou AAAA-MM-JJTHH:MM)" }, 400);
+    if (feteDebut && feteFin && feteFin < feteDebut) return jsonResponse({ error: "La fin de la plage doit suivre son début" }, 400);
+    const anniversaire = String(body?.fete?.anniversaire || "").trim();
+    if (anniversaire && !/^\d{4}-\d{2}-\d{2}$/.test(anniversaire)) return jsonResponse({ error: "Date d'anniversaire invalide" }, 400);
+    await setSetting(env.DB, "fete_mode", feteMode);
+    await setSetting(env.DB, "fete_debut", feteDebut);
+    await setSetting(env.DB, "fete_fin", feteFin);
+    await setSetting(env.DB, "fete_anniversaire", anniversaire);
     await invalidatePublicCache(request, "/api/public/status");
     await audit(env.DB, request, "appearance_updated", theme + " · saison " + saison);
-    return jsonResponse({ accent: accent.toLowerCase(), theme, saison, ogSaison, saisonCouleurs });
+    return jsonResponse({ accent: accent.toLowerCase(), theme, saison, ogSaison, saisonCouleurs, fete: { mode: feteMode, debut: feteDebut, fin: feteFin, anniversaire } });
   }
 
   // --- Identité & SEO (titre, description, alt, canonical, images) ---
