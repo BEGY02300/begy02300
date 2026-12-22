@@ -2334,12 +2334,23 @@ $("appearance-form").addEventListener("submit", async (event) => {
 function fillIdentite(seo) {
   const form = $("identite-form");
   if (!form || !seo) return;
-  form.elements.title.value = seo.title || "";
-  form.elements.description.value = seo.description || "";
-  form.elements.alt.value = seo.alt || "";
-  form.elements.canonical.value = seo.canonical || "";
-  form.elements.favicon.value = seo.favicon || "";
-  form.elements.og.value = seo.og || "";
+  const meta = (selecteur) => document.head.querySelector(selecteur)?.getAttribute("content") || "";
+  const chemin = (valeur) => {
+    if (!valeur) return "";
+    try {
+      const url = new URL(valeur, location.origin);
+      return url.origin === location.origin ? url.pathname : valeur;
+    } catch { return valeur; }
+  };
+  const icone = document.head.querySelector('link[rel="icon"]')?.getAttribute("href") || "";
+  // Base vide : on pré-remplit avec ce que le site affiche déjà (auto), et on
+  // peut toujours tout réécrire à la main.
+  form.elements.title.value = seo.title || document.title || "";
+  form.elements.description.value = seo.description || meta('meta[name="description"]');
+  form.elements.alt.value = seo.alt || meta('meta[property="og:image:alt"]');
+  form.elements.canonical.value = seo.canonical || (document.head.querySelector('link[rel="canonical"]')?.href || "");
+  form.elements.favicon.value = seo.favicon || (icone.startsWith("data:") ? "/assets/favicon.svg" : chemin(icone));
+  form.elements.og.value = seo.og || chemin(meta('meta[property="og:image"]'));
   apercuImage("seo-favicon");
   apercuImage("seo-og");
 }

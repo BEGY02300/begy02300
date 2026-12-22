@@ -549,6 +549,13 @@ function applyProfile() {
   window.dispatchEvent(new CustomEvent("begy:look"));
   // Métadonnées de partage réglées dans le dashboard.
   appliquerSeo(state.status && state.status.seo);
+  // L'icône de l'onglet suit l'accent (sauf icône personnalisée réglée dans l'admin).
+  if (!(state.status && state.status.seo && state.status.seo.favicon)) {
+    const accent = (look.accent && /^#[0-9a-f]{6}$/i.test(look.accent))
+      ? look.accent
+      : getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    appliquerFaviconAccent(accent);
+  }
 }
 
 /* Applique les métadonnées de partage réglées dans le dashboard (titre,
@@ -582,6 +589,19 @@ function appliquerSeo(seo) {
       icone.setAttribute("type", seo.favicon.endsWith(".svg") ? "image/svg+xml" : "image/png");
     }
   }
+}
+
+/* Icône du site dessinée avec la couleur d'accent courante (SVG en data URI) :
+   quand l'accent change, l'onglet change aussi, sans fichier à régénérer. */
+function appliquerFaviconAccent(accent) {
+  const icone = document.head.querySelector('link[rel="icon"]');
+  if (!icone || !/^#[0-9a-f]{6}$/i.test(accent || "")) return;
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    + '<rect width="64" height="64" rx="16" fill="#050b14"/>'
+    + '<path d="M17 50 32 14l15 36" fill="none" stroke="' + accent + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<path d="M25 37h14" stroke="' + accent + '" stroke-width="5" stroke-linecap="round"/></svg>';
+  icone.setAttribute("type", "image/svg+xml");
+  icone.setAttribute("href", "data:image/svg+xml," + encodeURIComponent(svg));
 }
 
 function syncThemeButton() {
