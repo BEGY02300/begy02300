@@ -1,0 +1,209 @@
+[
+  {
+    "championship": "F1",
+    "event": "Australian Grand Prix",
+    "circuit": "Albert Park Grand Prix Circuit",
+    "country": "Australia",
+    "start": "2026-03-06",
+    "end": "2026-03-08",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Chinese Grand Prix",
+    "circuit": "Shanghai International Circuit",
+    "country": "China",
+    "start": "2026-03-13",
+    "end": "2026-03-15",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Japanese Grand Prix",
+    "circuit": "Suzuka Circuit",
+    "country": "Japan",
+    "start": "2026-03-27",
+    "end": "2026-03-29",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Miami Grand Prix",
+    "circuit": "Miami International Autodrome",
+    "country": "USA",
+    "start": "2026-05-01",
+    "end": "2026-05-03",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Canadian Grand Prix",
+    "circuit": "Circuit Gilles Villeneuve",
+    "country": "Canada",
+    "start": "2026-05-22",
+    "end": "2026-05-24",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Monaco Grand Prix",
+    "circuit": "Circuit de Monaco",
+    "country": "Monaco",
+    "start": "2026-06-05",
+    "end": "2026-06-07",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Barcelona Grand Prix",
+    "circuit": "Circuit de Barcelona-Catalunya",
+    "country": "Spain",
+    "start": "2026-06-12",
+    "end": "2026-06-14",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Austrian Grand Prix",
+    "circuit": "Red Bull Ring",
+    "country": "Austria",
+    "start": "2026-06-26",
+    "end": "2026-06-28",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "British Grand Prix",
+    "circuit": "Silverstone Circuit",
+    "country": "UK",
+    "start": "2026-07-03",
+    "end": "2026-07-05",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Belgian Grand Prix",
+    "circuit": "Circuit de Spa-Francorchamps",
+    "country": "Belgium",
+    "start": "2026-07-17",
+    "end": "2026-07-19",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Hungarian Grand Prix",
+    "circuit": "Hungaroring",
+    "country": "Hungary",
+    "start": "2026-07-24",
+    "end": "2026-07-26",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Dutch Grand Prix",
+    "circuit": "Circuit Park Zandvoort",
+    "country": "Netherlands",
+    "start": "2026-08-21",
+    "end": "2026-08-23",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Italian Grand Prix",
+    "circuit": "Autodromo Nazionale di Monza",
+    "country": "Italy",
+    "start": "2026-09-04",
+    "end": "2026-09-06",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Spanish Grand Prix",
+    "circuit": "Madring",
+    "country": "Spain",
+    "start": "2026-09-11",
+    "end": "2026-09-13",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Azerbaijan Grand Prix",
+    "circuit": "Baku City Circuit",
+    "country": "Azerbaijan",
+    "start": "2026-09-24",
+    "end": "2026-09-26",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Bahrain Grand Prix in Malaysia",
+    "circuit": "Sepang International Circuit",
+    "country": "Malaysia",
+    "start": "2026-10-02",
+    "end": "2026-10-04",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Singapore Grand Prix",
+    "circuit": "Marina Bay Street Circuit",
+    "country": "Singapore",
+    "start": "2026-10-09",
+    "end": "2026-10-11",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "United States Grand Prix",
+    "circuit": "Circuit of the Americas",
+    "country": "USA",
+    "start": "2026-10-23",
+    "end": "2026-10-25",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Mexico City Grand Prix",
+    "circuit": "Autódromo Hermanos Rodríguez",
+    "country": "Mexico",
+    "start": "2026-10-30",
+    "end": "2026-11-01",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Brazilian Grand Prix",
+    "circuit": "Autódromo José Carlos Pace",
+    "country": "Brazil",
+    "start": "2026-11-06",
+    "end": "2026-11-08",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Las Vegas Grand Prix",
+    "circuit": "Las Vegas Strip Street Circuit",
+    "country": "USA",
+    "start": "2026-11-20",
+    "end": "2026-11-22",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Qatar Grand Prix",
+    "circuit": "Lusail International Circuit",
+    "country": "Qatar",
+    "start": "2026-11-27",
+    "end": "2026-11-29",
+    "color": "#E10600"
+  },
+  {
+    "championship": "F1",
+    "event": "Abu Dhabi Grand Prix",
+    "circuit": "Yas Marina Circuit",
+    "country": "UAE",
+    "start": "2026-12-04",
+    "end": "2026-12-06",
+    "color": "#E10600"
+  }
+]

@@ -1,0 +1,61 @@
+name: Update motorsport calendar
+
+# Génère data/motorsport-calendar.json (F1 via Jolpica, ICS publics déclarés
+# dans scripts/motorsport-sources.json, puis scripts/manual-events.json).
+# Le fichier est servi tel quel par le site. Un commit du bot ne relance pas
+# deploy.yml (protection anti-récursion GitHub) : le déploiement nocturne
+# publie le JSON au plus tard dans les 24 h.
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/update-motorsport.mjs"
+      - "scripts/manual-events.json"
+      - "scripts/motorsport-sources.json"
+      - "assets/js/motorsport.js"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-motorsport
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate calendar
+        run: node scripts/update-motorsport.mjs
+
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/motorsport-calendar.json
+          if git diff --staged --quiet; then
+            echo "Aucun changement"
+            exit 0
+          fi
+          git commit -m "chore: update motorsport calendar"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main
+            if git push; then exit 0; fi
+            echo "Push rejeté, nouvel essai $attempt/3"
+            sleep 2
+          done
+          echo "::error::Échec de push après 3 tentatives"
+          exit 1

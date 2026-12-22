@@ -11,6 +11,7 @@ import {
 } from "./data.js";
 import { initNavGlider, initTabGlider } from "./nav-glider.js";
 import { appliquerOriginePartage } from "./partage.js";
+import { choisirEvenement } from "./motorsport.js";
 import { iconePlateforme } from "./icones-plateformes.js";
 
 const CONFIG = window.PORTFOLIO_CONFIG || {};
@@ -2202,6 +2203,45 @@ function initFooterAtelier() {
   // Le diorama du pied de page est fourni par decor3d.js (initDecor3D).
 }
 
+/* Calendrier motorsport (data/motorsport-calendar.json, généré par GitHub) :
+   affiche l'événement en cours ou le prochain avec sa catégorie, son circuit,
+   ses dates et la couleur de sa catégorie. Muet si le fichier est absent ou
+   ne contient que des événements passés. */
+function initEvenementMotorsport() {
+  const bloc = $("hero-event");
+  if (!bloc) return;
+  const mois = (iso, avecMois) => new Intl.DateTimeFormat("fr-FR", {
+    day: "numeric", ...(avecMois ? { month: "short" } : {}), timeZone: "UTC",
+  }).format(new Date(iso + "T12:00:00Z"));
+  const dates = (debut, fin) => {
+    const d1 = new Date(debut + "T12:00:00Z");
+    const d2 = new Date((fin || debut) + "T12:00:00Z");
+    if (debut === (fin || debut)) return mois(debut, true);
+    if (d1.getUTCMonth() === d2.getUTCMonth() && d1.getUTCFullYear() === d2.getUTCFullYear()) {
+      return mois(debut, false) + "–" + mois(fin, true);
+    }
+    return mois(debut, true) + " – " + mois(fin, true);
+  };
+  fetch("/data/motorsport-calendar.json", { headers: { Accept: "application/json" } })
+    .then((reponse) => (reponse.ok ? reponse.json() : null))
+    .then((calendrier) => {
+      const evenement = choisirEvenement(calendrier);
+      if (!evenement) return;
+      bloc.style.setProperty("--event-color", evenement.color || "");
+      const cat = $("hero-event-cat");
+      if (cat) cat.textContent = evenement.championship;
+      const nom = $("hero-event-name");
+      if (nom) nom.textContent = evenement.event || "";
+      const meta = $("hero-event-meta");
+      if (meta) {
+        const lieu = [evenement.circuit, evenement.country].filter(Boolean).join(", ");
+        meta.textContent = (lieu ? lieu + " · " : "") + dates(evenement.start, evenement.end);
+      }
+      bloc.hidden = false;
+    })
+    .catch(() => { /* calendrier indisponible : rien affiché */ });
+}
+
 /* Wrapped intégré : squelette pendant le chargement de l'iframe (lazy), puis
    fondu/zoom doux. Filet de sécurité : jamais de squelette bloqué. */
 function initWrappedFrame() {
@@ -2279,6 +2319,7 @@ initTextSplit();
 initBootLine();
 initFooterAtelier();
 initWrappedFrame();
+initEvenementMotorsport();
 
 function renderAll() {
   applyProfile();
