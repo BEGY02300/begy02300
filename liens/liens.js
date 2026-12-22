@@ -178,7 +178,13 @@ async function initApparence() {
   if ((theme === "light" || theme === "dark") && !choisi) document.documentElement.setAttribute("data-theme", theme);
   if (saison?.id) document.documentElement.setAttribute("data-saison", String(saison.id));
   const couleur = /^#[0-9a-f]{6}$/i.test(accent || "") ? accent : null;
-  if (couleur) document.documentElement.style.setProperty("--accent-raw", couleur);
+  if (couleur) {
+    document.documentElement.style.setProperty("--accent-raw", couleur);
+    const canaux = [1, 3, 5].map((i) => parseInt(couleur.slice(i, i + 2), 16) / 255);
+    const lin = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const luminance = 0.2126 * lin(canaux[0]) + 0.7152 * lin(canaux[1]) + 0.0722 * lin(canaux[2]);
+    document.documentElement.style.setProperty("--accent-ink", luminance > 0.35 ? "#031016" : "#f5f8fa");
+  }
   if (status?.seo?.favicon) return;
   const effective = couleur || "#22d3ee";
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
