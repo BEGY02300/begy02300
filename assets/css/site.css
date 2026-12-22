@@ -2394,6 +2394,13 @@ dialog[open].is-closing {
   font-size: 0.8rem;
 }
 
+/* Icône de plateforme dans la pastille du compte (même couleur que l'accent). */
+.mono-letter svg {
+  width: 58%;
+  height: 58%;
+  display: block;
+}
+
 .class-link-body {
   display: flex;
   flex-direction: column;

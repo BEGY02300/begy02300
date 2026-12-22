@@ -10,6 +10,7 @@ import {
   CLASSES_FALLBACK,
 } from "./data.js";
 import { initNavGlider, initTabGlider } from "./nav-glider.js";
+import { iconePlateforme } from "./icones-plateformes.js";
 
 const CONFIG = window.PORTFOLIO_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -1807,7 +1808,10 @@ function renderAccountThumb(account) {
       style: `object-fit:cover;object-position:${account.image.focusX || 50}% ${account.image.focusY || 50}%`,
     });
   }
-  return h("span", { class: "mono-letter account-mono", "aria-hidden": "true", text: monogram(account.platform) });
+  // Icône de la plateforme reconnue depuis le nom normalisé du compte, sinon
+  // monogramme. La couleur reste celle de l'accent du site sur cette page.
+  const icone = iconePlateforme(account.platform);
+  return h("span", { class: "mono-letter account-mono", "aria-hidden": "true" }, icone || monogram(account.platform));
 }
 
 function renderPreview(account) {
