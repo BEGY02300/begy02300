@@ -41,7 +41,6 @@ export async function onRequest(context) {
           nom: ogSaison.nom,
           discipline: ogSaison.discipline,
           evenement: ogSaison.evenement,
-          accent: accentSaison(ogSaison, couleurs),
         }
       : null;
     return jsonResponse(
