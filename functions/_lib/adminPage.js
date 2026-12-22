@@ -1118,7 +1118,7 @@ ${SAISONS.map((saison) => `<div class="saison-color">
 </div>`).join("\n")}
 </div>
 </fieldset>
-<div class="form-actions"><button type="submit" class="primary" id="appearance-save">Enregistrer l'apparence</button></div>
+<div class="form-actions"><button type="submit" class="primary" id="appearance-save">Enregistrer l'apparence</button><button type="button" id="og-regen-btn">Régénérer l'image de partage</button></div>
 </form>
 </div>
 <div class="card">
@@ -2379,26 +2379,52 @@ $("appearance-form").addEventListener("change", (event) => {
 });
 $("appearance-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const form = event.target;
   const button = $("appearance-save");
   button.disabled = true;
   const oldLabel = button.textContent;
   button.textContent = "Enregistrement…";
   try {
-    const saisonCouleurs = {};
-    for (const input of form.querySelectorAll("[data-couleur-saison]")) {
-      const auto = form.querySelector('[data-auto-saison="' + input.dataset.couleurSaison + '"]');
-      if (auto && !auto.checked) saisonCouleurs[input.dataset.couleurSaison] = input.value;
-    }
-    const saved = await api("/api/admin/appearance", {
-      method: "PUT",
-      body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value, saison: form.elements.saison?.value || "auto", ogSaison: form.elements.ogSaison?.value || "auto", saisonCouleurs }),
-    });
-    fillAppearance(saved);
+    await sauvegarderApparence();
     showMsg("Apparence enregistrée (visible sur le site en moins d'une minute).");
-    dashboardDirty = false;
   } catch (err) {
     showMsg("Apparence refusée : " + err.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = oldLabel;
+  }
+});
+
+// Enregistre l'apparence complète (accent, thème, saison, couleurs) et renvoie
+// la réponse de l'API. Utilisé par le formulaire et par la régénération de l'OG.
+async function sauvegarderApparence() {
+  const form = $("appearance-form");
+  const saisonCouleurs = {};
+  for (const input of form.querySelectorAll("[data-couleur-saison]")) {
+    const auto = form.querySelector('[data-auto-saison="' + input.dataset.couleurSaison + '"]');
+    if (auto && !auto.checked) saisonCouleurs[input.dataset.couleurSaison] = input.value;
+  }
+  const saved = await api("/api/admin/appearance", {
+    method: "PUT",
+    body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value, saison: form.elements.saison?.value || "auto", ogSaison: form.elements.ogSaison?.value || "auto", saisonCouleurs }),
+  });
+  fillAppearance(saved);
+  dashboardDirty = false;
+  return saved;
+}
+
+// Régénère l'image de partage : enregistre d'abord les réglages affichés,
+// puis force le workflow de déploiement GitHub (sinon il tourne à minuit).
+$("og-regen-btn").addEventListener("click", async () => {
+  const button = $("og-regen-btn");
+  button.disabled = true;
+  const oldLabel = button.textContent;
+  button.textContent = "Régénération…";
+  try {
+    await sauvegarderApparence();
+    await api("/api/admin/og/regenerate", { method: "POST", body: "{}" });
+    showMsg("Image de partage : régénération lancée sur GitHub Actions (accent et élément saisonnier enregistrés).");
+  } catch (err) {
+    showMsg("Régénération impossible : " + err.message, true);
   } finally {
     button.disabled = false;
     button.textContent = oldLabel;

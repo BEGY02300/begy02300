@@ -5,9 +5,10 @@ on:
     branches:
       - main
   schedule:
-    # Chaque nuit : l'image de partage est régénérée pour suivre la saison en
-    # cours (WRC, F1, DTM...) même quand rien d'autre ne change.
-    - cron: "17 4 * * *"
+    # Chaque nuit à minuit heure de Paris (23 h UTC, UTC+1 l'hiver) : l'image
+    # de partage est régénérée pour suivre la saison en cours (WRC, F1, DTM…)
+    # même quand rien d'autre ne change.
+    - cron: "0 23 * * *"
   workflow_dispatch:
 
 permissions:

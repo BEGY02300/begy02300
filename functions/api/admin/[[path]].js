@@ -1796,6 +1796,28 @@ export async function onRequest(context) {
     return jsonResponse({ dispatched: true }, 202);
   }
 
+  // --- Régénération de l'image de partage (workflow de déploiement GitHub) ---
+  if (route === "og/regenerate" && request.method === "POST") {
+    if (!(await requireCsrf(context, session))) return jsonResponse({ error: "CSRF refusé" }, 403);
+    if (!env.GH_DISPATCH_TOKEN) return jsonResponse({ error: "Jeton de dispatch manquant (GH_DISPATCH_TOKEN)" }, 503);
+    const upstream = await fetch(
+      "https://api.github.com/repos/BEGY02300/begy02300/actions/workflows/deploy.yml/dispatches",
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
+          "X-GitHub-Api-Version": "2022-11-28",
+          "User-Agent": "begy02300-dashboard",
+        },
+        body: JSON.stringify({ ref: "main" }),
+      }
+    );
+    if (!upstream.ok) return jsonResponse({ error: "Dispatch refusé par GitHub", status: upstream.status }, 502);
+    await audit(env.DB, request, "og_regenerate_requested");
+    return jsonResponse({ dispatched: true }, 202);
+  }
+
   return notFound();
 }
 
