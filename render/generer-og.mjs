@@ -27,7 +27,11 @@ const statut = (status.text || "").trim();
 const annee = String(new Date().getFullYear());
 const domaine = new URL(BASE).host;
 const fuseau = (() => {
-  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris"; } catch { return "Europe/Paris"; }
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    // Les runners GitHub sont en UTC : on garde le fuseau du site (Paris).
+    return zone && zone !== "UTC" ? zone : "Europe/Paris";
+  } catch { return "Europe/Paris"; }
 })();
 // Couleur d'accent réglée dans le dashboard (Apparence), saison forcée ou
 // saison en cours comprise, sinon le cyan du site.
