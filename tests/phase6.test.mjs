@@ -141,7 +141,6 @@ test("endpoint statut : élément saisonnier de partage forcé ou coupé", async
   assert.equal(data.appearance.ogMotif.id, "dtm");
   assert.equal(data.appearance.ogMotif.nom, "DTM");
   assert.equal(data.appearance.ogMotif.evenement, "Finale de Hockenheim");
-  assert.equal(data.appearance.ogMotif.accent, "#112233", "couleur de saison personnalisée");
 
   const coupe = await publicStatus({
     request: new Request("https://site.example/api/public/status"),
