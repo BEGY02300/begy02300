@@ -64,6 +64,8 @@ test("admin : le sélecteur de saison propose auto, chaque saison et aucune", ()
   const html = renderAdminPage("nonce-de-test");
   assert.match(html, /id="appearance-saison"/);
   assert.match(html, /name="saison"/);
+  assert.match(html, /id="appearance-og-saison"/);
+  assert.match(html, /name="ogSaison"/);
   for (const saison of SAISONS) {
     assert.ok(html.includes(`value="${saison.id}"`), "option " + saison.id);
     assert.ok(html.includes(`data-couleur-saison="${saison.id}"`), "couleur " + saison.id);

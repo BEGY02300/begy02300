@@ -950,6 +950,7 @@ export async function onRequest(context) {
       accent: map.appearance_accent || "#22d3ee",
       theme: map.appearance_theme === "light" ? "light" : "dark",
       saison: estSaisonConnue(map.appearance_saison) ? String(map.appearance_saison).trim().toLowerCase() : "auto",
+      ogSaison: estSaisonConnue(map.og_saison) ? String(map.og_saison).trim().toLowerCase() : "auto",
       saisonCouleurs: lireCouleursSaisons(map.saison_couleurs),
     });
   }
@@ -959,9 +960,11 @@ export async function onRequest(context) {
     const accent = String(body?.accent || "").trim();
     const theme = String(body?.theme || "").trim();
     const saison = String(body?.saison || "auto").trim().toLowerCase();
+    const ogSaison = String(body?.ogSaison || "auto").trim().toLowerCase();
     if (!/^#[0-9a-fA-F]{6}$/.test(accent)) return jsonResponse({ error: "Couleur d'accent invalide (format #RRGGBB)" }, 400);
     if (!["dark", "light"].includes(theme)) return jsonResponse({ error: "Thème invalide (dark ou light)" }, 400);
     if (!estSaisonConnue(saison)) return jsonResponse({ error: "Thème saisonnier inconnu" }, 400);
+    if (!estSaisonConnue(ogSaison)) return jsonResponse({ error: "Élément saisonnier de partage inconnu" }, 400);
     const saisonCouleurs = {};
     if (body?.saisonCouleurs !== undefined) {
       if (!body.saisonCouleurs || typeof body.saisonCouleurs !== "object" || Array.isArray(body.saisonCouleurs)) {
@@ -978,10 +981,11 @@ export async function onRequest(context) {
     await setSetting(env.DB, "appearance_accent", accent.toLowerCase());
     await setSetting(env.DB, "appearance_theme", theme);
     await setSetting(env.DB, "appearance_saison", saison);
+    await setSetting(env.DB, "og_saison", ogSaison);
     await setSetting(env.DB, "saison_couleurs", JSON.stringify(saisonCouleurs));
     await invalidatePublicCache(request, "/api/public/status");
     await audit(env.DB, request, "appearance_updated", theme + " · saison " + saison);
-    return jsonResponse({ accent: accent.toLowerCase(), theme, saison, saisonCouleurs });
+    return jsonResponse({ accent: accent.toLowerCase(), theme, saison, ogSaison, saisonCouleurs });
   }
 
   // --- Identité & SEO (titre, description, alt, canonical, images) ---

@@ -1093,6 +1093,15 @@ ${SAISONS.map((saison) => {
 </select>
 <p class="field-help">« Auto » = le championnat en cours le plus proche de son événement phare ; forcer garde le thème toute l'année (couleur d'accent comprise).</p>
 </div>
+<div>
+<label for="appearance-og-saison">Élément saisonnier de l'image de partage</label>
+<select id="appearance-og-saison" name="ogSaison">
+<option value="auto">Automatique (saison en cours)</option>
+${SAISONS.map((saison) => `<option value="${saison.id}">${saison.nom} · ${saison.evenement}</option>`).join("\n")}
+<option value="aucune">Aucun élément</option>
+</select>
+<p class="field-help">Damier et nom du championnat dessinés sur l'image OpenGraph (auto, forcé ou absent).</p>
+</div>
 </div>
 <div class="appearance-preview">
 <span class="appearance-swatch" id="appearance-swatch" aria-hidden="true"></span>
@@ -2331,6 +2340,7 @@ function fillAppearance(appearance) {
   form.elements.accent.value = appearance.accent || "#22d3ee";
   form.elements.theme.value = appearance.theme === "light" ? "light" : "dark";
   if (form.elements.saison) form.elements.saison.value = appearance.saison || "auto";
+  if (form.elements.ogSaison) form.elements.ogSaison.value = appearance.ogSaison || "auto";
   for (const input of form.querySelectorAll("[data-couleur-saison]")) {
     const perso = appearance.saisonCouleurs?.[input.dataset.couleurSaison] || "";
     input.value = perso || input.dataset.defaut;
@@ -2382,7 +2392,7 @@ $("appearance-form").addEventListener("submit", async (event) => {
     }
     const saved = await api("/api/admin/appearance", {
       method: "PUT",
-      body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value, saison: form.elements.saison?.value || "auto", saisonCouleurs }),
+      body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value, saison: form.elements.saison?.value || "auto", ogSaison: form.elements.ogSaison?.value || "auto", saisonCouleurs }),
     });
     fillAppearance(saved);
     showMsg("Apparence enregistrée (visible sur le site en moins d'une minute).");

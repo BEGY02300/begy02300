@@ -102,6 +102,7 @@ function rawData() {
       appearance_accent: "#22D3EE",
       appearance_theme: "light",
       appearance_saison: "F1",
+      og_saison: "motogp",
       saison_couleurs: '{"f1":"#FF0000"}',
       status_text: "En cours",
       presence_enabled: "1",
@@ -156,7 +157,7 @@ test("sauvegarde : assemble le contenu éditable sans aucun secret", () => {
     { label: "Roue", x: 32, y: 68, url: "https://exemple.fr/roue", description: "Pièce" },
   ]);
   assert.deepEqual(doc.settings.profile, { name: "Auguste", slogan: "Slogan", location: "France" });
-  assert.deepEqual(doc.settings.appearance, { accent: "#22d3ee", theme: "light", saison: "f1", saisonCouleurs: { f1: "#ff0000" } });
+  assert.deepEqual(doc.settings.appearance, { accent: "#22d3ee", theme: "light", saison: "f1", ogSaison: "motogp", saisonCouleurs: { f1: "#ff0000" } });
   assert.equal(doc.settings.status.text, "En cours");
   assert.equal(doc.settings.presence.showGame, false);
   assert.equal(doc.settings.presence.showSpotify, true);
@@ -191,6 +192,7 @@ test("sauvegarde : normalisation aller-retour valide, réglages aplatis limités
   assert.equal(flat.profile_name, "Auguste");
   assert.equal(flat.appearance_theme, "light");
   assert.equal(flat.appearance_saison, "f1");
+  assert.equal(flat.og_saison, "motogp");
   assert.equal(flat.saison_couleurs, '{"f1":"#ff0000"}');
   assert.equal(flat.presence_show_game, "0");
   assert.equal(flat.presence_hidden_games, '["Secret Game"]');

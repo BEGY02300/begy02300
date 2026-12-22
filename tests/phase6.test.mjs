@@ -66,10 +66,13 @@ test("endpoint statut : apparence validée (accent hex, thème connu)", async ()
     },
   });
   const data = await res.json();
-  assert.deepEqual(data.appearance, {
-    accent: "#00ffaa", theme: "light", accentEffectif: "#00ffaa",
-    saison: null, saisonForcee: "aucune",
-  });
+  assert.equal(data.appearance.accent, "#00ffaa");
+  assert.equal(data.appearance.theme, "light");
+  assert.equal(data.appearance.accentEffectif, "#00ffaa");
+  assert.equal(data.appearance.saison, null);
+  assert.equal(data.appearance.saisonForcee, "aucune");
+  assert.equal(data.appearance.ogSaison, "auto");
+  assert.equal(data.appearance.ogMotif?.id, saisonPourDate()?.id, "motif de partage auto = saison du jour");
 
   const invalid = await publicStatus({
     request: new Request("https://site.example/api/public/status"),
@@ -121,4 +124,28 @@ test("endpoint statut : couleur de saison personnalisée dans l'admin", async ()
   assert.equal(data.appearance.saison.accentDefaut, "#e10600", "couleur d'origine conservée");
   assert.equal(data.appearance.saison.personnalisee, true);
   assert.equal(data.appearance.accentEffectif, "#123456");
+});
+
+test("endpoint statut : élément saisonnier de partage forcé ou coupé", async () => {
+  const force = await publicStatus({
+    request: new Request("https://site.example/api/public/status"),
+    env: {
+      DB: fakeDb([
+        { key: "og_saison", value: "dtm" },
+        { key: "saison_couleurs", value: JSON.stringify({ dtm: "#112233" }) },
+      ]),
+    },
+  });
+  const data = await force.json();
+  assert.equal(data.appearance.ogSaison, "dtm");
+  assert.equal(data.appearance.ogMotif.id, "dtm");
+  assert.equal(data.appearance.ogMotif.nom, "DTM");
+  assert.equal(data.appearance.ogMotif.evenement, "Finale de Hockenheim");
+  assert.equal(data.appearance.ogMotif.accent, "#112233", "couleur de saison personnalisée");
+
+  const coupe = await publicStatus({
+    request: new Request("https://site.example/api/public/status"),
+    env: { DB: fakeDb([{ key: "og_saison", value: "aucune" }]) },
+  });
+  assert.equal((await coupe.json()).appearance.ogMotif, null);
 });
