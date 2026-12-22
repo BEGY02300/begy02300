@@ -26,6 +26,7 @@ import {
   slugifyClassName,
 } from "../../_lib/accounts.js";
 import { fetchPublicRepos } from "../../_lib/githubRepos.js";
+import { estSaisonConnue } from "../../_lib/saisons.js";
 import { PRESENCE_KEYS, readPresenceSettings } from "../../_lib/presence.js";
 import { parseLinks, parseTags, validateProject } from "../../_lib/showcase.js";
 import { imageStorage } from "../../_lib/storage.js";
@@ -942,12 +943,13 @@ export async function onRequest(context) {
     return jsonResponse({ name, slogan, location });
   }
 
-  // --- Apparence publique (accent + thème par défaut, lus par le site) ---
+  // --- Apparence publique (accent + thème par défaut + thème saisonnier, lus par le site) ---
   if (route === "appearance" && request.method === "GET") {
     const map = await getSettingsMap(env.DB);
     return jsonResponse({
       accent: map.appearance_accent || "#22d3ee",
       theme: map.appearance_theme === "light" ? "light" : "dark",
+      saison: estSaisonConnue(map.appearance_saison) ? String(map.appearance_saison).trim().toLowerCase() : "auto",
     });
   }
   if (route === "appearance" && request.method === "PUT") {
@@ -955,13 +957,16 @@ export async function onRequest(context) {
     const body = await bodyJson(request);
     const accent = String(body?.accent || "").trim();
     const theme = String(body?.theme || "").trim();
+    const saison = String(body?.saison || "auto").trim().toLowerCase();
     if (!/^#[0-9a-fA-F]{6}$/.test(accent)) return jsonResponse({ error: "Couleur d'accent invalide (format #RRGGBB)" }, 400);
     if (!["dark", "light"].includes(theme)) return jsonResponse({ error: "Thème invalide (dark ou light)" }, 400);
+    if (!estSaisonConnue(saison)) return jsonResponse({ error: "Thème saisonnier inconnu" }, 400);
     await setSetting(env.DB, "appearance_accent", accent.toLowerCase());
     await setSetting(env.DB, "appearance_theme", theme);
+    await setSetting(env.DB, "appearance_saison", saison);
     await invalidatePublicCache(request, "/api/public/status");
-    await audit(env.DB, request, "appearance_updated", theme);
-    return jsonResponse({ accent: accent.toLowerCase(), theme });
+    await audit(env.DB, request, "appearance_updated", theme + " · saison " + saison);
+    return jsonResponse({ accent: accent.toLowerCase(), theme, saison });
   }
 
   // --- Identité & SEO (titre, description, alt, canonical, images) ---

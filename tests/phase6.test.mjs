@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { onRequest as publicStatus } from "../functions/api/public/status.js";
+import { saisonPourDate } from "../functions/_lib/saisons.js";
 
 function fakeDb(rows) {
   return {
@@ -38,12 +39,19 @@ test("endpoint statut : base vide = défauts null, jamais de texte inventé", as
     env: { DB: fakeDb([]) },
   });
   const data = await res.json();
-  assert.deepEqual(data, {
-    text: null,
-    profile: { name: null, slogan: null, location: null },
-    appearance: { accent: null, theme: null },
-    seo: { title: null, description: null, alt: null, canonical: null, favicon: null, og: null },
-  });
+  assert.equal(data.text, null);
+  assert.deepEqual(data.profile, { name: null, slogan: null, location: null });
+  assert.equal(data.appearance.accent, null);
+  assert.equal(data.appearance.theme, null);
+  assert.equal(data.appearance.saisonForcee, "auto");
+  // Saison automatique selon la date du jour : présente et cohérente.
+  if (data.appearance.saison) {
+    assert.equal(data.appearance.accentEffectif, data.appearance.saison.accent);
+    assert.equal(data.appearance.saison.forcee, false);
+  } else {
+    assert.equal(data.appearance.accentEffectif, null);
+  }
+  assert.deepEqual(data.seo, { title: null, description: null, alt: null, canonical: null, favicon: null, og: null });
 });
 
 test("endpoint statut : apparence validée (accent hex, thème connu)", async () => {
@@ -53,11 +61,15 @@ test("endpoint statut : apparence validée (accent hex, thème connu)", async ()
       DB: fakeDb([
         { key: "appearance_accent", value: "#00ffaa" },
         { key: "appearance_theme", value: "light" },
+        { key: "appearance_saison", value: "aucune" },
       ]),
     },
   });
   const data = await res.json();
-  assert.deepEqual(data.appearance, { accent: "#00ffaa", theme: "light" });
+  assert.deepEqual(data.appearance, {
+    accent: "#00ffaa", theme: "light", accentEffectif: "#00ffaa",
+    saison: null, saisonForcee: "aucune",
+  });
 
   const invalid = await publicStatus({
     request: new Request("https://site.example/api/public/status"),
@@ -65,8 +77,30 @@ test("endpoint statut : apparence validée (accent hex, thème connu)", async ()
       DB: fakeDb([
         { key: "appearance_accent", value: "javascript:alert(1)" },
         { key: "appearance_theme", value: "inconnu" },
+        { key: "appearance_saison", value: "inconnue" },
       ]),
     },
   });
-  assert.deepEqual((await invalid.json()).appearance, { accent: null, theme: null });
+  const invalide = (await invalid.json()).appearance;
+  assert.equal(invalide.accent, null);
+  assert.equal(invalide.theme, null);
+  assert.equal(invalide.saisonForcee, "inconnue", "valeur brute conservée pour l'admin");
+  assert.equal(invalide.saison?.id, saisonPourDate()?.id, "valeur inconnue = saison auto");
+});
+
+test("endpoint statut : saison forcée depuis l'admin", async () => {
+  const res = await publicStatus({
+    request: new Request("https://site.example/api/public/status"),
+    env: {
+      DB: fakeDb([
+        { key: "appearance_accent", value: "#00ffaa" },
+        { key: "appearance_saison", value: "dtm" },
+      ]),
+    },
+  });
+  const data = await res.json();
+  assert.equal(data.appearance.saison.id, "dtm");
+  assert.equal(data.appearance.saison.forcee, true);
+  assert.equal(data.appearance.accentEffectif, data.appearance.saison.accent);
+  assert.equal(data.appearance.accent, "#00ffaa", "l'accent de base reste exposé");
 });

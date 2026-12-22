@@ -537,8 +537,25 @@ function applyProfile() {
     note.hidden = !text;
   }
 
-  if (look.accent && /^#[0-9a-f]{6}$/i.test(look.accent)) {
-    document.documentElement.style.setProperty("--accent-raw", look.accent);
+  // Thème saisonnier (WRC, WEC, F1, MotoGP, GT3, DTM) : son accent prime sur
+  // l'accent de base et une pastille annonce la saison en cours.
+  const saison = look.saison && typeof look.saison === "object" ? look.saison : null;
+  const accentEffectif = /^#[0-9a-f]{6}$/i.test(look.accentEffectif || "") ? look.accentEffectif : look.accent;
+  if (accentEffectif && /^#[0-9a-f]{6}$/i.test(accentEffectif)) {
+    document.documentElement.style.setProperty("--accent-raw", accentEffectif);
+  }
+  if (saison && saison.id) {
+    document.documentElement.setAttribute("data-saison", String(saison.id));
+  } else {
+    document.documentElement.removeAttribute("data-saison");
+  }
+  const puceSaison = $("hero-saison");
+  if (puceSaison) {
+    puceSaison.textContent = saison && saison.id
+      ? "Saison " + saison.nom + " · " + saison.evenement + (saison.forcee ? " (forcée)" : "")
+      : "";
+    puceSaison.hidden = !(saison && saison.id);
+    if (saison && saison.ambiance) puceSaison.title = saison.ambiance;
   }
   let storedTheme = null;
   try { storedTheme = localStorage.getItem("begy-theme"); } catch { /* stockage indisponible */ }
@@ -552,8 +569,8 @@ function applyProfile() {
   appliquerSeo(state.status && state.status.seo);
   // L'icône de l'onglet suit l'accent (sauf icône personnalisée réglée dans l'admin).
   if (!(state.status && state.status.seo && state.status.seo.favicon)) {
-    const accent = (look.accent && /^#[0-9a-f]{6}$/i.test(look.accent))
-      ? look.accent
+    const accent = (accentEffectif && /^#[0-9a-f]{6}$/i.test(accentEffectif))
+      ? accentEffectif
       : getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
     appliquerFaviconAccent(accent);
   }
