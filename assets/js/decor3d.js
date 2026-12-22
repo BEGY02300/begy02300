@@ -25,6 +25,75 @@ export const PALETTE = {
 
 const mouvementReduit = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/* --------------------------------------------------------------------------
+   Teinte des scènes selon l'accent du site
+   Les scènes sont dessinées dans la famille cyan d'origine ; quand l'accent
+   change (admin, saison), on décale la teinte de chaque couleur en gardant sa
+   saturation et sa luminosité. Les couleurs d'origine sont mémorisées pour
+   pouvoir revenir en arrière sans dérive.
+   -------------------------------------------------------------------------- */
+const TEINTE_REFERENCE = new THREE.Color(0x22d3ee);
+const teintesOrigine = new Map();
+const teintesCalculees = new Map();
+let decalageTeinte = 0;
+let saturationAccent = 1;
+
+function lireAccent() {
+  const styles = getComputedStyle(document.documentElement);
+  return styles.getPropertyValue("--accent-raw").trim() || styles.getPropertyValue("--accent").trim() || "#22d3ee";
+}
+
+/* Recalcule le décalage de teinte depuis l'accent courant et vide le cache. */
+function majDecalageTeinte() {
+  const accent = new THREE.Color(lireAccent());
+  const a = {};
+  const r = {};
+  accent.getHSL(a);
+  TEINTE_REFERENCE.getHSL(r);
+  decalageTeinte = a.h - r.h;
+  saturationAccent = a.s;
+  teintesCalculees.clear();
+  return decalageTeinte;
+}
+
+/* Couleur `hex` d'origine, décalée vers l'accent courant (mise en cache).
+   Un accent neutre (gris, blanc, noir) désature la scène au lieu de tourner
+   sa teinte au hasard. */
+function couleurTeintee(hex) {
+  if (teintesCalculees.has(hex)) return teintesCalculees.get(hex);
+  if (!teintesOrigine.has(hex)) teintesOrigine.set(hex, new THREE.Color(hex));
+  const hsl = {};
+  teintesOrigine.get(hex).getHSL(hsl);
+  const neutre = saturationAccent < 0.12;
+  const teinte = neutre ? hsl.h : (hsl.h + decalageTeinte + 1) % 1;
+  const saturation = neutre ? hsl.s * 0.15 : hsl.s;
+  const couleur = new THREE.Color().setHSL(teinte, saturation, hsl.l);
+  teintesCalculees.set(hex, couleur);
+  return couleur;
+}
+
+/* Applique la teinte de l'accent à tous les matériaux d'un groupe (et aux
+   lumières données), une fois pour chaque matériau. */
+function teinterParAccent(racine, lumieres = []) {
+  majDecalageTeinte();
+  const vus = new Set();
+  const appliquer = (materiau) => {
+    if (!materiau?.color || vus.has(materiau)) return;
+    vus.add(materiau);
+    if (!materiau.userData.couleurOrigine) materiau.userData.couleurOrigine = materiau.color.clone();
+    materiau.color.copy(couleurTeintee(materiau.userData.couleurOrigine.getHex()));
+  };
+  racine.traverse((objet) => {
+    if (!objet.material) return;
+    for (const materiau of Array.isArray(objet.material) ? objet.material : [objet.material]) appliquer(materiau);
+  });
+  for (const lumiere of lumieres) {
+    if (!lumiere?.color) continue;
+    if (!lumiere.userData.couleurOrigine) lumiere.userData.couleurOrigine = lumiere.color.clone();
+    lumiere.color.copy(couleurTeintee(lumiere.userData.couleurOrigine.getHex()));
+  }
+}
+
 /* Base commune : rendu, caméra, lumières, pointeur, défilement, boucle et
    démontage. Chaque scène n'a plus qu'à remplir `groupe` et fournir `animer`. */
 export function creerScene(canvas, options = {}) {
@@ -868,6 +937,17 @@ export function initHero3D(canvas) {
   contour2.position.set(7, 3, -5);
   base.scene.add(contour1, contour2);
 
+  // Toute la scène (machine, halos, anneaux, particules, repères, lumières)
+  // suit l'accent du site, et se retinte quand il change dans l'admin.
+  const appliquerAccent = () => teinterParAccent(base.groupe, [contour1, contour2]);
+  appliquerAccent();
+  window.addEventListener("begy:look", appliquerAccent);
+  const detruireHero = base.detruire;
+  base.detruire = () => {
+    window.removeEventListener("begy:look", appliquerAccent);
+    detruireHero?.();
+  };
+
   const controle = creerControle3D(canvas, base, { sensibilite: 0.009, rappel: 6 });
   const mondeBuse = new THREE.Vector3();
 
@@ -908,10 +988,10 @@ export function initHero3D(canvas) {
     u.couches.forEach((c, i) => {
       c.mesh.visible = i <= couche;
       if (i === couche) {
-        c.mesh.material.color.setHex(0x9eeaf5);
+        c.mesh.material.color.copy(couleurTeintee(0x9eeaf5));
         c.mesh.material.opacity = 0.95;
       } else {
-        c.mesh.material.color.setHex(0x14b8a6);
+        c.mesh.material.color.copy(couleurTeintee(0x14b8a6));
         c.mesh.material.opacity = 0.7;
       }
     });
