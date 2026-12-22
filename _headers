@@ -8,7 +8,7 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-XSS-Protection: 0
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-rWvsNmcMHcaNYukArXhiM0lQJsKdowPKYGXcpsKaJCY=' 'sha256-YGjd2HbVurhhIJdNGJC8If2spJ0tXDqFsWcfDSMXy1Y=' 'sha256-kOAEB6Oh13Nwhy7YoWacA4WWHG5yVb0Do8Cj5278m2w=' 'sha256-pVoj8apSCyGjxKdD4bhc+URdn7h00I09H1FxiDog9O8=' 'sha256-PtXRbxnzSSUDy2+PUDCIPyeeEvofzjWJ+E0cenojVD8=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://opengraph.githubassets.com https://avatars.githubusercontent.com https://github.com; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-rWvsNmcMHcaNYukArXhiM0lQJsKdowPKYGXcpsKaJCY=' 'sha256-YGjd2HbVurhhIJdNGJC8If2spJ0tXDqFsWcfDSMXy1Y=' 'sha256-kOAEB6Oh13Nwhy7YoWacA4WWHG5yVb0Do8Cj5278m2w=' 'sha256-pVoj8apSCyGjxKdD4bhc+URdn7h00I09H1FxiDog9O8=' 'sha256-ZatxIEf9+PnqJdhl89LLmwmY/19IZaajs4gAZtMNgno=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://opengraph.githubassets.com https://avatars.githubusercontent.com https://github.com; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'
 
 /assets/fonts/*
   Cache-Control: public, max-age=31536000, immutable
