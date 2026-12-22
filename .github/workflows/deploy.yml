@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+  schedule:
+    # Chaque nuit : l'image de partage est régénérée pour suivre la saison en
+    # cours (WRC, F1, DTM...) même quand rien d'autre ne change.
+    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions:

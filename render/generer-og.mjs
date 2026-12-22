@@ -1,6 +1,6 @@
 ﻿// Génère assets/og.png à partir des données réelles du site : année courante,
 // nom affiché, slogan, localisation/fuseau, statut du moment et URL publique.
-// Usage : node render/generer-og.mjs [baseUrl]
+// Usage : node render/generer-og.mjs [baseUrl] [fichierSortie]
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,9 @@ import { chromium } from "playwright";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = (process.argv[2] || "https://begy02300-8dv.pages.dev").replace(/\/$/, "");
-const SORTIE = path.join(ROOT, "assets", "og.png");
+const SORTIE = process.argv[3]
+  ? path.resolve(process.argv[3])
+  : path.join(ROOT, "assets", "og.png");
 
 // --- Données réelles -------------------------------------------------------
 let status = {};
@@ -100,4 +102,4 @@ await page.setContent(html, { waitUntil: "networkidle" });
 await page.evaluate(() => document.fonts.ready);
 await page.screenshot({ path: SORTIE });
 await browser.close();
-console.log("assets/og.png régénéré :", nom, "·", annee, "·", lieu, "·", statut || "(pas de statut)", "·", domaine);
+console.log("Image de partage régénérée :", SORTIE, "·", nom, "·", annee, "·", lieu, "·", statut || "(pas de statut)", "·", domaine);
