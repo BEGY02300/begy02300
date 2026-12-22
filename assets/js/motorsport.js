@@ -84,6 +84,41 @@ export function choisirEvenement(evenements, aujourdhui = new Date().toISOString
     .sort((a, b) => a.start.localeCompare(b.start))[0] || null;
 }
 
+// Nombre de jours avant le début où un événement commence à s'afficher.
+export const FENETRE_AVANT_JOURS = 7;
+
+function decaler(iso, jours) {
+  const date = new Date(iso + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() + jours);
+  return date.toISOString().slice(0, 10);
+}
+
+const evenementsValides = (evenements) => (Array.isArray(evenements) ? evenements : []).filter(
+  (e) => e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.start || ""))
+);
+
+/* Prochain événement de chaque sport (catégorie) : celui en cours s'il y en a
+   un, sinon le plus proche à venir. Les événements terminés sont ignorés. */
+export function prochainsParChampionnat(evenements, aujourdhui = new Date().toISOString().slice(0, 10)) {
+  const prochains = {};
+  for (const evenement of evenementsValides(evenements)) {
+    if ((evenement.end || evenement.start) < aujourdhui) continue;
+    const actuel = prochains[evenement.championship];
+    if (!actuel || evenement.start < actuel.start) prochains[evenement.championship] = evenement;
+  }
+  return prochains;
+}
+
+/* Événements à afficher : en cours, ou qui commencent dans les `jours`
+   prochains jours (7 par défaut), triés par date de début. Un GP lointain
+   (ex. Monaco en juin 2027) reste masqué. */
+export function evenementsVisibles(evenements, aujourdhui = new Date().toISOString().slice(0, 10), jours = FENETRE_AVANT_JOURS) {
+  const limite = decaler(aujourdhui, jours);
+  return evenementsValides(evenements)
+    .filter((e) => (e.start <= aujourdhui ? aujourdhui <= (e.end || e.start) : e.start <= limite))
+    .sort((a, b) => a.start.localeCompare(b.start) || a.championship.localeCompare(b.championship));
+}
+
 /* Date d'un champ ICS (DATE ou DATE-TIME) au format AAAA-MM-JJ. */
 function dateIcs(valeur) {
   const match = /^(\d{4})(\d{2})(\d{2})/.exec(String(valeur || ""));

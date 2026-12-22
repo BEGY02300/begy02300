@@ -11,7 +11,7 @@ import {
 } from "./data.js";
 import { initNavGlider, initTabGlider } from "./nav-glider.js";
 import { appliquerOriginePartage } from "./partage.js";
-import { choisirEvenement } from "./motorsport.js";
+import { evenementsVisibles } from "./motorsport.js";
 import { iconePlateforme } from "./icones-plateformes.js";
 
 const CONFIG = window.PORTFOLIO_CONFIG || {};
@@ -2204,9 +2204,9 @@ function initFooterAtelier() {
 }
 
 /* Calendrier motorsport (data/motorsport-calendar.json, généré par GitHub) :
-   affiche l'événement en cours ou le prochain avec sa catégorie, son circuit,
-   ses dates et la couleur de sa catégorie. Muet si le fichier est absent ou
-   ne contient que des événements passés. */
+   affiche l'événement en cours, ou celui qui commence dans la semaine, avec sa
+   catégorie, son circuit, ses dates et la couleur de sa catégorie. Muet si le
+   fichier est absent ou si le prochain GP est encore lointain. */
 function initEvenementMotorsport() {
   const bloc = $("hero-event");
   if (!bloc) return;
@@ -2225,7 +2225,7 @@ function initEvenementMotorsport() {
   fetch("/data/motorsport-calendar.json", { headers: { Accept: "application/json" } })
     .then((reponse) => (reponse.ok ? reponse.json() : null))
     .then((calendrier) => {
-      const evenement = choisirEvenement(calendrier);
+      const evenement = evenementsVisibles(calendrier)[0];
       if (!evenement) return;
       bloc.style.setProperty("--event-color", evenement.color || "");
       const cat = $("hero-event-cat");

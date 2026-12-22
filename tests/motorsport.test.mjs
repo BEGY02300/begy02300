@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  COULEURS, analyserIcs, choisirEvenement, fusionner, normaliserChampionnat, normaliserEvenement,
+  COULEURS, FENETRE_AVANT_JOURS, analyserIcs, choisirEvenement, evenementsVisibles, fusionner,
+  normaliserChampionnat, normaliserEvenement, prochainsParChampionnat,
 } from "../assets/js/motorsport.js";
 
 test("motorsport : couleurs exactes par catégorie", () => {
@@ -80,4 +81,39 @@ test("motorsport : flux ICS (date seule, lieu échappé, lignes repliées)", () 
   });
   assert.equal(evenements[1].event, "GP de France MotoGP", "ligne repliée recollée");
   assert.equal(evenements[1].end, "2026-05-17");
+});
+
+test("motorsport : prochain événement par sport", () => {
+  const calendrier = [
+    { championship: "F1", event: "Passe", start: "2026-03-01", end: "2026-03-03" },
+    { championship: "F1", event: "Monaco 2027", start: "2027-06-03", end: "2027-06-06" },
+    { championship: "F1", event: "Prochain", start: "2027-03-01", end: "2027-03-03" },
+    { championship: "MotoGP", event: "En cours", start: "2026-06-12", end: "2026-06-14" },
+  ];
+  const prochains = prochainsParChampionnat(calendrier, "2026-06-13");
+  assert.equal(prochains.F1.event, "Prochain", "le plus proche à venir, pas le lointain");
+  assert.equal(prochains.MotoGP.event, "En cours", "l'événement en cours prime");
+  assert.equal(prochains.DTM, undefined, "aucun événement DTM");
+});
+
+test("motorsport : affichage limité à la semaine avant l'événement", () => {
+  assert.equal(FENETRE_AVANT_JOURS, 7);
+  const monaco = { championship: "F1", event: "Monaco", start: "2027-06-03", end: "2027-06-06" };
+  const calendrier = [monaco];
+  assert.deepEqual(evenementsVisibles(calendrier, "2026-12-22"), [], "trop loin : masqué");
+  assert.deepEqual(evenementsVisibles(calendrier, "2027-05-26"), [], "8 jours avant : masqué");
+  assert.equal(evenementsVisibles(calendrier, "2027-05-27")[0].event, "Monaco", "7 jours avant : affiché");
+  assert.equal(evenementsVisibles(calendrier, "2027-06-04")[0].event, "Monaco", "pendant");
+  assert.equal(evenementsVisibles(calendrier, "2027-06-06")[0].event, "Monaco", "dernier jour");
+  assert.deepEqual(evenementsVisibles(calendrier, "2027-06-07"), [], "après : masqué");
+});
+
+test("motorsport : plusieurs sports visibles triés par date", () => {
+  const calendrier = [
+    { championship: "WEC", event: "Spa", start: "2027-06-10", end: "2027-06-11" },
+    { championship: "F1", event: "Monaco", start: "2027-06-03", end: "2027-06-06" },
+    { championship: "WRC", event: "Japon", start: "2027-11-20", end: "2027-11-22" },
+  ];
+  const visibles = evenementsVisibles(calendrier, "2027-06-05");
+  assert.deepEqual(visibles.map((e) => e.event), ["Monaco", "Spa"]);
 });
