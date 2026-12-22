@@ -10,7 +10,6 @@ import {
   CLASSES_FALLBACK,
 } from "./data.js";
 import { initNavGlider, initTabGlider } from "./nav-glider.js";
-import { couleurPlateforme } from "./plateformes.js";
 
 const CONFIG = window.PORTFOLIO_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -1808,12 +1807,7 @@ function renderAccountThumb(account) {
       style: `object-fit:cover;object-position:${account.image.focusX || 50}% ${account.image.focusY || 50}%`,
     });
   }
-  return h("span", {
-    class: "mono-letter account-mono",
-    "aria-hidden": "true",
-    text: monogram(account.platform),
-    style: `color:${couleurPlateforme(account.platform)}`,
-  });
+  return h("span", { class: "mono-letter account-mono", "aria-hidden": "true", text: monogram(account.platform) });
 }
 
 function renderPreview(account) {
