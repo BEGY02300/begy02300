@@ -11,7 +11,9 @@ permissions:
 
 concurrency:
   group: cloudflare-pages-production
-  cancel-in-progress: true
+  # Ne jamais annuler un déploiement en cours : le bot README pousse un commit
+  # après chaque push, ce qui relançait le workflow et annulait le déploiement.
+  cancel-in-progress: false
 
 jobs:
   test:
