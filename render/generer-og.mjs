@@ -1,4 +1,4 @@
-// Génère assets/og.png à partir des données réelles du site : année courante,
+﻿// Génère assets/og.png à partir des données réelles du site : année courante,
 // nom affiché, slogan, localisation/fuseau, statut du moment et URL publique.
 // Usage : node render/generer-og.mjs [baseUrl]
 import fs from "node:fs";
@@ -27,6 +27,10 @@ const domaine = new URL(BASE).host;
 const fuseau = (() => {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris"; } catch { return "Europe/Paris"; }
 })();
+// Couleur d'accent réglée dans le dashboard (Apparence), sinon le cyan du site.
+const accent = /^#[0-9a-f]{6}$/i.test(status.appearance?.accent || "") ? status.appearance.accent : "#22d3ee";
+const [aR, aV, aB] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16));
+const accentA = (alpha) => `rgba(${aR}, ${aV}, ${aB}, ${alpha})`;
 
 // --- Rendu ---------------------------------------------------------------
 const echapper = (texte) => String(texte).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -42,24 +46,24 @@ body {
   position: relative; overflow: hidden; background: #04080c; color: #e8f6fb;
   font-family: "Hanken", sans-serif;
   background-image:
-    radial-gradient(70% 90% at 88% 8%, rgba(34, 211, 238, 0.16), transparent 62%),
-    linear-gradient(rgba(34, 211, 238, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.055) 1px, transparent 1px);
+    radial-gradient(70% 90% at 88% 8%, ${accentA(0.16)}, transparent 62%),
+    linear-gradient(${accentA(0.055)} 1px, transparent 1px),
+    linear-gradient(90deg, ${accentA(0.055)} 1px, transparent 1px);
   background-size: auto, 60px 60px, 60px 60px;
 }
-.cadre { position: absolute; inset: 34px; border: 1px solid rgba(34, 211, 238, 0.22); border-radius: 18px; }
+.cadre { position: absolute; inset: 34px; border: 1px solid ${accentA(0.22)}; border-radius: 18px; }
 .contenu { position: absolute; inset: 34px; padding: 44px 54px; display: flex; flex-direction: column; }
 .entete { display: flex; justify-content: space-between; align-items: center; font-family: "Mono", monospace; font-size: 17px; letter-spacing: 0.22em; text-transform: uppercase; color: #7f9aa8; }
 .entete .lieu { display: flex; align-items: center; gap: 12px; color: #9fb8c4; }
-.entete .lieu::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #22d3ee; box-shadow: 0 0 12px #22d3ee; }
+.entete .lieu::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: ${accent}; box-shadow: 0 0 12px ${accent}; }
 .marque { margin-top: 46px; font-family: "BSD", sans-serif; font-weight: 800; font-size: 150px; line-height: 0.82; letter-spacing: -0.01em; text-transform: uppercase; }
 .marque .plein { color: #e8f6fb; }
-.marque .creux { color: transparent; -webkit-text-stroke: 2.5px #22d3ee; }
+.marque .creux { color: transparent; -webkit-text-stroke: 2.5px ${accent}; }
 .nom { margin-top: 26px; display: flex; align-items: baseline; gap: 22px; }
 .nom b { font-family: "BSD", sans-serif; font-weight: 800; font-size: 60px; line-height: 1; text-transform: uppercase; letter-spacing: 0.01em; }
 .nom span { font-size: 27px; color: #9fb8c4; }
-.trait { margin-top: 26px; width: 104px; height: 4px; background: #22d3ee; box-shadow: 0 0 18px rgba(34, 211, 238, 0.7); }
-.statut { margin-top: 16px; font-family: "Mono", monospace; font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; color: #67e8f9; }
+.trait { margin-top: 26px; width: 104px; height: 4px; background: ${accent}; box-shadow: 0 0 18px ${accentA(0.7)}; }
+.statut { margin-top: 16px; font-family: "Mono", monospace; font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; color: ${accent}; }
 .pied { margin-top: auto; display: flex; justify-content: space-between; align-items: end; font-family: "Mono", monospace; font-size: 16px; letter-spacing: 0.14em; text-transform: uppercase; color: #7f9aa8; }
 .pied b { color: #e8f6fb; font-weight: 500; }
 </style></head>
