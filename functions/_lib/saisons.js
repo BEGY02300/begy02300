@@ -143,3 +143,28 @@ export function estSaisonConnue(valeur) {
   const cle = String(valeur || "").trim().toLowerCase();
   return cle === "auto" || cle === "aucune" || SAISONS.some((saison) => saison.id === cle);
 }
+
+// Couleurs personnalisées : une seule clé de réglage (JSON) du type
+// {"f1":"#ff0000"}. Une saison absente garde sa couleur d'origine.
+export const CLE_COULEURS_SAISONS = "saison_couleurs";
+
+/* Lit et filtre les couleurs personnalisées : identifiants connus et
+   couleurs #rrggbb uniquement ; le reste est ignoré. */
+export function lireCouleursSaisons(valeur) {
+  let objet = valeur;
+  if (typeof valeur === "string") {
+    try { objet = JSON.parse(valeur); } catch { return {}; }
+  }
+  if (!objet || typeof objet !== "object" || Array.isArray(objet)) return {};
+  const couleurs = {};
+  for (const saison of SAISONS) {
+    const couleur = String(objet[saison.id] || "").trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(couleur)) couleurs[saison.id] = couleur;
+  }
+  return couleurs;
+}
+
+/* Couleur d'une saison : personnalisée si réglée, sinon celle d'origine. */
+export function accentSaison(saison, couleurs = {}) {
+  return couleurs[saison.id] || saison.accent;
+}

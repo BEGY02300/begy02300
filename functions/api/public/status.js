@@ -2,7 +2,7 @@
 // Le profil stocké prime sur les valeurs par défaut de profile.js côté site ;
 // les champs vides retombent sur ces défauts (jamais de texte inventé ici).
 import { jsonResponse } from "../../_lib/util.js";
-import { resoudreSaison } from "../../_lib/saisons.js";
+import { accentSaison, lireCouleursSaisons, resoudreSaison } from "../../_lib/saisons.js";
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -16,7 +16,7 @@ export async function onRequest(context) {
   if (!env.DB) return jsonResponse(empty);
   try {
     const { results } = await env.DB.prepare(
-      "SELECT key, value FROM settings WHERE key IN ('status_text', 'profile_name', 'profile_slogan', 'profile_location', 'appearance_accent', 'appearance_theme', 'appearance_saison', 'seo_title', 'seo_description', 'seo_alt', 'seo_canonical', 'image_favicon', 'image_og')"
+      "SELECT key, value FROM settings WHERE key IN ('status_text', 'profile_name', 'profile_slogan', 'profile_location', 'appearance_accent', 'appearance_theme', 'appearance_saison', 'saison_couleurs', 'seo_title', 'seo_description', 'seo_alt', 'seo_canonical', 'image_favicon', 'image_og')"
     ).all();
     const map = {};
     for (const row of results || []) map[row.key] = row.value;
@@ -24,8 +24,11 @@ export async function onRequest(context) {
     const accent = /^#[0-9a-f]{6}$/i.test(map.appearance_accent || "") ? map.appearance_accent : null;
     const saisonForcee = String(map.appearance_saison || "").trim().toLowerCase() || "auto";
     // Thème saisonnier : période couverte par la date du jour, ou saison
-    // forcée depuis le dashboard. Son accent prime sur l'accent de base.
+    // forcée depuis le dashboard. Son accent prime sur l'accent de base ;
+    // chaque saison peut avoir une couleur personnalisée dans l'admin.
     const saison = resoudreSaison(saisonForcee);
+    const couleurs = lireCouleursSaisons(map.saison_couleurs);
+    const accentSaisonActive = saison ? accentSaison(saison, couleurs) : null;
     return jsonResponse(
       {
         text: clean(map.status_text),
@@ -37,13 +40,15 @@ export async function onRequest(context) {
         appearance: {
           accent,
           theme: ["dark", "light"].includes(map.appearance_theme) ? map.appearance_theme : null,
-          accentEffectif: saison ? saison.accent : accent,
+          accentEffectif: accentSaisonActive || accent,
           saison: saison
             ? {
                 id: saison.id,
                 nom: saison.nom,
                 discipline: saison.discipline,
-                accent: saison.accent,
+                accent: accentSaisonActive,
+                accentDefaut: saison.accent,
+                personnalisee: accentSaisonActive !== saison.accent,
                 evenement: saison.evenement,
                 ambiance: saison.ambiance,
                 forcee: saisonForcee === saison.id,
