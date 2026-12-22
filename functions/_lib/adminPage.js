@@ -396,6 +396,15 @@ button:disabled { opacity:.55; cursor:default; filter:none; }
 }
 .appearance-swatch { width:44px; height:44px; border-radius:12px; border:2px solid var(--line-strong); flex:none; }
 
+/* Couleurs par saison : pastille + « Auto » pour revenir à la couleur d'origine. */
+.saison-colors-field { margin-top:16px; }
+.saison-colors { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:10px; }
+.saison-color { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface); }
+.saison-color > label:first-child { flex:1; font-family:var(--font-mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
+.saison-color input[type="color"] { width:34px; height:26px; padding:0; border:1px solid var(--line); border-radius:6px; background:transparent; }
+.saison-color input[type="color"]:disabled { opacity:.38; }
+.saison-auto { display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); white-space:nowrap; }
+
 /* Choix d'image : champ libre + aperçu (galerie proposée en liste). */
 .image-field { display:flex; align-items:center; gap:10px; }
 .image-field input { flex:1; min-width:0; }
@@ -1089,6 +1098,17 @@ ${SAISONS.map((saison) => {
 <span class="appearance-swatch" id="appearance-swatch" aria-hidden="true"></span>
 <span class="small">Aperçu : <span id="appearance-preview-text">accent et thème du site</span></span>
 </div>
+<fieldset class="admin-fieldset saison-colors-field">
+<legend>Couleurs des thèmes saisonniers</legend>
+<p class="field-help">Coché « Auto », chaque championnat garde sa couleur d'origine. Sinon la couleur choisie s'applique quand ce thème est actif (site, icône, partage).</p>
+<div class="saison-colors">
+${SAISONS.map((saison) => `<div class="saison-color">
+<label for="saison-couleur-${saison.id}">${saison.nom}</label>
+<input id="saison-couleur-${saison.id}" type="color" value="${saison.accent}" data-couleur-saison="${saison.id}" data-defaut="${saison.accent}">
+<label class="saison-auto"><input type="checkbox" data-auto-saison="${saison.id}" checked> Auto</label>
+</div>`).join("\n")}
+</div>
+</fieldset>
 <div class="form-actions"><button type="submit" class="primary" id="appearance-save">Enregistrer l'apparence</button></div>
 </form>
 </div>
@@ -2311,6 +2331,13 @@ function fillAppearance(appearance) {
   form.elements.accent.value = appearance.accent || "#22d3ee";
   form.elements.theme.value = appearance.theme === "light" ? "light" : "dark";
   if (form.elements.saison) form.elements.saison.value = appearance.saison || "auto";
+  for (const input of form.querySelectorAll("[data-couleur-saison]")) {
+    const perso = appearance.saisonCouleurs?.[input.dataset.couleurSaison] || "";
+    input.value = perso || input.dataset.defaut;
+    input.disabled = !perso;
+    const auto = form.querySelector('[data-auto-saison="' + input.dataset.couleurSaison + '"]');
+    if (auto) auto.checked = !perso;
+  }
   updateAppearancePreview();
 }
 function updateAppearancePreview() {
@@ -2320,8 +2347,10 @@ function updateAppearancePreview() {
   if (!form || !swatch) return;
   const saison = form.elements.saison?.value || "auto";
   const option = form.elements.saison?.selectedOptions?.[0];
-  const accentSaison = saison !== "auto" && saison !== "aucune" ? option?.dataset.accent : "";
-  const accent = accentSaison || form.elements.accent.value;
+  const couleurPerso = saison !== "auto" && saison !== "aucune"
+    ? form.querySelector('[data-couleur-saison="' + saison + '"]')?.value
+    : "";
+  const accent = couleurPerso || option?.dataset.accent || form.elements.accent.value;
   swatch.style.background = accent;
   if (label) {
     const saisonTexte = saison === "auto" ? "saison auto" : saison === "aucune" ? "sans saison" : option?.dataset.nom || saison;
@@ -2329,6 +2358,15 @@ function updateAppearancePreview() {
   }
 }
 $("appearance-form").addEventListener("input", updateAppearancePreview);
+$("appearance-form").addEventListener("change", (event) => {
+  const auto = event.target.closest("[data-auto-saison]");
+  if (!auto) return;
+  const input = document.querySelector('[data-couleur-saison="' + auto.dataset.autoSaison + '"]');
+  if (!input) return;
+  input.disabled = auto.checked;
+  if (auto.checked) input.value = input.dataset.defaut;
+  updateAppearancePreview();
+});
 $("appearance-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
@@ -2337,9 +2375,14 @@ $("appearance-form").addEventListener("submit", async (event) => {
   const oldLabel = button.textContent;
   button.textContent = "Enregistrement…";
   try {
+    const saisonCouleurs = {};
+    for (const input of form.querySelectorAll("[data-couleur-saison]")) {
+      const auto = form.querySelector('[data-auto-saison="' + input.dataset.couleurSaison + '"]');
+      if (auto && !auto.checked) saisonCouleurs[input.dataset.couleurSaison] = input.value;
+    }
     const saved = await api("/api/admin/appearance", {
       method: "PUT",
-      body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value, saison: form.elements.saison?.value || "auto" }),
+      body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value, saison: form.elements.saison?.value || "auto", saisonCouleurs }),
     });
     fillAppearance(saved);
     showMsg("Apparence enregistrée (visible sur le site en moins d'une minute).");

@@ -104,3 +104,21 @@ test("endpoint statut : saison forcée depuis l'admin", async () => {
   assert.equal(data.appearance.accentEffectif, data.appearance.saison.accent);
   assert.equal(data.appearance.accent, "#00ffaa", "l'accent de base reste exposé");
 });
+
+test("endpoint statut : couleur de saison personnalisée dans l'admin", async () => {
+  const res = await publicStatus({
+    request: new Request("https://site.example/api/public/status"),
+    env: {
+      DB: fakeDb([
+        { key: "appearance_saison", value: "f1" },
+        { key: "saison_couleurs", value: JSON.stringify({ f1: "#123456", inconnue: "#ffffff" }) },
+      ]),
+    },
+  });
+  const data = await res.json();
+  assert.equal(data.appearance.saison.id, "f1");
+  assert.equal(data.appearance.saison.accent, "#123456", "couleur choisie");
+  assert.equal(data.appearance.saison.accentDefaut, "#e10600", "couleur d'origine conservée");
+  assert.equal(data.appearance.saison.personnalisee, true);
+  assert.equal(data.appearance.accentEffectif, "#123456");
+});

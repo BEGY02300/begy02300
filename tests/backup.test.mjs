@@ -102,6 +102,7 @@ function rawData() {
       appearance_accent: "#22D3EE",
       appearance_theme: "light",
       appearance_saison: "F1",
+      saison_couleurs: '{"f1":"#FF0000"}',
       status_text: "En cours",
       presence_enabled: "1",
       presence_show_game: "0",
@@ -155,7 +156,7 @@ test("sauvegarde : assemble le contenu éditable sans aucun secret", () => {
     { label: "Roue", x: 32, y: 68, url: "https://exemple.fr/roue", description: "Pièce" },
   ]);
   assert.deepEqual(doc.settings.profile, { name: "Auguste", slogan: "Slogan", location: "France" });
-  assert.deepEqual(doc.settings.appearance, { accent: "#22d3ee", theme: "light", saison: "f1" });
+  assert.deepEqual(doc.settings.appearance, { accent: "#22d3ee", theme: "light", saison: "f1", saisonCouleurs: { f1: "#ff0000" } });
   assert.equal(doc.settings.status.text, "En cours");
   assert.equal(doc.settings.presence.showGame, false);
   assert.equal(doc.settings.presence.showSpotify, true);
@@ -190,6 +191,7 @@ test("sauvegarde : normalisation aller-retour valide, réglages aplatis limités
   assert.equal(flat.profile_name, "Auguste");
   assert.equal(flat.appearance_theme, "light");
   assert.equal(flat.appearance_saison, "f1");
+  assert.equal(flat.saison_couleurs, '{"f1":"#ff0000"}');
   assert.equal(flat.presence_show_game, "0");
   assert.equal(flat.presence_hidden_games, '["Secret Game"]');
   assert.ok(!("preview_token_hash" in flat));
@@ -357,6 +359,14 @@ test("sauvegarde : valide strictement les réglages publics restaurés", () => {
   const badSaison = clone(sampleDoc());
   badSaison.settings.appearance.saison = "formule-1";
   assert.ok(normalizeBackupDocument(badSaison, { validateAccount }).errors.some((e) => e.includes("appearance.saison")));
+
+  const badCouleur = clone(sampleDoc());
+  badCouleur.settings.appearance.saisonCouleurs.f1 = "rouge";
+  assert.ok(normalizeBackupDocument(badCouleur, { validateAccount }).errors.some((e) => e.includes("saisonCouleurs.f1")));
+
+  const saisonInconnue = clone(sampleDoc());
+  saisonInconnue.settings.appearance.saisonCouleurs.formule2 = "#ffffff";
+  assert.ok(normalizeBackupDocument(saisonInconnue, { validateAccount }).errors.some((e) => e.includes("saison inconnue")));
 
   // Les anciennes sauvegardes sans saison restent valides (auto par défaut).
   const ancienne = clone(sampleDoc());

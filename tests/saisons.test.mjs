@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  SAISONS, estSaisonConnue, jourDeLAnnee, resoudreSaison, saisonPourDate,
+  SAISONS, accentSaison, estSaisonConnue, jourDeLAnnee, lireCouleursSaisons, resoudreSaison, saisonPourDate,
 } from "../functions/_lib/saisons.js";
 import { renderAdminPage } from "../functions/_lib/adminPage.js";
 
@@ -64,7 +64,20 @@ test("admin : le sélecteur de saison propose auto, chaque saison et aucune", ()
   const html = renderAdminPage("nonce-de-test");
   assert.match(html, /id="appearance-saison"/);
   assert.match(html, /name="saison"/);
-  for (const saison of SAISONS) assert.ok(html.includes(`value="${saison.id}"`), "option " + saison.id);
+  for (const saison of SAISONS) {
+    assert.ok(html.includes(`value="${saison.id}"`), "option " + saison.id);
+    assert.ok(html.includes(`data-couleur-saison="${saison.id}"`), "couleur " + saison.id);
+  }
   assert.ok(html.includes('value="auto"'));
   assert.ok(html.includes('value="aucune"'));
+});
+
+test("saisons : couleurs personnalisées lues et filtrées", () => {
+  assert.deepEqual(lireCouleursSaisons(null), {});
+  assert.deepEqual(lireCouleursSaisons("pas du json"), {});
+  assert.deepEqual(lireCouleursSaisons({ f1: "#FF0000", inconnue: "#123456", dtm: "rouge" }), { f1: "#ff0000" });
+  assert.deepEqual(lireCouleursSaisons('{"wec":"#00ff00"}'), { wec: "#00ff00" });
+  const f1 = SAISONS.find((saison) => saison.id === "f1");
+  assert.equal(accentSaison(f1, {}), f1.accent, "couleur d'origine par défaut");
+  assert.equal(accentSaison(f1, { f1: "#ff0000" }), "#ff0000", "couleur personnalisée");
 });

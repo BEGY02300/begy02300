@@ -26,7 +26,7 @@ import {
   slugifyClassName,
 } from "../../_lib/accounts.js";
 import { fetchPublicRepos } from "../../_lib/githubRepos.js";
-import { estSaisonConnue } from "../../_lib/saisons.js";
+import { SAISONS, estSaisonConnue, lireCouleursSaisons } from "../../_lib/saisons.js";
 import { PRESENCE_KEYS, readPresenceSettings } from "../../_lib/presence.js";
 import { parseLinks, parseTags, validateProject } from "../../_lib/showcase.js";
 import { imageStorage } from "../../_lib/storage.js";
@@ -950,6 +950,7 @@ export async function onRequest(context) {
       accent: map.appearance_accent || "#22d3ee",
       theme: map.appearance_theme === "light" ? "light" : "dark",
       saison: estSaisonConnue(map.appearance_saison) ? String(map.appearance_saison).trim().toLowerCase() : "auto",
+      saisonCouleurs: lireCouleursSaisons(map.saison_couleurs),
     });
   }
   if (route === "appearance" && request.method === "PUT") {
@@ -961,12 +962,26 @@ export async function onRequest(context) {
     if (!/^#[0-9a-fA-F]{6}$/.test(accent)) return jsonResponse({ error: "Couleur d'accent invalide (format #RRGGBB)" }, 400);
     if (!["dark", "light"].includes(theme)) return jsonResponse({ error: "Thème invalide (dark ou light)" }, 400);
     if (!estSaisonConnue(saison)) return jsonResponse({ error: "Thème saisonnier inconnu" }, 400);
+    const saisonCouleurs = {};
+    if (body?.saisonCouleurs !== undefined) {
+      if (!body.saisonCouleurs || typeof body.saisonCouleurs !== "object" || Array.isArray(body.saisonCouleurs)) {
+        return jsonResponse({ error: "Couleurs de saison invalides (objet attendu)" }, 400);
+      }
+      for (const [cle, valeur] of Object.entries(body.saisonCouleurs)) {
+        if (!SAISONS.some((s) => s.id === cle)) return jsonResponse({ error: "Saison inconnue : " + cle }, 400);
+        const couleur = String(valeur || "").trim().toLowerCase();
+        if (!couleur) continue; // vide = couleur d'origine (auto)
+        if (!/^#[0-9a-f]{6}$/.test(couleur)) return jsonResponse({ error: "Couleur de saison invalide pour " + cle }, 400);
+        saisonCouleurs[cle] = couleur;
+      }
+    }
     await setSetting(env.DB, "appearance_accent", accent.toLowerCase());
     await setSetting(env.DB, "appearance_theme", theme);
     await setSetting(env.DB, "appearance_saison", saison);
+    await setSetting(env.DB, "saison_couleurs", JSON.stringify(saisonCouleurs));
     await invalidatePublicCache(request, "/api/public/status");
     await audit(env.DB, request, "appearance_updated", theme + " · saison " + saison);
-    return jsonResponse({ accent: accent.toLowerCase(), theme, saison });
+    return jsonResponse({ accent: accent.toLowerCase(), theme, saison, saisonCouleurs });
   }
 
   // --- Identité & SEO (titre, description, alt, canonical, images) ---
