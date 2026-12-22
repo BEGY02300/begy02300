@@ -29,6 +29,9 @@ export async function onRequest(context) {
     const saison = resoudreSaison(saisonForcee);
     const couleurs = lireCouleursSaisons(map.saison_couleurs);
     const accentSaisonActive = saison ? accentSaison(saison, couleurs) : null;
+    // La couleur de saison ne remplace l'accent de base que si la saison est
+    // forcée dans l'admin ; en auto, le site garde la couleur choisie.
+    const accentEffectif = saison && saisonForcee === saison.id ? accentSaisonActive : accent;
     // Élément saisonnier de l'image de partage : sa propre couleur ou celle de
     // la saison affichée ; « auto » suit la date, indépendamment du thème.
     const ogForcee = String(map.og_saison || "").trim().toLowerCase() || "auto";
@@ -54,7 +57,7 @@ export async function onRequest(context) {
         appearance: {
           accent,
           theme: ["dark", "light"].includes(map.appearance_theme) ? map.appearance_theme : null,
-          accentEffectif: accentSaisonActive || accent,
+          accentEffectif,
           saison: saison
             ? {
                 id: saison.id,

@@ -1091,7 +1091,7 @@ ${SAISONS.map((saison) => {
 }).join("\n")}
 <option value="aucune" data-accent="">Aucun thème saisonnier</option>
 </select>
-<p class="field-help">« Auto » = le championnat en cours le plus proche de son événement phare ; forcer garde le thème toute l'année (couleur d'accent comprise).</p>
+<p class="field-help">« Auto » = le championnat en cours le plus proche de son événement phare ; forcer applique le thème (et sa couleur d'accent) toute l'année.</p>
 </div>
 <div>
 <label for="appearance-og-saison">Élément saisonnier de l'image de partage</label>
@@ -1109,7 +1109,7 @@ ${SAISONS.map((saison) => `<option value="${saison.id}">${saison.nom} · ${saiso
 </div>
 <fieldset class="admin-fieldset saison-colors-field">
 <legend>Couleurs des thèmes saisonniers</legend>
-<p class="field-help">Coché « Auto », chaque championnat garde sa couleur d'origine. Sinon la couleur choisie s'applique quand ce thème est actif (site, icône, partage).</p>
+<p class="field-help">Coché « Auto », chaque championnat garde sa couleur d'origine. Sinon la couleur choisie s'applique quand ce thème est forcé (site, icône, partage).</p>
 <div class="saison-colors">
 ${SAISONS.map((saison) => `<div class="saison-color">
 <label for="saison-couleur-${saison.id}">${saison.nom}</label>

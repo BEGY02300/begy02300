@@ -4,6 +4,7 @@ import {
   SAISONS, accentSaison, estSaisonConnue, jourDeLAnnee, lireCouleursSaisons, resoudreSaison, saisonPourDate,
 } from "../functions/_lib/saisons.js";
 import { renderAdminPage } from "../functions/_lib/adminPage.js";
+import { COULEURS as COULEURS_MOTORSPORT, normaliserChampionnat } from "../assets/js/motorsport.js";
 
 // Midi UTC : le jour civil est le même quel que soit le fuseau du serveur.
 const le = (mois, jour) => new Date(Date.UTC(2026, mois - 1, jour, 12));
@@ -58,6 +59,14 @@ test("saisons : valeurs acceptées par l'admin", () => {
   assert.ok(estSaisonConnue("auto"));
   assert.ok(estSaisonConnue("aucune"));
   assert.ok(!estSaisonConnue("formule-1"));
+});
+
+test("saisons : la palette du calendrier est celle des saisons", () => {
+  for (const saison of SAISONS) {
+    const categorie = normaliserChampionnat(saison.id);
+    assert.ok(categorie, "catégorie reconnue pour " + saison.id);
+    assert.equal(COULEURS_MOTORSPORT[categorie].toLowerCase(), saison.accent.toLowerCase(), "même couleur pour " + saison.id);
+  }
 });
 
 test("admin : le sélecteur de saison propose auto, chaque saison et aucune", () => {

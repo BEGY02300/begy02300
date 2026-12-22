@@ -551,14 +551,6 @@ function applyProfile() {
   } else {
     document.documentElement.removeAttribute("data-saison");
   }
-  const puceSaison = $("hero-saison");
-  if (puceSaison) {
-    puceSaison.textContent = saison && saison.id
-      ? "Saison " + saison.nom + " · " + saison.evenement + (saison.forcee ? " (forcée)" : "")
-      : "";
-    puceSaison.hidden = !(saison && saison.id);
-    if (saison && saison.ambiance) puceSaison.title = saison.ambiance;
-  }
   let storedTheme = null;
   try { storedTheme = localStorage.getItem("begy-theme"); } catch { /* stockage indisponible */ }
   if (look.theme && !storedTheme) {

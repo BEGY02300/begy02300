@@ -16,7 +16,7 @@ export const SAISONS = [
     fin: [11, 30],
     evenement: "Rallye Monte-Carlo",
     evenementJour: [1, 25],
-    accent: "#ff3b30",
+    accent: "#10B981",
     ambiance: "Neige et gravier, phares additionnels, accents rouge et blanc",
   },
   {
@@ -27,7 +27,7 @@ export const SAISONS = [
     fin: [11, 30],
     evenement: "24 Heures du Mans",
     evenementJour: [6, 14],
-    accent: "#2ea8ff",
+    accent: "#00D4FF",
     ambiance: "Ambiance nuit et néon, phares LED endurance, piste du Mans",
   },
   {
@@ -49,7 +49,7 @@ export const SAISONS = [
     fin: [11, 30],
     evenement: "GP de France · Le Mans",
     evenementJour: [5, 15],
-    accent: "#ffcc00",
+    accent: "#D6FF00",
     ambiance: "Accents du numéro 46, vibreurs, inclinaison, carbone",
   },
   {
@@ -60,7 +60,7 @@ export const SAISONS = [
     fin: [10, 31],
     evenement: "24 Heures de Spa",
     evenementJour: [6, 30],
-    accent: "#ffb300",
+    accent: "#FFAA00",
     ambiance: "Nuit endurance GT, phares jaunes, wireframe Audi R8",
   },
   {
@@ -71,7 +71,7 @@ export const SAISONS = [
     fin: [10, 31],
     evenement: "Finale de Hockenheim",
     evenementJour: [10, 15],
-    accent: "#c0c8d4",
+    accent: "#A855F7",
     ambiance: "Silhouette tourisme allemande, drapeau à damier",
   },
 ];

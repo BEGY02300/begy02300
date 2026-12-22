@@ -635,12 +635,6 @@ body.dialog-open {
   background: currentColor;
 }
 
-/* Pastille de saison : même pilule que le statut, en capitales discrètes. */
-.hero-saison {
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
 /* Événement motorsport en cours ou à venir (data/motorsport-calendar.json). */
 .hero-event {
   display: flex;
