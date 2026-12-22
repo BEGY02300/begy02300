@@ -1075,7 +1075,7 @@ pre.codes { margin:12px 0 0; padding:14px; border:1px dashed var(--accent-line);
 <div>
 <label for="appearance-accent">Couleur d'accent du site *</label>
 <input id="appearance-accent" type="color" name="accent" value="#22d3ee" required>
-<p class="field-help">Liens actifs, titres accentués et éléments interactifs.</p>
+<p class="field-help" id="accent-aide">Liens actifs, titres accentués et éléments interactifs.</p>
 </div>
 <div>
 <label for="appearance-theme">Thème par défaut</label>
@@ -2395,6 +2395,16 @@ function updateAppearancePreview() {
     : "";
   const accent = couleurPerso || option?.dataset.accent || form.elements.accent.value;
   swatch.style.background = accent;
+  const aide = $("accent-aide");
+  if (aide) {
+    const couleur = form.elements.accent.value;
+    const canaux = [1, 3, 5].map((i) => parseInt(couleur.slice(i, i + 2), 16) / 255);
+    const lin = (v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    const luminance = 0.2126 * lin(canaux[0]) + 0.7152 * lin(canaux[1]) + 0.0722 * lin(canaux[2]);
+    aide.textContent = luminance < 0.15
+      ? "⚠ Très sombre : boutons et textes d'accent seront presque invisibles sur le fond du site."
+      : "Liens actifs, titres accentués et éléments interactifs.";
+  }
   if (label) {
     const saisonTexte = saison === "auto" ? "saison auto" : saison === "aucune" ? "sans saison" : option?.dataset.nom || saison;
     label.textContent = (form.elements.theme.value === "light" ? "thème clair" : "thème sombre") + " · " + saisonTexte + " · accent " + accent;

@@ -512,6 +512,14 @@ function applyProfile() {
   const slogan = profile.slogan || CONFIG.bio || "Je crée, je teste, je recommence.";
   const location = profile.location || CONFIG.location || "France";
   const username = CONFIG.githubUsername || "BEGY02300";
+  // Texte du bouton plein : sombre sur un accent clair, clair sur un accent
+  // sombre (un accent noir reste lisible).
+  const encreAccent = (couleur) => {
+    const canaux = [1, 3, 5].map((i) => parseInt(couleur.slice(i, i + 2), 16) / 255);
+    const lin = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const luminance = 0.2126 * lin(canaux[0]) + 0.7152 * lin(canaux[1]) + 0.0722 * lin(canaux[2]);
+    return luminance > 0.35 ? "#031016" : "#f5f8fa";
+  };
 
   const nameEl = $("name");
   if (nameEl) {
@@ -555,6 +563,7 @@ function applyProfile() {
   const accentEffectif = /^#[0-9a-f]{6}$/i.test(look.accentEffectif || "") ? look.accentEffectif : look.accent;
   if (accentEffectif && /^#[0-9a-f]{6}$/i.test(accentEffectif)) {
     document.documentElement.style.setProperty("--accent-raw", accentEffectif);
+    document.documentElement.style.setProperty("--accent-ink", encreAccent(accentEffectif));
   }
   if (saison && saison.id) {
     document.documentElement.setAttribute("data-saison", String(saison.id));
