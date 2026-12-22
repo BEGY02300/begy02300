@@ -10,6 +10,7 @@ import {
   CLASSES_FALLBACK,
 } from "./data.js";
 import { initNavGlider, initTabGlider } from "./nav-glider.js";
+import { appliquerOriginePartage } from "./partage.js";
 import { iconePlateforme } from "./icones-plateformes.js";
 
 const CONFIG = window.PORTFOLIO_CONFIG || {};
@@ -567,6 +568,9 @@ function applyProfile() {
   window.dispatchEvent(new CustomEvent("begy:look"));
   // Métadonnées de partage réglées dans le dashboard.
   appliquerSeo(state.status && state.status.seo);
+  // Les URL de partage du HTML statique visent la production : on les ramène
+  // sur le site réellement ouvert (preview compris).
+  appliquerOriginePartage();
   // L'icône de l'onglet suit l'accent (sauf icône personnalisée réglée dans l'admin).
   if (!(state.status && state.status.seo && state.status.seo.favicon)) {
     const accent = (accentEffectif && /^#[0-9a-f]{6}$/i.test(accentEffectif))

@@ -6,6 +6,7 @@
 
 import { initNavGlider } from "/assets/js/nav-glider.js";
 import { initFond3D } from "/assets/js/fond3d.js";
+import { appliquerOriginePartage } from "/assets/js/partage.js";
 import { iconePlateforme } from "/assets/js/icones-plateformes.js";
 import { couleurPlateforme } from "/assets/js/plateformes.js";
 
@@ -191,6 +192,7 @@ async function initApparence() {
   }
 }
 initApparence();
+appliquerOriginePartage();
 
 initNavGlider(document.querySelector(".main-nav"));
 initFond3D(document.getElementById("fond-3d"));

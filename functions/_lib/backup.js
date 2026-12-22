@@ -24,6 +24,7 @@ export const BACKUP_SETTING_KEYS = [
   "appearance_accent",
   "appearance_theme",
   "appearance_saison",
+  "og_saison",
   "saison_couleurs",
   "status_text",
   "presence_enabled",
@@ -209,6 +210,7 @@ export function assembleBackupDocument(data = {}, { exportedAt = new Date().toIS
         accent: /^#[0-9a-f]{6}$/i.test(accentRaw) ? accentRaw : "#22d3ee",
         theme: settingsMap.appearance_theme === "light" ? "light" : "dark",
         saison: estSaisonConnue(settingsMap.appearance_saison) ? String(settingsMap.appearance_saison).trim().toLowerCase() : "auto",
+        ogSaison: estSaisonConnue(settingsMap.og_saison) ? String(settingsMap.og_saison).trim().toLowerCase() : "auto",
         saisonCouleurs: lireCouleursSaisons(settingsMap.saison_couleurs),
       },
       status: { text: String(settingsMap.status_text || "").trim().slice(0, 140) },
@@ -580,6 +582,8 @@ export function normalizeBackupDocument(input, { validateAccount } = {}) {
     if (theme !== "dark" && theme !== "light") fail("settings.appearance.theme : dark ou light attendu");
     const saisonBrute = raw.appearance.saison === undefined ? "auto" : raw.appearance.saison;
     if (!estSaisonConnue(saisonBrute)) fail("settings.appearance.saison : auto, aucune ou une saison connue attendu");
+    const ogSaisonBrute = raw.appearance.ogSaison === undefined ? "auto" : raw.appearance.ogSaison;
+    if (!estSaisonConnue(ogSaisonBrute)) fail("settings.appearance.ogSaison : auto, aucune ou une saison connue attendu");
     const couleurs = raw.appearance.saisonCouleurs === undefined ? {} : raw.appearance.saisonCouleurs;
     if (!couleurs || typeof couleurs !== "object" || Array.isArray(couleurs)) fail("settings.appearance.saisonCouleurs : objet attendu");
     const saisonCouleurs = lireCouleursSaisons(couleurs);
@@ -587,7 +591,7 @@ export function normalizeBackupDocument(input, { validateAccount } = {}) {
       if (!SAISONS.some((s) => s.id === cle)) fail("settings.appearance.saisonCouleurs : saison inconnue " + cle);
       if (!/^#[0-9a-f]{6}$/i.test(String(valeur || ""))) fail("settings.appearance.saisonCouleurs." + cle + " : couleur #rrggbb attendue");
     }
-    const appearance = { accent, theme, saison: String(saisonBrute).trim().toLowerCase(), saisonCouleurs };
+    const appearance = { accent, theme, saison: String(saisonBrute).trim().toLowerCase(), ogSaison: String(ogSaisonBrute).trim().toLowerCase(), saisonCouleurs };
 
     const status = { text: textField(raw.status, "text", 140, "settings.status") };
 
@@ -733,6 +737,7 @@ export function flattenBackupSettings(settings) {
     appearance_accent: s.appearance?.accent || "#22d3ee",
     appearance_theme: s.appearance?.theme === "light" ? "light" : "dark",
     appearance_saison: estSaisonConnue(s.appearance?.saison) ? String(s.appearance.saison).trim().toLowerCase() : "auto",
+    og_saison: estSaisonConnue(s.appearance?.ogSaison) ? String(s.appearance.ogSaison).trim().toLowerCase() : "auto",
     saison_couleurs: JSON.stringify(lireCouleursSaisons(s.appearance?.saisonCouleurs)),
     status_text: s.status?.text || "",
     presence_enabled: p.enabled === false ? "0" : "1",

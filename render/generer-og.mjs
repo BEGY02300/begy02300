@@ -35,6 +35,10 @@ const accent = [status.appearance?.accentEffectif, status.appearance?.accent]
   .find((valeur) => /^#[0-9a-f]{6}$/i.test(valeur || "")) || "#22d3ee";
 const [aR, aV, aB] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16));
 const accentA = (alpha) => `rgba(${aR}, ${aV}, ${aB}, ${alpha})`;
+// Élément saisonnier (damier + championnat) réglé dans l'admin : auto, forcé
+// sur une saison ou absent. Sa couleur suit les couleurs de saison.
+const motif = status.appearance?.ogMotif || null;
+const accentMotif = /^#[0-9a-f]{6}$/i.test(motif?.accent || "") ? motif.accent : accent;
 
 // --- Rendu ---------------------------------------------------------------
 const echapper = (texte) => String(texte).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -68,6 +72,9 @@ body {
 .nom span { font-size: 27px; color: #9fb8c4; }
 .trait { margin-top: 26px; width: 104px; height: 4px; background: ${accent}; box-shadow: 0 0 18px ${accentA(0.7)}; }
 .statut { margin-top: 16px; font-family: "Mono", monospace; font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; color: ${accent}; }
+.saison { margin-top: 18px; display: flex; align-items: center; gap: 14px; font-family: "Mono", monospace; font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; color: ${accentMotif}; }
+.saison .damier { width: 72px; height: 16px; flex: none; background-image: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0); background-size: 16px 16px; }
+.saison .saison-ev { color: #7f9aa8; }
 .pied { margin-top: auto; display: flex; justify-content: space-between; align-items: end; font-family: "Mono", monospace; font-size: 16px; letter-spacing: 0.14em; text-transform: uppercase; color: #7f9aa8; }
 .pied b { color: #e8f6fb; font-weight: 500; }
 </style></head>
@@ -79,6 +86,7 @@ body {
   <div class="nom"><b>${echapper(nom)}</b><span>${echapper(slogan)}</span></div>
   <div class="trait"></div>
   ${statut ? `<div class="statut">Statut du moment · ${echapper(statut)}</div>` : ""}
+  ${motif ? `<div class="saison"><span class="damier" aria-hidden="true"></span><span>${echapper(motif.nom)}</span><span class="saison-ev">${echapper(motif.evenement)}</span></div>` : ""}
   <div class="pied"><span>Développement web · Python · IA locale · Fabrication 3D</span><b>${echapper(domaine)}</b></div>
 </div>
 </body></html>`;
