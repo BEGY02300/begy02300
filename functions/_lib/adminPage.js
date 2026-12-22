@@ -2424,7 +2424,11 @@ $("og-regen-btn").addEventListener("click", async () => {
     await api("/api/admin/og/regenerate", { method: "POST", body: "{}" });
     showMsg("Image de partage : régénération lancée sur GitHub Actions (accent et élément saisonnier enregistrés).");
   } catch (err) {
-    showMsg("Régénération impossible : " + err.message, true);
+    if (/dispatch manquant/i.test(err.message)) {
+      showMsg("Régénération forcée indisponible sur ce déploiement : le jeton GitHub (GH_DISPATCH_TOKEN) n'est pas configuré sur l'environnement preview. Ici l'image est refaite à chaque déploiement du preview ; en production elle se régénère aussi chaque nuit à 0 h UTC+1.", true);
+    } else {
+      showMsg("Régénération impossible : " + err.message, true);
+    }
   } finally {
     button.disabled = false;
     button.textContent = oldLabel;
