@@ -47,6 +47,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # L'image de partage suit les données réelles (année, nom, slogan,
+      # localisation, statut, URL) : elle est régénérée à chaque déploiement.
+      - name: Install Chromium for OG image
+        run: npx playwright install chromium
+
+      - name: Generate OG image from live data
+        timeout-minutes: 5
+        continue-on-error: true
+        run: npm run og -- https://begy02300-8dv.pages.dev
+
       - name: Check secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

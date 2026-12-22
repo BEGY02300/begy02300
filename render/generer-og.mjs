@@ -75,8 +75,16 @@ body {
 </div>
 </body></html>`;
 
+const cheminChrome = [
+  process.env.CHROME_PATH,
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+  "/usr/bin/google-chrome",
+  "/opt/google/chrome/chrome",
+  "/usr/bin/chromium-browser",
+].filter(Boolean).find((p) => fs.existsSync(p));
 const browser = await chromium.launch({
-  executablePath: ["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe"].find((p) => fs.existsSync(p)),
+  ...(cheminChrome ? { executablePath: cheminChrome } : {}),
   args: ["--no-sandbox"],
 });
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
