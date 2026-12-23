@@ -3046,8 +3046,7 @@ button {
 }
 .btn:active,
 .showcase-filter:active,
-.detail-btn:active,
-.icon-btn:active {
+.detail-btn:active {
   transform: translateY(1px) scale(0.97);
 }
 

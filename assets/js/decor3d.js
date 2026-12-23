@@ -43,9 +43,12 @@ function lireAccent() {
   return styles.getPropertyValue("--accent-raw").trim() || styles.getPropertyValue("--accent").trim() || "#22d3ee";
 }
 
-/* Recalcule le décalage de teinte depuis l'accent courant et vide le cache. */
+/* Recalcule le décalage de teinte depuis l'accent courant et vide le cache.
+   Seul un événement (fête) colore les scènes ; sans événement elles restent
+   neutres, dans leurs couleurs d'origine. */
 function majDecalageTeinte() {
-  const accent = new THREE.Color(lireAccent());
+  const fete = document.documentElement.getAttribute("data-fete");
+  const accent = new THREE.Color(fete ? lireAccent() : "#22d3ee");
   const a = {};
   const r = {};
   accent.getHSL(a);
@@ -92,6 +95,20 @@ function teinterParAccent(racine, lumieres = []) {
     if (!lumiere.userData.couleurOrigine) lumiere.userData.couleurOrigine = lumiere.color.clone();
     lumiere.color.copy(couleurTeintee(lumiere.userData.couleurOrigine.getHex()));
   }
+}
+
+/* Fait suivre l'événement à une scène : teinte maintenant, puis à chaque
+   changement d'apparence (fête activée/coupée, couleur modifiée). */
+function suivreAccent(base, lumieres = []) {
+  if (!base?.groupe) return;
+  const appliquer = () => teinterParAccent(base.groupe, lumieres);
+  appliquer();
+  window.addEventListener("begy:look", appliquer);
+  const detruire = base.detruire;
+  base.detruire = () => {
+    window.removeEventListener("begy:look", appliquer);
+    detruire?.();
+  };
 }
 
 /* Base commune : rendu, caméra, lumières, pointeur, défilement, boucle et
@@ -661,6 +678,7 @@ export function initNavCristal(canvas) {
     base.camera.position.y = 0.45 - pointeur.y * 0.25;
     base.camera.lookAt(0, 0, 0);
   });
+  suivreAccent(base);
   return base;
 }
 
@@ -975,15 +993,8 @@ export function initHero3D(canvas) {
   base.scene.add(contour1, contour2);
 
   // Toute la scène (machine, halos, anneaux, particules, repères, lumières)
-  // suit l'accent du site, et se retinte quand il change dans l'admin.
-  const appliquerAccent = () => teinterParAccent(base.groupe, [contour1, contour2]);
-  appliquerAccent();
-  window.addEventListener("begy:look", appliquerAccent);
-  const detruireHero = base.detruire;
-  base.detruire = () => {
-    window.removeEventListener("begy:look", appliquerAccent);
-    detruireHero?.();
-  };
+  // suit l'événement actif et se retinte quand il change dans l'admin.
+  suivreAccent(base, [contour1, contour2]);
 
   const controle = creerControle3D(canvas, base, { sensibilite: 0.009, rappel: 6 });
   const mondeBuse = new THREE.Vector3();
@@ -1270,6 +1281,7 @@ export function initContactDivider3D(canvas) {
     lueur.position.set(avion.position.x, 2, 5);
     lueur.intensity = 24 + survol * 16 + impulsion * 20;
   });
+  suivreAccent(base);
   return base;
 }
 
@@ -1782,5 +1794,6 @@ export function initContact3D(canvas) {
     lueur.position.set(douxX * 3, 2, 4);
     lueur.intensity = 24 + impulsion * 16;
   });
+  suivreAccent(base);
   return base;
 }
