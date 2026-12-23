@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { onRequest as publicStatus } from "../functions/api/public/status.js";
 import { SAISONS, saisonPourDate } from "../functions/_lib/saisons.js";
+import { resoudreFete } from "../functions/_lib/fetes.js";
 
 function fakeDb(rows) {
   return {
@@ -165,6 +166,29 @@ test("endpoint statut : fête prioritaire sur la saison", async () => {
   assert.equal(data.appearance.fete.emoji, "🎄");
   assert.equal(data.appearance.accentEffectif, "#e63946", "l'accent de la fête prime");
   assert.equal(data.appearance.saison.id, "f1", "la saison reste indiquée");
+});
+
+test("endpoint statut : une saison forcée passe avant une fête automatique", async () => {
+  const res = await publicStatus({
+    request: new Request("https://site.example/api/public/status"),
+    env: { DB: fakeDb([{ key: "appearance_saison", value: "wrc" }]) },
+  });
+  const data = await res.json();
+  assert.equal(data.appearance.saison.id, "wrc");
+  if (resoudreFete({})) {
+    assert.equal(data.appearance.fete, null, "la fête auto est écartée");
+    assert.equal(data.appearance.accentEffectif, SAISONS.find((s) => s.id === "wrc").accent);
+  }
+});
+
+test("endpoint statut : une fête forcée passe avant une saison forcée", async () => {
+  const res = await publicStatus({
+    request: new Request("https://site.example/api/public/status"),
+    env: { DB: fakeDb([{ key: "appearance_saison", value: "wrc" }, { key: "fete_mode", value: "halloween" }]) },
+  });
+  const data = await res.json();
+  assert.equal(data.appearance.fete.id, "halloween");
+  assert.equal(data.appearance.accentEffectif, "#ff8a00");
 });
 
 test("endpoint statut : élément saisonnier de partage forcé ou coupé", async () => {
