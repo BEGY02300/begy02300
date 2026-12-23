@@ -405,7 +405,19 @@ button:disabled { opacity:.55; cursor:default; filter:none; }
 .saison-color input[type="color"] { width:34px; height:26px; padding:0; border:1px solid var(--line); border-radius:6px; background:transparent; }
 .saison-color input[type="color"]:disabled { opacity:.38; }
 .saison-auto { display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); white-space:nowrap; }
-.periode-input { width:72px; flex:none; font-family:var(--font-mono); font-size:11px; text-align:center; }
+
+/* Dates des thèmes : une ligne par thème, champs alignés. */
+.periodes { display:grid; gap:8px; margin-top:10px; }
+.periode-ligne { display:grid; grid-template-columns:118px 78px 18px 78px; align-items:center; gap:8px; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface); }
+.periode-ligne-large { grid-template-columns:118px minmax(0, 1fr); }
+.periode-nom { font-family:var(--font-mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--muted); }
+.periode-input { width:100%; min-width:0; font-family:var(--font-mono); font-size:11px; text-align:center; padding:6px 4px; }
+.periode-ligne input[type="date"] { width:100%; min-width:0; }
+.periode-fleche { text-align:center; color:var(--faint); font-size:11px; }
+@media (max-width:560px) {
+  .periode-ligne { grid-template-columns:minmax(0, 1fr) 64px 14px 64px; }
+  .periode-ligne-large { grid-template-columns:1fr; }
+}
 
 /* Choix d'image : champ libre + aperçu (galerie proposée en liste). */
 .image-field { display:flex; align-items:center; gap:10px; }
@@ -1133,11 +1145,6 @@ ${FETES.map((fete) => `<option value="${fete.id}">${fete.emoji} ${fete.nom}</opt
 </select>
 </div>
 <div>
-<label for="fete-anniversaire">Anniversaire (jour)</label>
-<input id="fete-anniversaire" name="feteAnniversaire" type="date">
-<p class="field-help">Vide = 3 juin. Utilisé quand la fête est « Automatique ».</p>
-</div>
-<div>
 <label for="fete-debut">Début (facultatif)</label>
 <input id="fete-debut" name="feteDebut" type="datetime-local">
 </div>
@@ -1149,20 +1156,24 @@ ${FETES.map((fete) => `<option value="${fete.id}">${fete.emoji} ${fete.nom}</opt
 </fieldset>
 <fieldset class="admin-fieldset saison-colors-field">
 <legend>Dates des thèmes</legend>
-<p class="field-help">Format mois-jour (MM-JJ). Ces périodes décident quand un thème s'active automatiquement ; l'anniversaire se règle ci-dessus.</p>
-<div class="saison-colors">
-${SAISONS.map((saison) => `<div class="saison-color">
-<label for="periode-${saison.id}-debut">${saison.nom}</label>
-<input id="periode-${saison.id}-debut" class="periode-input" type="text" inputmode="numeric" maxlength="5" placeholder="MM-JJ" data-periode-saison="${saison.id}" data-borne="debut">
-<span aria-hidden="true">→</span>
+<p class="field-help">Format mois-jour (MM-JJ) : ces périodes décident quand un thème s'active automatiquement.</p>
+<div class="periodes">
+${SAISONS.map((saison) => `<div class="periode-ligne">
+<span class="periode-nom">${saison.nom}</span>
+<input id="periode-${saison.id}-debut" class="periode-input" type="text" inputmode="numeric" maxlength="5" placeholder="MM-JJ" data-periode-saison="${saison.id}" data-borne="debut" aria-label="Début de la période ${saison.nom}">
+<span class="periode-fleche" aria-hidden="true">→</span>
 <input id="periode-${saison.id}-fin" class="periode-input" type="text" inputmode="numeric" maxlength="5" placeholder="MM-JJ" data-periode-saison="${saison.id}" data-borne="fin" aria-label="Fin de la période ${saison.nom}">
 </div>`).join("\n")}
-${FETES.filter((fete) => fete.periode).map((fete) => `<div class="saison-color">
-<label for="periode-${fete.id}-debut">${fete.emoji} ${fete.nom}</label>
-<input id="periode-${fete.id}-debut" class="periode-input" type="text" inputmode="numeric" maxlength="5" placeholder="MM-JJ" data-periode-fete="${fete.id}" data-borne="debut">
-<span aria-hidden="true">→</span>
+${FETES.filter((fete) => fete.periode).map((fete) => `<div class="periode-ligne">
+<span class="periode-nom">${fete.emoji} ${fete.nom}</span>
+<input id="periode-${fete.id}-debut" class="periode-input" type="text" inputmode="numeric" maxlength="5" placeholder="MM-JJ" data-periode-fete="${fete.id}" data-borne="debut" aria-label="Début de la période ${fete.nom}">
+<span class="periode-fleche" aria-hidden="true">→</span>
 <input id="periode-${fete.id}-fin" class="periode-input" type="text" inputmode="numeric" maxlength="5" placeholder="MM-JJ" data-periode-fete="${fete.id}" data-borne="fin" aria-label="Fin de la période ${fete.nom}">
 </div>`).join("\n")}
+<div class="periode-ligne periode-ligne-large">
+<label class="periode-nom" for="fete-anniversaire">🎂 Anniversaire</label>
+<input id="fete-anniversaire" name="feteAnniversaire" type="date">
+</div>
 </div>
 </fieldset>
 <div class="form-actions"><button type="submit" class="primary" id="appearance-save">Enregistrer l'apparence</button><button type="button" id="og-regen-btn">Régénérer l'image de partage</button></div>
@@ -2390,7 +2401,7 @@ function fillAppearance(appearance) {
   if (form.elements.ogSaison) form.elements.ogSaison.value = appearance.ogSaison || "auto";
   const fete = appearance.fete || {};
   if (form.elements.feteMode) form.elements.feteMode.value = fete.mode || "auto";
-  if (form.elements.feteAnniversaire) form.elements.feteAnniversaire.value = fete.anniversaire || "";
+  if (form.elements.feteAnniversaire) form.elements.feteAnniversaire.value = fete.anniversaire || "2000-06-03";
   if (form.elements.feteDebut) form.elements.feteDebut.value = fete.debut || "";
   if (form.elements.feteFin) form.elements.feteFin.value = fete.fin || "";
   for (const input of form.querySelectorAll("[data-periode-saison]")) {
