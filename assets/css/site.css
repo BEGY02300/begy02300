@@ -2460,21 +2460,29 @@ dialog[open].is-closing {
 
 .class-link-body {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
 }
 
 .class-link-platform {
   font-size: 0.875rem;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .class-link-user {
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--faint);
-  overflow-wrap: anywhere;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .class-link.is-draft .class-link-platform::after {
@@ -3741,20 +3749,28 @@ html {
 .link-text {
   display: flex;
   flex: 1;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
 }
 
 .link-platform {
   font-weight: 650;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .link-user {
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--faint);
-  overflow-wrap: anywhere;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .link-arrow {
