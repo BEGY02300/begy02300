@@ -205,5 +205,140 @@
     "start": "2026-12-04",
     "end": "2026-12-06",
     "color": "#E10600"
+  },
+  {
+    "championship": "WRC",
+    "event": "Rallye Monte-Carlo",
+    "circuit": "",
+    "country": "Monaco",
+    "start": "2027-01-21",
+    "end": "2027-01-24",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Rally Sweden",
+    "circuit": "",
+    "country": "Sweden",
+    "start": "2027-02-18",
+    "end": "2027-02-21",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Safari Rally Kenya",
+    "circuit": "",
+    "country": "Kenya",
+    "start": "2027-03-18",
+    "end": "2027-03-21",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Croatia Rally",
+    "circuit": "",
+    "country": "Croatia",
+    "start": "2027-04-08",
+    "end": "2027-04-11",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Rally Islas Canarias",
+    "circuit": "",
+    "country": "Spain",
+    "start": "2027-05-06",
+    "end": "2027-05-09",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Rally Japan",
+    "circuit": "",
+    "country": "Japan",
+    "start": "2027-06-03",
+    "end": "2027-06-06",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Acropolis Rally Greece",
+    "circuit": "",
+    "country": "Greece",
+    "start": "2027-06-24",
+    "end": "2027-06-27",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Rally d'Italia",
+    "circuit": "",
+    "country": "Italy",
+    "start": "2027-07-08",
+    "end": "2027-07-11",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Delfi Rally Estonia",
+    "circuit": "",
+    "country": "Estonia",
+    "start": "2027-07-22",
+    "end": "2027-07-25",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Secto Rally Finland",
+    "circuit": "",
+    "country": "Finland",
+    "start": "2027-07-29",
+    "end": "2027-08-01",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Hankook Rally US",
+    "circuit": "",
+    "country": "United States",
+    "start": "2027-08-26",
+    "end": "2027-08-29",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Rally Scotland",
+    "circuit": "",
+    "country": "United Kingdom",
+    "start": "2027-09-30",
+    "end": "2027-10-03",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Rally del Paraguay",
+    "circuit": "",
+    "country": "Paraguay",
+    "start": "2027-10-21",
+    "end": "2027-10-24",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Rally Chile Biobio",
+    "circuit": "",
+    "country": "Chile",
+    "start": "2027-11-04",
+    "end": "2027-11-07",
+    "color": "#10B981"
+  },
+  {
+    "championship": "WRC",
+    "event": "Rally Saudi Arabia",
+    "circuit": "",
+    "country": "Saudi Arabia",
+    "start": "2027-11-24",
+    "end": "2027-11-27",
+    "color": "#10B981"
   }
 ]
