@@ -1966,13 +1966,17 @@ function selectAccount(account) {
 function renderClassLinks() {
   const list = $("class-links");
   if (!list) return;
+  // Révélation animée au premier rendu seulement : un changement de catégorie
+  // ne doit pas rejouer l'entrée (effet de sauts répétés).
+  const premiereFois = list.dataset.revele !== "1";
+  list.dataset.revele = "1";
   list.textContent = "";
   const inClass = accountState.visible.filter((account) => account.category === accountState.slug);
   for (const account of inClass) {
     const draft = isPreview && account.hidden;
     const link = h("a", {
       class: "class-link" + (draft ? " is-draft" : ""), href: account.url, target: "_blank", rel: "noopener noreferrer",
-    "data-reveal": "",
+    "data-reveal": premiereFois ? "" : null,
       "data-draft": draft ? "true" : null,
       dataset: { accountKey: accountKey(account) },
       "aria-label": account.platform + " - " + account.username + (draft ? " (brouillon)" : ""),
