@@ -16,8 +16,6 @@ est ajouté plus tard, sa source, son auteur et sa licence seront notés ici.
 
 - **Simple Icons** (https://simpleicons.org) - marques de plateformes de la page
   `/liens/`, licence CC0 1.0. Les marques restent la propriété de leurs détenteurs.
-- **Arcticons** (https://github.com/Arcticons-Team/Arcticons) - icône au trait de
-  Creality Cloud, par Donnnno, licence CC BY-SA 4.0.
 
 ## Polices
 
