@@ -81,6 +81,42 @@ export function estFeteConnue(valeur) {
   return cle === "auto" || cle === "aucune" || FETES.some((fete) => fete.id === cle);
 }
 
+const jourMois = (valeur) => {
+  const match = /^(\d{2})-(\d{2})$/.exec(String(valeur || "").trim());
+  if (!match) return null;
+  const mois = Number(match[1]);
+  const jour = Number(match[2]);
+  if (mois < 1 || mois > 12 || jour < 1 || jour > 31) return null;
+  return [mois, jour];
+};
+
+/* Périodes personnalisées des fêtes (Noël, Halloween) en JSON :
+   {"noel":{"debut":"12-01","fin":"12-31"}}. L'anniversaire a son propre
+   réglage. Valeurs invalides ignorées, absentes = périodes d'origine. */
+export function lirePeriodesFetes(valeur) {
+  let objet = valeur;
+  if (typeof valeur === "string") {
+    try { objet = JSON.parse(valeur); } catch { return {}; }
+  }
+  if (!objet || typeof objet !== "object" || Array.isArray(objet)) return {};
+  const periodes = {};
+  for (const fete of FETES) {
+    if (!fete.periode) continue;
+    const entree = objet[fete.id];
+    if (!entree || typeof entree !== "object") continue;
+    const debut = jourMois(entree.debut);
+    const fin = jourMois(entree.fin);
+    if (debut && fin) periodes[fete.id] = { debut, fin };
+  }
+  return periodes;
+}
+
+/* Période effective d'une fête : personnalisée si réglée, sinon d'origine. */
+export function periodeFete(fete, periodes = {}) {
+  const perso = periodes[fete.id];
+  return perso ? [perso.debut, perso.fin] : fete.periode;
+}
+
 /* Fête active : une fête forcée (limitée à la plage si elle est réglée), ou
    la fête automatique du jour (période propre, jour d'anniversaire). */
 export function resoudreFete(reglages = {}, date = new Date()) {
@@ -88,6 +124,7 @@ export function resoudreFete(reglages = {}, date = new Date()) {
   const jour = [Number(maintenant.slice(5, 7)), Number(maintenant.slice(8, 10))];
   const mode = String(reglages.mode || "auto").trim().toLowerCase();
   if (mode === "aucune") return null;
+  const periodes = lirePeriodesFetes(reglages.periodes);
   const debut = borneMinute(reglages.debut);
   const fin = borneMinute(reglages.fin, "fin");
   const dansPlage = (!debut || maintenant >= debut) && (!fin || maintenant <= fin);
@@ -103,7 +140,8 @@ export function resoudreFete(reglages = {}, date = new Date()) {
       }
       continue;
     }
-    if (dansPeriodeAuto(jour, fete.periode)) return { fete, auto: true };
+    const periode = periodeFete(fete, periodes);
+    if (dansPeriodeAuto(jour, periode)) return { fete, auto: true };
   }
   return null;
 }

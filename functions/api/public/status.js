@@ -2,8 +2,8 @@
 // Le profil stocké prime sur les valeurs par défaut de profile.js côté site ;
 // les champs vides retombent sur ces défauts (jamais de texte inventé ici).
 import { jsonResponse } from "../../_lib/util.js";
-import { accentSaison, lireCouleursSaisons, resoudreSaison, saisonPourDate, SAISONS } from "../../_lib/saisons.js";
-import { estJourFort, resoudreFete } from "../../_lib/fetes.js";
+import { accentSaison, lireCouleursSaisons, lirePeriodesSaisons, resoudreSaison, saisonPourDate, SAISONS } from "../../_lib/saisons.js";
+import { estJourFort, lirePeriodesFetes, resoudreFete } from "../../_lib/fetes.js";
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -17,7 +17,7 @@ export async function onRequest(context) {
   if (!env.DB) return jsonResponse(empty);
   try {
     const { results } = await env.DB.prepare(
-      "SELECT key, value FROM settings WHERE key IN ('status_text', 'profile_name', 'profile_slogan', 'profile_location', 'appearance_accent', 'appearance_theme', 'appearance_saison', 'og_saison', 'saison_couleurs', 'fete_mode', 'fete_debut', 'fete_fin', 'fete_anniversaire', 'seo_title', 'seo_description', 'seo_alt', 'seo_canonical', 'image_favicon', 'image_og')"
+      "SELECT key, value FROM settings WHERE key IN ('status_text', 'profile_name', 'profile_slogan', 'profile_location', 'appearance_accent', 'appearance_theme', 'appearance_saison', 'og_saison', 'saison_couleurs', 'saison_periodes', 'fete_mode', 'fete_debut', 'fete_fin', 'fete_anniversaire', 'fete_periodes', 'seo_title', 'seo_description', 'seo_alt', 'seo_canonical', 'image_favicon', 'image_og')"
     ).all();
     const map = {};
     for (const row of results || []) map[row.key] = row.value;
@@ -27,7 +27,8 @@ export async function onRequest(context) {
     // Thème saisonnier : période couverte par la date du jour, ou saison
     // forcée depuis le dashboard. Son accent prime sur l'accent de base ;
     // chaque saison peut avoir une couleur personnalisée dans l'admin.
-    const saison = resoudreSaison(saisonForcee);
+    const periodesSaisons = lirePeriodesSaisons(map.saison_periodes);
+    const saison = resoudreSaison(saisonForcee, new Date(), periodesSaisons);
     const couleurs = lireCouleursSaisons(map.saison_couleurs);
     const accentSaisonActive = saison ? accentSaison(saison, couleurs) : null;
     // Fêtes (Noël, Halloween, anniversaire) : prioritaires sur la saison.
@@ -36,6 +37,7 @@ export async function onRequest(context) {
       debut: map.fete_debut,
       fin: map.fete_fin,
       anniversaire: map.fete_anniversaire,
+      periodes: map.fete_periodes,
     });
     // Priorité des couleurs : le jour fort d'une fête (24-25/12, 31/10,
     // anniversaire) passe devant tout ; sinon une saison forcée garde son
@@ -52,7 +54,7 @@ export async function onRequest(context) {
     const ogForcee = String(map.og_saison || "").trim().toLowerCase() || "auto";
     const ogSaison = ogForcee === "aucune"
       ? null
-      : (SAISONS.find((s) => s.id === ogForcee) || saisonPourDate());
+      : (SAISONS.find((s) => s.id === ogForcee) || saisonPourDate(new Date(), periodesSaisons));
     const ogMotif = ogSaison
       ? {
           id: ogSaison.id,

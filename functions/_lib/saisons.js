@@ -109,18 +109,54 @@ function distanceDansLAnnee(a, b) {
   return Math.abs(a - b);
 }
 
-function dansPeriode(rang, saison) {
-  return rang >= rangJour(saison.debut) && rang <= rangJour(saison.fin);
+function dansPeriode(rang, debut, fin) {
+  return rang >= rangJour(debut) && rang <= rangJour(fin);
+}
+
+const jourMois = (valeur) => {
+  const match = /^(\d{2})-(\d{2})$/.exec(String(valeur || "").trim());
+  if (!match) return null;
+  const mois = Number(match[1]);
+  const jour = Number(match[2]);
+  if (mois < 1 || mois > 12 || jour < 1 || jour > 31) return null;
+  return [mois, jour];
+};
+
+/* Périodes personnalisées des saisons, stockées en JSON :
+   {"wrc":{"debut":"01-01","fin":"11-30"}}. Format MM-JJ, valeurs invalides
+   ignorées. Absentes = périodes d'origine. */
+export function lirePeriodesSaisons(valeur) {
+  let objet = valeur;
+  if (typeof valeur === "string") {
+    try { objet = JSON.parse(valeur); } catch { return {}; }
+  }
+  if (!objet || typeof objet !== "object" || Array.isArray(objet)) return {};
+  const periodes = {};
+  for (const saison of SAISONS) {
+    const entree = objet[saison.id];
+    if (!entree || typeof entree !== "object") continue;
+    const debut = jourMois(entree.debut);
+    const fin = jourMois(entree.fin);
+    if (debut && fin) periodes[saison.id] = { debut, fin };
+  }
+  return periodes;
+}
+
+/* Période effective d'une saison : personnalisée si réglée, sinon d'origine. */
+export function periodeSaison(saison, periodes = {}) {
+  const perso = periodes[saison.id];
+  return perso ? [perso.debut, perso.fin] : [saison.debut, saison.fin];
 }
 
 /* Saison dont la période couvre la date, la plus proche de son événement
    phare en cas de chevauchement ; null hors de toutes les périodes. */
-export function saisonPourDate(date = new Date()) {
+export function saisonPourDate(date = new Date(), periodes = {}) {
   const rang = jourDeLAnnee(date);
   let meilleure = null;
   let meilleureDistance = Infinity;
   for (const saison of SAISONS) {
-    if (!dansPeriode(rang, saison)) continue;
+    const [debut, fin] = periodeSaison(saison, periodes);
+    if (!dansPeriode(rang, debut, fin)) continue;
     const distance = distanceDansLAnnee(rang, rangJour(saison.evenementJour));
     if (distance < meilleureDistance) {
       meilleure = saison;
@@ -132,11 +168,11 @@ export function saisonPourDate(date = new Date()) {
 
 /* Saison effective : "" ou "auto" = selon la date, "aucune" = aucune,
    un identifiant connu = forcée, une valeur inconnue retombe sur l'auto. */
-export function resoudreSaison(forcee = "", date = new Date()) {
+export function resoudreSaison(forcee = "", date = new Date(), periodes = {}) {
   const cle = String(forcee || "").trim().toLowerCase();
   if (cle === "aucune" || cle === "none") return null;
   const choisie = SAISONS.find((saison) => saison.id === cle);
-  return choisie || saisonPourDate(date);
+  return choisie || saisonPourDate(date, periodes);
 }
 
 export function estSaisonConnue(valeur) {

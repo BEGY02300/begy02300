@@ -405,6 +405,7 @@ button:disabled { opacity:.55; cursor:default; filter:none; }
 .saison-color input[type="color"] { width:34px; height:26px; padding:0; border:1px solid var(--line); border-radius:6px; background:transparent; }
 .saison-color input[type="color"]:disabled { opacity:.38; }
 .saison-auto { display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); white-space:nowrap; }
+.periode-input { width:72px; flex:none; font-family:var(--font-mono); font-size:11px; text-align:center; }
 
 /* Choix d'image : champ libre + aperçu (galerie proposée en liste). */
 .image-field { display:flex; align-items:center; gap:10px; }
@@ -1144,6 +1145,24 @@ ${FETES.map((fete) => `<option value="${fete.id}">${fete.emoji} ${fete.nom}</opt
 <label for="fete-fin">Fin (facultatif)</label>
 <input id="fete-fin" name="feteFin" type="datetime-local">
 </div>
+</div>
+</fieldset>
+<fieldset class="admin-fieldset saison-colors-field">
+<legend>Dates des thèmes</legend>
+<p class="field-help">Format mois-jour (MM-JJ). Ces périodes décident quand un thème s'active automatiquement ; l'anniversaire se règle ci-dessus.</p>
+<div class="saison-colors">
+${SAISONS.map((saison) => `<div class="saison-color">
+<label for="periode-${saison.id}-debut">${saison.nom}</label>
+<input id="periode-${saison.id}-debut" class="periode-input" type="text" inputmode="numeric" maxlength="5" placeholder="MM-JJ" data-periode-saison="${saison.id}" data-borne="debut">
+<span aria-hidden="true">→</span>
+<input id="periode-${saison.id}-fin" class="periode-input" type="text" inputmode="numeric" maxlength="5" placeholder="MM-JJ" data-periode-saison="${saison.id}" data-borne="fin" aria-label="Fin de la période ${saison.nom}">
+</div>`).join("\n")}
+${FETES.filter((fete) => fete.periode).map((fete) => `<div class="saison-color">
+<label for="periode-${fete.id}-debut">${fete.emoji} ${fete.nom}</label>
+<input id="periode-${fete.id}-debut" class="periode-input" type="text" inputmode="numeric" maxlength="5" placeholder="MM-JJ" data-periode-fete="${fete.id}" data-borne="debut">
+<span aria-hidden="true">→</span>
+<input id="periode-${fete.id}-fin" class="periode-input" type="text" inputmode="numeric" maxlength="5" placeholder="MM-JJ" data-periode-fete="${fete.id}" data-borne="fin" aria-label="Fin de la période ${fete.nom}">
+</div>`).join("\n")}
 </div>
 </fieldset>
 <div class="form-actions"><button type="submit" class="primary" id="appearance-save">Enregistrer l'apparence</button><button type="button" id="og-regen-btn">Régénérer l'image de partage</button></div>
@@ -2374,6 +2393,12 @@ function fillAppearance(appearance) {
   if (form.elements.feteAnniversaire) form.elements.feteAnniversaire.value = fete.anniversaire || "";
   if (form.elements.feteDebut) form.elements.feteDebut.value = fete.debut || "";
   if (form.elements.feteFin) form.elements.feteFin.value = fete.fin || "";
+  for (const input of form.querySelectorAll("[data-periode-saison]")) {
+    input.value = appearance.saisonPeriodes?.[input.dataset.periodeSaison]?.[input.dataset.borne] || "";
+  }
+  for (const input of form.querySelectorAll("[data-periode-fete]")) {
+    input.value = appearance.fetePeriodes?.[input.dataset.periodeFete]?.[input.dataset.borne] || "";
+  }
   for (const input of form.querySelectorAll("[data-couleur-saison]")) {
     const perso = appearance.saisonCouleurs?.[input.dataset.couleurSaison] || "";
     input.value = perso || input.dataset.defaut;
@@ -2446,9 +2471,20 @@ async function sauvegarderApparence() {
     const auto = form.querySelector('[data-auto-saison="' + input.dataset.couleurSaison + '"]');
     if (auto && !auto.checked) saisonCouleurs[input.dataset.couleurSaison] = input.value;
   }
+  const lirePeriodes = (selecteur, cle) => {
+    const periodes = {};
+    for (const input of form.querySelectorAll(selecteur)) {
+      const id = input.dataset[cle];
+      periodes[id] = periodes[id] || {};
+      periodes[id][input.dataset.borne] = input.value.trim();
+    }
+    return periodes;
+  };
+  const saisonPeriodes = lirePeriodes("[data-periode-saison]", "periodeSaison");
+  const fetePeriodes = lirePeriodes("[data-periode-fete]", "periodeFete");
   const saved = await api("/api/admin/appearance", {
     method: "PUT",
-    body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value, saison: form.elements.saison?.value || "auto", ogSaison: form.elements.ogSaison?.value || "auto", saisonCouleurs, fete: { mode: form.elements.feteMode?.value || "auto", debut: form.elements.feteDebut?.value || "", fin: form.elements.feteFin?.value || "", anniversaire: form.elements.feteAnniversaire?.value || "" } }),
+    body: JSON.stringify({ accent: form.elements.accent.value, theme: form.elements.theme.value, saison: form.elements.saison?.value || "auto", ogSaison: form.elements.ogSaison?.value || "auto", saisonCouleurs, saisonPeriodes, fetePeriodes, fete: { mode: form.elements.feteMode?.value || "auto", debut: form.elements.feteDebut?.value || "", fin: form.elements.feteFin?.value || "", anniversaire: form.elements.feteAnniversaire?.value || "" } }),
   });
   fillAppearance(saved);
   dashboardDirty = false;
