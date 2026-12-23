@@ -37,11 +37,13 @@ export async function onRequest(context) {
       fin: map.fete_fin,
       anniversaire: map.fete_anniversaire,
     });
-    const accentFete = feteActive ? feteActive.fete.accent : null;
-    // La couleur de saison ne remplace l'accent de base que si la saison est
-    // forcée dans l'admin ; en auto, le site garde la couleur choisie.
-    // Une fête active (auto ou forcée) passe avant tout.
-    const accentEffectif = accentFete || (saison && saisonForcee === saison.id ? accentSaisonActive : accent);
+    // Priorité : choix explicite d'abord (fête forcée > saison forcée), puis
+    // automatique (fête > saison), puis accent de base.
+    const saisonForceeActive = Boolean(saison) && saisonForcee === saison.id;
+    const feteRetenue = feteActive && (!saisonForceeActive || feteActive.auto === false) ? feteActive : null;
+    const accentEffectif = feteRetenue
+      ? feteRetenue.fete.accent
+      : (saisonForceeActive ? accentSaisonActive : accent);
     // Élément saisonnier de l'image de partage : sa propre couleur ou celle de
     // la saison affichée ; « auto » suit la date, indépendamment du thème.
     const ogForcee = String(map.og_saison || "").trim().toLowerCase() || "auto";
@@ -82,15 +84,15 @@ export async function onRequest(context) {
               }
             : null,
           saisonForcee,
-          fete: feteActive
+          fete: feteRetenue
             ? {
-                id: feteActive.fete.id,
-                nom: feteActive.fete.nom,
-                emoji: feteActive.fete.emoji,
-                accent: feteActive.fete.accent,
-                accent2: feteActive.fete.accent2,
-                message: feteActive.fete.message,
-                auto: feteActive.auto,
+                id: feteRetenue.fete.id,
+                nom: feteRetenue.fete.nom,
+                emoji: feteRetenue.fete.emoji,
+                accent: feteRetenue.fete.accent,
+                accent2: feteRetenue.fete.accent2,
+                message: feteRetenue.fete.message,
+                auto: feteRetenue.auto,
               }
             : null,
           ogSaison: ogForcee,
