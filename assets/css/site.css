@@ -2399,6 +2399,12 @@ dialog[open].is-closing {
   padding-right: 3px;
   position: relative;
   z-index: 1;
+  /* Pas de barre visible : le défilement reste possible (molette, tactile). */
+  scrollbar-width: none;
+}
+
+.class-links::-webkit-scrollbar {
+  display: none;
 }
 
 .class-link {
