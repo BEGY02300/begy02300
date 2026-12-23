@@ -2341,12 +2341,18 @@ function initWrappedFrame() {
     if (href && href !== "about:blank") terminer();
   });
   setTimeout(terminer, 8000);
+}
 
-  // Flèches sans cliquer : dès que la section Wrapped est à l'écran, les
-  // flèches gauche/droite sont transmises à l'iframe (même origine).
+/* Flèches et glissement : dès que la section Wrapped est à l'écran, le clavier
+   est transmis à l'iframe (même origine) et le tactile y est géré par le
+   Wrapped lui-même. Toujours branché, même si l'iframe est déjà chargée. */
+function initWrappedKeys() {
+  const frame = document.querySelector(".wrapped-frame");
+  const iframe = frame && frame.querySelector("iframe");
+  if (!frame || !iframe) return;
   let visible = false;
   if ("IntersectionObserver" in window) {
-    new IntersectionObserver(([entree]) => { visible = entree.isIntersecting; }, { threshold: 0.35 }).observe(frame);
+    new IntersectionObserver(([entree]) => { visible = entree.isIntersecting; }, { threshold: 0.15 }).observe(frame);
   } else {
     visible = true;
   }
@@ -2399,6 +2405,7 @@ initTextSplit();
 initBootLine();
 initFooterAtelier();
 initWrappedFrame();
+initWrappedKeys();
 initEvenementMotorsport();
 
 function renderAll() {
