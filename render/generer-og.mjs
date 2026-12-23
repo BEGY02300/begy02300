@@ -15,7 +15,9 @@ const SORTIE = process.argv[3]
 // --- Données réelles -------------------------------------------------------
 let status = {};
 try {
-  status = await (await fetch(BASE + "/api/public/status")).json();
+  // Paramètre unique : évite de relire une réponse en cache au bord (l'API
+  // autorise 60 s de cache, le runner pourrait recevoir une ancienne version).
+  status = await (await fetch(BASE + "/api/public/status?_=" + Date.now())).json();
 } catch {
   console.warn("Statut indisponible, valeurs de repli utilisées.");
 }
