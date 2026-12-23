@@ -137,25 +137,6 @@ body.dialog-open {
   min-height: 40px;
 }
 
-/* Petit joyau 3D animé devant le nom : l'en-tête reste vivant sans bruit. */
-.brand::before {
-  content: "";
-  width: 13px;
-  height: 17px;
-  flex: none;
-  background: linear-gradient(160deg, #dffbff 0%, var(--accent) 45%, #0e7490 100%);
-  clip-path: polygon(50% 0, 100% 34%, 50% 100%, 0 34%);
-  filter: drop-shadow(0 0 8px var(--accent-glow));
-  animation: brand-gem 4.6s ease-in-out infinite;
-}
-
-@keyframes brand-gem {
-  0%, 100% { transform: rotateY(0deg) scaleX(1); }
-  25% { transform: rotateY(62deg) scaleX(0.5); }
-  50% { transform: rotateY(0deg) scaleX(1); }
-  75% { transform: rotateY(-62deg) scaleX(0.5); }
-}
-
 .brand-mark {
   display: grid;
   place-items: center;
@@ -4058,10 +4039,6 @@ main > .section {
   width: 34px;
   height: 34px;
   flex: none;
-}
-
-.brand.cristal-3d::before {
-  display: none;
 }
 
 .frise-3d {
