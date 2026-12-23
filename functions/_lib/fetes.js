@@ -118,3 +118,23 @@ function dansPeriodeAuto(jour, periode) {
   if (debutTexte <= finTexte) return jourTexte >= debutTexte && jourTexte <= finTexte;
   return jourTexte >= debutTexte || jourTexte <= finTexte;
 }
+
+/* Jour fort d'une fête : sa couleur passe alors devant celle du sport.
+   Noël : 24-25 décembre ; Halloween : 31 octobre ; anniversaire : le jour
+   réglé (3 juin par défaut). Une plage personnalisée dans l'admin compte
+   entièrement comme jour fort. */
+export function estJourFort(fete, date = new Date(), reglages = {}) {
+  if (!fete) return false;
+  const maintenant = maintenantParis(date);
+  const jour = maintenant.slice(5, 10);
+  const debut = borneMinute(reglages.debut);
+  const fin = borneMinute(reglages.fin, "fin");
+  if ((debut || fin) && (!debut || maintenant >= debut) && (!fin || maintenant <= fin)) return true;
+  if (fete.id === "noel") return jour === "12-24" || jour === "12-25";
+  if (fete.id === "halloween") return jour === "10-31";
+  if (fete.id === "anniversaire") {
+    const anniversaire = jourAnniversaire(reglages.anniversaire);
+    return Boolean(anniversaire) && Number(jour.slice(0, 2)) === anniversaire[0] && Number(jour.slice(3, 5)) === anniversaire[1];
+  }
+  return false;
+}

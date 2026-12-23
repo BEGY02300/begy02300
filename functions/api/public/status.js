@@ -3,7 +3,7 @@
 // les champs vides retombent sur ces défauts (jamais de texte inventé ici).
 import { jsonResponse } from "../../_lib/util.js";
 import { accentSaison, lireCouleursSaisons, resoudreSaison, saisonPourDate, SAISONS } from "../../_lib/saisons.js";
-import { resoudreFete } from "../../_lib/fetes.js";
+import { estJourFort, resoudreFete } from "../../_lib/fetes.js";
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -37,13 +37,16 @@ export async function onRequest(context) {
       fin: map.fete_fin,
       anniversaire: map.fete_anniversaire,
     });
-    // Priorité des couleurs : une saison forcée garde son accent ; sinon la
-    // fête active (auto ou forcée) prime ; sinon l'accent de base. Les
-    // décorations de fête, elles, restent affichées tant que la fête est active.
+    // Priorité des couleurs : le jour fort d'une fête (24-25/12, 31/10,
+    // anniversaire) passe devant tout ; sinon une saison forcée garde son
+    // accent, puis la fête active, puis l'accent de base. Les décorations de
+    // fête restent affichées tant que la fête est active.
     const saisonForceeActive = Boolean(saison) && saisonForcee === saison.id;
-    const accentEffectif = saisonForceeActive
-      ? accentSaisonActive
-      : (feteActive ? feteActive.fete.accent : accent);
+    const reglagesFete = { mode: map.fete_mode, debut: map.fete_debut, fin: map.fete_fin, anniversaire: map.fete_anniversaire };
+    const fetePrioritaire = Boolean(feteActive) && estJourFort(feteActive.fete, new Date(), reglagesFete);
+    const accentEffectif = fetePrioritaire
+      ? feteActive.fete.accent
+      : (saisonForceeActive ? accentSaisonActive : (feteActive ? feteActive.fete.accent : accent));
     // Élément saisonnier de l'image de partage : sa propre couleur ou celle de
     // la saison affichée ; « auto » suit la date, indépendamment du thème.
     const ogForcee = String(map.og_saison || "").trim().toLowerCase() || "auto";
