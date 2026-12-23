@@ -643,8 +643,9 @@ body.dialog-open {
 .hero-pills .hero-note { margin-top: 0; }
 
 /* Guirlande de fête : bandeau fixe sous l'en-tête (reste en place au défilement).
-   Les ampoules sont modélisées une par une par site.js et ne bougent jamais :
-   seules leurs lumières varient (proximité du pointeur, animations ponctuelles). */
+   Les ampoules sont modélisées une par une par site.js ; chacune oscille
+   doucement sur son cordon (vent) et sa lumière varie (proximité du pointeur,
+   jeux ponctuels), mais le bandeau lui-même ne se déplace jamais. */
 .fete-decor {
   position: fixed;
   top: var(--header-h);

@@ -518,10 +518,12 @@ const ANIMATIONS_GUIRLANDE = {
   "vague-inverse": 1500,
   "double-vague": 1700,
   scintillement: 1400,
+  brise: 2100,
 };
 
-// État de la guirlande : ampoules modélisées une par une, éclairage par
-// proximité du pointeur et animations lumineuses déclenchées de temps en temps.
+// État de la guirlande : ampoules modélisées une par une, vent (oscillation
+// de chaque ampoule autour de son point d'accroche), éclairage par proximité
+// du pointeur et animations lumineuses déclenchées de temps en temps.
 const GUIRLANDE = {
   fete: "",
   ampoules: [],
@@ -546,7 +548,9 @@ function fractGuirlande(valeur) {
 /* Guirlande décorative de l'événement, fixée sous l'en-tête : deux festons
    d'ampoules low-poly filaires (facettes et arêtes fines, dans l'esprit des
    scènes 3D du site), modélisées une par une en SVG, sans aucune image.
-   Rien ne bouge : seules les lumières varient. */
+   Le bandeau reste fixe à l'écran ; chaque ampoule, suspendue à son cordon,
+   oscille doucement autour de son point d'accroche (effet de vent) pendant
+   que les lumières varient. */
 function dessinerGuirlande(feteId, animer = true) {
   const support = $("fete-decor");
   if (!support) return;
@@ -635,6 +639,9 @@ function dessinerGuirlande(feteId, animer = true) {
       groupe.setAttribute("class", "ampoule-modele");
       groupe.style.setProperty("--lueur", "0");
       groupe.style.setProperty("--teinte", couleur);
+      // Point d'accroche sur le fil : l'ampoule pivote autour de lui.
+      const ancre = `${arrondi(x)} ${arrondi(yBord)}`;
+      groupe.setAttribute("transform", `rotate(0 ${ancre})`);
 
       const halo = document.createElementNS(NS, "circle");
       halo.setAttribute("cx", arrondi(x));
@@ -686,12 +693,24 @@ function dessinerGuirlande(feteId, animer = true) {
         trait,
       );
       svg.append(groupe);
-      GUIRLANDE.ampoules.push({ groupe, x, y: cy, lueur: 0, cible: 0 });
+      GUIRLANDE.ampoules.push({
+        groupe,
+        x,
+        y: cy,
+        ancre,
+        lueur: 0,
+        cible: 0,
+        // Vent : chaque ampoule a sa propre amplitude et sa phase, décalées
+        // le long du fil pour que la brise se propage de gauche à droite.
+        vent: 9.2 + ((index * 5) % 7) * 0.6,
+        phase: (x / largeur) * 4.6 + (index % 3) * 0.16,
+      });
       index += 1;
     }
   }
   support.append(svg);
   majCiblesProximite();
+  demarrerBoucleGuirlande();
   if (animer) lancerAnimationGuirlande("vague");
 }
 
@@ -725,6 +744,11 @@ function intensiteAnimationGuirlande(index, total, animation, maintenant) {
       return enveloppe * clocheGuirlande(rang, 1.15 - t * 1.3, 0.1);
     case "double-vague":
       return enveloppe * clocheGuirlande(Math.abs(rang - 0.5), t * 0.68, 0.09);
+    case "brise":
+      return enveloppe * 0.82 * (
+        0.72 * clocheGuirlande(rang, -0.22 + t * 1.42, 0.17)
+        + 0.28 * clocheGuirlande(rang, -0.46 + t * 1.42, 0.28)
+      );
     case "scintillement": {
       const phase = fractGuirlande(Math.sin((index + 1) * 12.9898 + animation.graine) * 43758.5453);
       const creneau = (t * 2.6 + phase) % 1;
@@ -749,18 +773,35 @@ function boucleGuirlande(maintenant) {
     planifierAnimationGuirlande(4500 + Math.random() * 5500);
   }
   const animation = GUIRLANDE.animation;
-  let bouge = false;
+  const secondes = maintenant / 1000;
+  // Souffle lent (accalmie / rafale) et petit renfort pendant les jeux de
+  // lumière, pour que le vent et les éclats semblent venir du même souffle.
+  let renfort = 0;
+  if (animation) {
+    const avance = Math.min(1, Math.max(0, (maintenant - animation.debut) / animation.duree));
+    renfort = Math.sin(Math.PI * avance);
+  }
+  const souffle = 0.76 + 0.2 * Math.sin(secondes * 0.33 - 0.8) + 0.1 * Math.sin(secondes * 0.19 + 1.4);
+  const force = souffle + 0.42 * renfort;
   for (let i = 0; i < ampoules.length; i += 1) {
     const ampoule = ampoules[i];
+    // Vent : trois ondulations lentes décalées le long du fil ; l'ampoule
+    // pivote autour de son accroche, le bandeau lui-même ne bouge pas.
+    const angle = ampoule.vent * force * (
+      0.62 * Math.sin(secondes * 1.28 - ampoule.phase)
+      + 0.28 * Math.sin(secondes * 2.5 - ampoule.phase * 1.55 + 1.1)
+      + 0.18 * Math.sin(secondes * 0.55 - ampoule.phase * 0.5 + 0.6)
+    );
+    ampoule.groupe.setAttribute("transform", `rotate(${angle.toFixed(2)} ${ampoule.ancre})`);
     const eclat = animation ? intensiteAnimationGuirlande(i, ampoules.length, animation, maintenant) : 0;
     const cible = Math.max(ampoule.cible, eclat);
     let lueur = ampoule.lueur + (cible - ampoule.lueur) * 0.22;
     if (Math.abs(cible - lueur) < 0.004) lueur = cible;
-    else bouge = true;
     ampoule.lueur = lueur;
     ampoule.groupe.style.setProperty("--lueur", lueur.toFixed(3));
   }
-  if (animation || bouge) demarrerBoucleGuirlande();
+  // Le vent continue tant que la guirlande est affichée.
+  GUIRLANDE.frame = requestAnimationFrame(boucleGuirlande);
 }
 
 function demarrerAnimationGuirlande(type) {
@@ -789,9 +830,9 @@ function planifierAnimationGuirlande(delai) {
   }, delai);
 }
 
-/* La guirlande reste immobile : on ne fait que suivre le pointeur pour
-   allumer les ampoules proches. Des animations lumineuses se déclenchent
-   aussi de temps en temps, toutes seules. */
+/* Le bandeau reste fixé sous l'en-tête : le vent fait seulement osciller
+   chaque ampoule sur son cordon, et le pointeur allume les ampoules proches.
+   Des jeux de lumière se déclenchent aussi de temps en temps, toutes seules. */
 function initGuirlande() {
   const support = $("fete-decor");
   if (!support) return;
@@ -809,7 +850,15 @@ function initGuirlande() {
     GUIRLANDE.pointeur = null;
     majCiblesProximite();
   };
-  document.documentElement.addEventListener("pointerleave", oublier, { passive: true });
+  // Au doigt, le navigateur émet pointerleave juste après pointerup : on
+  // laisse l'extinction différée (650 ms) faire son effet au lieu d'éteindre
+  // aussitôt. Seul le pointeur qui survole vraiment (souris, stylet) éteint
+  // en quittant la page.
+  const quitter = (evenement) => {
+    if (evenement.pointerType === "touch") return;
+    oublier();
+  };
+  document.documentElement.addEventListener("pointerleave", quitter, { passive: true });
   window.addEventListener("blur", oublier);
   document.addEventListener("visibilitychange", () => { if (document.hidden) oublier(); });
 
