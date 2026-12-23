@@ -654,25 +654,30 @@ body.dialog-open {
   transition: transform 0.25s ease-out;
 }
 
-/* Ampoules qui scintillent en décalé, et halos qui respirent. */
+/* Ampoules qui scintillent en décalé (une vague d'une ampoule à l'autre), et
+   halos qui respirent. */
 .fete-decor .ampoule {
-  animation: ampoule-scintille 2.4s ease-in-out infinite;
-  animation-delay: calc(var(--i, 0) * -0.19s);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ampoule-scintille 2.2s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.16s);
 }
 
 .fete-decor .halo-ampoule {
-  animation: halo-scintille 2.4s ease-in-out infinite;
-  animation-delay: calc(var(--i, 0) * -0.19s);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: halo-scintille 2.2s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.16s);
 }
 
 @keyframes ampoule-scintille {
-  0%, 100% { opacity: 0.6; }
-  45% { opacity: 1; }
+  0%, 100% { opacity: 0.45; transform: scale(0.85); }
+  40% { opacity: 1; transform: scale(1.3); }
 }
 
 @keyframes halo-scintille {
-  0%, 100% { opacity: 0.08; }
-  45% { opacity: 0.26; }
+  0%, 100% { opacity: 0.06; transform: scale(0.8); }
+  40% { opacity: 0.28; transform: scale(1.2); }
 }
 
 @keyframes fete-scintille {
