@@ -505,6 +505,59 @@ async function reload() {
    Profil, apparence, thème
    ------------------------------------------------------------------------- */
 
+// Couleurs des ampoules de la guirlande selon la fête.
+const AMPOULES_FETES = {
+  noel: ["#ffd166", "#ef476f", "#06d6a0", "#4cc9f0"],
+  halloween: ["#ff8a00", "#8b5cf6", "#ffd166"],
+  anniversaire: ["#f472b6", "#fbbf24", "#34d399", "#60a5fa", "#a78bfa"],
+};
+
+/* Guirlande décorative de l'événement, tendue en haut du hero : deux festons
+   d'ampoules colorées, dessinés en SVG (aucune image). */
+function dessinerGuirlande(feteId) {
+  const support = $("fete-decor");
+  if (!support) return;
+  support.textContent = "";
+  const couleurs = AMPOULES_FETES[feteId];
+  if (!couleurs) {
+    support.hidden = true;
+    return;
+  }
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 1200 90");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  const chemin = document.createElementNS(NS, "path");
+  chemin.setAttribute("d", "M0,14 Q300,78 600,14 Q900,78 1200,14");
+  chemin.setAttribute("fill", "none");
+  chemin.setAttribute("stroke", "rgba(232,246,251,.3)");
+  chemin.setAttribute("stroke-width", "1.4");
+  svg.append(chemin);
+  let index = 0;
+  for (const debut of [0, 600]) {
+    for (let x = 24; x < 600; x += 46) {
+      const y = 14 + Math.sin((x / 600) * Math.PI) * 32 + 7;
+      const couleur = couleurs[index % couleurs.length];
+      index += 1;
+      const halo = document.createElementNS(NS, "circle");
+      halo.setAttribute("cx", String(debut + x));
+      halo.setAttribute("cy", String(y));
+      halo.setAttribute("r", "8");
+      halo.setAttribute("fill", couleur);
+      halo.setAttribute("opacity", "0.16");
+      const ampoule = document.createElementNS(NS, "circle");
+      ampoule.setAttribute("cx", String(debut + x));
+      ampoule.setAttribute("cy", String(y));
+      ampoule.setAttribute("r", "3.4");
+      ampoule.setAttribute("fill", couleur);
+      svg.append(halo, ampoule);
+    }
+  }
+  support.append(svg);
+  support.hidden = false;
+}
+
 function applyProfile() {
   const profile = (state.status && state.status.profile) || {};
   const look = (state.status && state.status.appearance) || {};
@@ -581,6 +634,7 @@ function applyProfile() {
     puceFete.textContent = fete && fete.id ? fete.emoji + " " + fete.message : "";
     puceFete.hidden = !(fete && fete.id);
   }
+  dessinerGuirlande(fete && fete.id ? fete.id : "");
   let storedTheme = null;
   try { storedTheme = localStorage.getItem("begy-theme"); } catch { /* stockage indisponible */ }
   if (look.theme && !storedTheme) {

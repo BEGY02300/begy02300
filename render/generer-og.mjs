@@ -46,6 +46,28 @@ const accentA = (alpha) => `rgba(${aR}, ${aV}, ${aB}, ${alpha})`;
 // l'image (pas de couleur propre : tout change avec l'accent).
 const motif = status.appearance?.ogMotif || null;
 
+// Guirlande décorative selon la fête active (mêmes couleurs que le site).
+const AMPOULES = {
+  noel: ["#ffd166", "#ef476f", "#06d6a0", "#4cc9f0"],
+  halloween: ["#ff8a00", "#8b5cf6", "#ffd166"],
+  anniversaire: ["#f472b6", "#fbbf24", "#34d399", "#60a5fa", "#a78bfa"],
+};
+function guirlandeSvg(couleurs) {
+  if (!couleurs) return "";
+  let ampoules = "";
+  let index = 0;
+  for (const debut of [0, 600]) {
+    for (let x = 24; x < 600; x += 46) {
+      const y = 14 + Math.sin((x / 600) * Math.PI) * 32 + 7;
+      const couleur = couleurs[index % couleurs.length];
+      index += 1;
+      ampoules += `<circle cx="${debut + x}" cy="${y}" r="8" fill="${couleur}" opacity="0.16"/><circle cx="${debut + x}" cy="${y}" r="3.4" fill="${couleur}"/>`;
+    }
+  }
+  return `<svg class="guirlande" viewBox="0 0 1200 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0,14 Q300,78 600,14 Q900,78 1200,14" fill="none" stroke="rgba(232,246,251,.3)" stroke-width="1.4"/>${ampoules}</svg>`;
+}
+const guirlande = guirlandeSvg(AMPOULES[status.appearance?.fete?.id]);
+
 // --- Rendu ---------------------------------------------------------------
 const echapper = (texte) => String(texte).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const html = `<!doctype html>
@@ -66,6 +88,7 @@ body {
   background-size: auto, 60px 60px, 60px 60px;
 }
 .cadre { position: absolute; inset: 34px; border: 1px solid ${accentA(0.22)}; border-radius: 18px; }
+.guirlande { position: absolute; inset: 0 0 auto; width: 100%; height: 90px; opacity: 0.9; }
 .contenu { position: absolute; inset: 34px; padding: 44px 54px; display: flex; flex-direction: column; }
 .entete { display: flex; justify-content: space-between; align-items: center; font-family: "Mono", monospace; font-size: 17px; letter-spacing: 0.22em; text-transform: uppercase; color: #7f9aa8; }
 .entete .lieu { display: flex; align-items: center; gap: 12px; color: #9fb8c4; }
@@ -85,6 +108,7 @@ body {
 </style></head>
 <body>
 <div class="cadre"></div>
+${guirlande}
 <div class="contenu">
   <div class="entete"><span>Portfolio ${echapper(annee)}</span><span class="lieu">${echapper(lieu)} · ${echapper(fuseau)}</span></div>
   <div class="marque"><span class="plein">BEGY</span><span class="creux">02300</span></div>

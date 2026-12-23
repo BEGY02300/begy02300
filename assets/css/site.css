@@ -622,6 +622,40 @@ body.dialog-open {
   letter-spacing: 0.08em;
 }
 
+/* Rangée des pastilles (fête + statut) sous le slogan. */
+.hero-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.hero-pills .hero-note { margin-top: 0; }
+
+/* Guirlande de fête tendue en haut du hero (SVG dessiné par site.js). */
+.fete-decor {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  height: clamp(46px, 6vw, 78px);
+  pointer-events: none;
+  animation: fete-scintille 3.4s ease-in-out infinite;
+}
+
+.fete-decor[hidden] { display: none; }
+
+.fete-decor svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes fete-scintille {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+
 /* Événement motorsport en cours ou à venir (data/motorsport-calendar.json). */
 .hero-event {
   display: flex;
