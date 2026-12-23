@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="248" viewBox="0 0 1000 248" role="img" aria-label="Mon activité GitHub en 2026 : 359 contributions, 45 jours actifs, une série de 7 jours, jour le plus actif dimanche, heure la plus active 20 h, 336 commits publics + privés (noms masqués)">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="248" viewBox="0 0 1000 248" role="img" aria-label="Mon activité GitHub en 2026 : 360 contributions, 45 jours actifs, une série de 7 jours, jour le plus actif dimanche, heure la plus active 20 h, 336 commits publics + privés (noms masqués)">
 <rect x="0.5" y="0.5" width="999" height="247" rx="12" fill="#0d1117" stroke="#30363d"/>
 <g><animate attributeName="opacity" values="0;1" dur="0.6s" fill="freeze"/>
 <text x="36" y="52" font-family="ui-monospace, Consolas, monospace" font-size="15" letter-spacing="3" fill="#58a6ff">MON ANNÉE SUR GITHUB — 2026</text>
 <text x="964" y="52" text-anchor="end" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#58a6ff">Jour le plus actif : dimanche</text>
-<text x="36" y="126" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="76" font-weight="800" fill="#e6edf3">359</text>
+<text x="36" y="126" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="76" font-weight="800" fill="#e6edf3">360</text>
 <text x="36" y="152" font-family="ui-monospace, Consolas, monospace" font-size="12.5" letter-spacing="1.5" fill="#8b949e">CONTRIBUTIONS — 12 DERNIERS MOIS</text>
 <text x="36" y="174" font-family="ui-monospace, Consolas, monospace" font-size="12.5" fill="#8b949e">dont 336 commits publics + privés (noms masqués)</text>
 </g>
