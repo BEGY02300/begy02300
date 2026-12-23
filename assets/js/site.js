@@ -512,54 +512,314 @@ const AMPOULES_FETES = {
   anniversaire: ["#f472b6", "#fbbf24", "#34d399", "#60a5fa", "#a78bfa"],
 };
 
-/* Guirlande décorative de l'événement, tendue en haut du hero : deux festons
-   d'ampoules colorées, dessinés en SVG (aucune image). */
-function dessinerGuirlande(feteId) {
+// Durées des animations lumineuses ponctuelles de la guirlande (ms).
+const ANIMATIONS_GUIRLANDE = {
+  vague: 1500,
+  "vague-inverse": 1500,
+  "double-vague": 1700,
+  scintillement: 1400,
+};
+
+// État de la guirlande : ampoules modélisées une par une, éclairage par
+// proximité du pointeur et animations lumineuses déclenchées de temps en temps.
+const GUIRLANDE = {
+  fete: "",
+  ampoules: [],
+  pointeur: null,
+  rayon: 140,
+  frame: 0,
+  minuterie: 0,
+  minuterieTactile: 0,
+  animation: null,
+};
+const NS_SVG = "http://www.w3.org/2000/svg";
+
+function melangerTeinte(hex, vers, part) {
+  const lire = (couleur) => [1, 3, 5].map((i) => parseInt(couleur.slice(i, i + 2), 16));
+  const depart = lire(hex);
+  const arrivee = lire(vers);
+  return "#" + depart.map((valeur, i) => {
+    const n = Math.round(valeur + (arrivee[i] - valeur) * part);
+    return Math.max(0, Math.min(255, n)).toString(16).padStart(2, "0");
+  }).join("");
+}
+
+function clocheGuirlande(valeur, centre, largeur) {
+  const d = (valeur - centre) / largeur;
+  return Math.exp(-0.5 * d * d);
+}
+
+function fractGuirlande(valeur) {
+  return valeur - Math.floor(valeur);
+}
+
+/* Guirlande décorative de l'événement, fixée sous l'en-tête : deux festons
+   d'ampoules colorées modélisées une par une en SVG (verre, douille, reflet,
+   halo), sans aucune image. Rien ne bouge : seules les lumières varient. */
+function dessinerGuirlande(feteId, animer = true) {
   const support = $("fete-decor");
   if (!support) return;
   support.textContent = "";
   const couleurs = AMPOULES_FETES[feteId];
+  GUIRLANDE.ampoules = [];
   if (!couleurs) {
+    GUIRLANDE.fete = "";
+    GUIRLANDE.animation = null;
+    clearTimeout(GUIRLANDE.minuterie);
     support.hidden = true;
     return;
   }
-  const NS = "http://www.w3.org/2000/svg";
+  // Afficher avant de mesurer : un élément caché n'a pas de dimensions.
+  support.hidden = false;
+  GUIRLANDE.fete = feteId;
+  const cadre = support.getBoundingClientRect();
+  const largeur = Math.max(320, Math.round(cadre.width || window.innerWidth || 1200));
+  const hauteur = Math.max(40, Math.round(cadre.height || 70));
+  const NS = NS_SVG;
   const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 1200 90");
-  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("viewBox", `0 0 ${largeur} ${hauteur}`);
   svg.setAttribute("aria-hidden", "true");
-  const chemin = document.createElementNS(NS, "path");
-  chemin.setAttribute("d", "M0,14 Q300,78 600,14 Q900,78 1200,14");
-  chemin.setAttribute("fill", "none");
-  chemin.setAttribute("stroke", "rgba(232,246,251,.3)");
-  chemin.setAttribute("stroke-width", "1.4");
-  svg.append(chemin);
+  svg.setAttribute("focusable", "false");
+
+  // Un dégradé de verre (volume) et un dégradé de halo (lueur) par couleur.
+  const defs = document.createElementNS(NS, "defs");
+  couleurs.forEach((couleur, i) => {
+    const verre = document.createElementNS(NS, "radialGradient");
+    verre.setAttribute("id", `guirlande-verre-${i}`);
+    verre.setAttribute("cx", "36%");
+    verre.setAttribute("cy", "30%");
+    verre.setAttribute("r", "72%");
+    for (const [offset, teinte] of [
+      ["0%", melangerTeinte(couleur, "#ffffff", 0.85)],
+      ["32%", melangerTeinte(couleur, "#ffffff", 0.25)],
+      ["100%", melangerTeinte(couleur, "#000000", 0.35)],
+    ]) {
+      const stop = document.createElementNS(NS, "stop");
+      stop.setAttribute("offset", offset);
+      stop.setAttribute("stop-color", teinte);
+      verre.append(stop);
+    }
+    defs.append(verre);
+    const halo = document.createElementNS(NS, "radialGradient");
+    halo.setAttribute("id", `guirlande-halo-${i}`);
+    const coeur = document.createElementNS(NS, "stop");
+    coeur.setAttribute("offset", "0%");
+    coeur.setAttribute("stop-color", couleur);
+    coeur.setAttribute("stop-opacity", "0.9");
+    const bord = document.createElementNS(NS, "stop");
+    bord.setAttribute("offset", "100%");
+    bord.setAttribute("stop-color", couleur);
+    bord.setAttribute("stop-opacity", "0");
+    halo.append(coeur, bord);
+    defs.append(halo);
+  });
+  svg.append(defs);
+
+  // Le fil : deux festons tendus d'un bord à l'autre.
+  const yFil = Math.round(hauteur * 0.16);
+  const creux = Math.round(hauteur * 0.46);
+  const demi = largeur / 2;
+  const controle = yFil + 2 * creux;
+  const fil = document.createElementNS(NS, "path");
+  fil.setAttribute("d", `M0,${yFil} Q${demi / 2},${controle} ${demi},${yFil} Q${(demi * 3) / 2},${controle} ${largeur},${yFil}`);
+  fil.setAttribute("class", "fil-guirlande");
+  svg.append(fil);
+
+  // Les ampoules, une par une, le long des deux festons.
+  const u = Math.max(0.72, Math.min(1, hauteur / 78));
+  const espace = Math.max(36, Math.min(54, largeur / 26));
+  const parFeston = Math.max(3, Math.round(demi / espace));
+  const rayonVerre = 4.7 + hauteur * 0.018;
   let index = 0;
-  for (const debut of [0, 600]) {
-    for (let x = 24; x < 600; x += 46) {
-      const y = 14 + Math.sin((x / 600) * Math.PI) * 32 + 7;
-      const couleur = couleurs[index % couleurs.length];
-      index += 1;
+  for (let feston = 0; feston < 2; feston += 1) {
+    for (let k = 0; k < parFeston; k += 1) {
+      const t = (k + 0.5) / parFeston;
+      const x = feston * demi + t * demi;
+      const yBord = yFil + 4 * creux * t * (1 - t);
+      const yDouille = yBord + 4.5 * u;
+      const cy = yDouille + 5 * u + rayonVerre;
+      const iCouleur = index % couleurs.length;
+      const groupe = document.createElementNS(NS, "g");
+      groupe.setAttribute("class", "ampoule-modele");
+      groupe.style.setProperty("--lueur", "0");
       const halo = document.createElementNS(NS, "circle");
-      halo.setAttribute("cx", String(debut + x));
-      halo.setAttribute("cy", String(y));
-      halo.setAttribute("r", "8");
-      halo.setAttribute("fill", couleur);
+      halo.setAttribute("cx", x.toFixed(1));
+      halo.setAttribute("cy", cy.toFixed(1));
+      halo.setAttribute("r", (rayonVerre * 2.7).toFixed(1));
+      halo.setAttribute("fill", `url(#guirlande-halo-${iCouleur})`);
       halo.setAttribute("class", "halo-ampoule");
-      halo.style.setProperty("--i", String(index));
-      const ampoule = document.createElementNS(NS, "circle");
-      ampoule.setAttribute("cx", String(debut + x));
-      ampoule.setAttribute("cy", String(y));
-      ampoule.setAttribute("r", "3.4");
-      ampoule.setAttribute("fill", couleur);
-      ampoule.setAttribute("class", "ampoule");
-      ampoule.style.setProperty("--i", String(index));
+      const cordon = document.createElementNS(NS, "line");
+      cordon.setAttribute("x1", x.toFixed(1));
+      cordon.setAttribute("y1", yBord.toFixed(1));
+      cordon.setAttribute("x2", x.toFixed(1));
+      cordon.setAttribute("y2", yDouille.toFixed(1));
+      cordon.setAttribute("class", "cordon-ampoule");
+      const douille = document.createElementNS(NS, "rect");
+      douille.setAttribute("x", (x - 2.6 * u).toFixed(1));
+      douille.setAttribute("y", yDouille.toFixed(1));
+      douille.setAttribute("width", (5.2 * u).toFixed(1));
+      douille.setAttribute("height", (5.4 * u).toFixed(1));
+      douille.setAttribute("rx", (1.4 * u).toFixed(1));
+      douille.setAttribute("class", "douille-ampoule");
+      const verre = document.createElementNS(NS, "ellipse");
+      verre.setAttribute("cx", x.toFixed(1));
+      verre.setAttribute("cy", cy.toFixed(1));
+      verre.setAttribute("rx", (rayonVerre * 0.88).toFixed(1));
+      verre.setAttribute("ry", rayonVerre.toFixed(1));
+      verre.setAttribute("fill", `url(#guirlande-verre-${iCouleur})`);
+      verre.setAttribute("class", "verre-ampoule");
+      const reflet = document.createElementNS(NS, "ellipse");
+      reflet.setAttribute("cx", (x - rayonVerre * 0.26).toFixed(1));
+      reflet.setAttribute("cy", (cy - rayonVerre * 0.34).toFixed(1));
+      reflet.setAttribute("rx", (rayonVerre * 0.24).toFixed(1));
+      reflet.setAttribute("ry", (rayonVerre * 0.14).toFixed(1));
+      reflet.setAttribute("class", "reflet-ampoule");
+      groupe.append(halo, cordon, douille, verre, reflet);
+      svg.append(groupe);
+      GUIRLANDE.ampoules.push({ groupe, x, y: cy, lueur: 0, cible: 0 });
       index += 1;
-      svg.append(halo, ampoule);
     }
   }
   support.append(svg);
-  support.hidden = false;
+  majCiblesProximite();
+  if (animer) lancerAnimationGuirlande("vague");
+}
+
+/* Chaque ampoule s'allume progressivement quand le pointeur s'en approche,
+   et s'éteint quand il s'éloigne. */
+function majCiblesProximite() {
+  const support = $("fete-decor");
+  if (!support) return;
+  const rect = support.getBoundingClientRect();
+  const pointeur = GUIRLANDE.pointeur;
+  for (const ampoule of GUIRLANDE.ampoules) {
+    if (!pointeur || support.hidden) {
+      ampoule.cible = 0;
+      continue;
+    }
+    const distance = Math.hypot(pointeur.x - (rect.left + ampoule.x), pointeur.y - (rect.top + ampoule.y));
+    const approche = Math.max(0, 1 - distance / GUIRLANDE.rayon);
+    ampoule.cible = Math.pow(approche, 1.7);
+  }
+  demarrerBoucleGuirlande();
+}
+
+function intensiteAnimationGuirlande(index, total, animation, maintenant) {
+  const t = Math.max(0, Math.min(1, (maintenant - animation.debut) / animation.duree));
+  const enveloppe = Math.sin(Math.PI * t);
+  const rang = total > 1 ? index / (total - 1) : 0.5;
+  switch (animation.type) {
+    case "vague":
+      return enveloppe * clocheGuirlande(rang, -0.15 + t * 1.3, 0.1);
+    case "vague-inverse":
+      return enveloppe * clocheGuirlande(rang, 1.15 - t * 1.3, 0.1);
+    case "double-vague":
+      return enveloppe * clocheGuirlande(Math.abs(rang - 0.5), t * 0.68, 0.09);
+    case "scintillement": {
+      const phase = fractGuirlande(Math.sin((index + 1) * 12.9898 + animation.graine) * 43758.5453);
+      const creneau = (t * 2.6 + phase) % 1;
+      return enveloppe * (creneau < 0.34 ? Math.sin((creneau / 0.34) * Math.PI) : 0);
+    }
+    default:
+      return 0;
+  }
+}
+
+function demarrerBoucleGuirlande() {
+  if (GUIRLANDE.frame) return;
+  GUIRLANDE.frame = requestAnimationFrame(boucleGuirlande);
+}
+
+function boucleGuirlande(maintenant) {
+  GUIRLANDE.frame = 0;
+  const ampoules = GUIRLANDE.ampoules;
+  if (!ampoules.length) return;
+  if (GUIRLANDE.animation && maintenant - GUIRLANDE.animation.debut >= GUIRLANDE.animation.duree) {
+    GUIRLANDE.animation = null;
+    planifierAnimationGuirlande(4500 + Math.random() * 5500);
+  }
+  const animation = GUIRLANDE.animation;
+  let bouge = false;
+  for (let i = 0; i < ampoules.length; i += 1) {
+    const ampoule = ampoules[i];
+    const eclat = animation ? intensiteAnimationGuirlande(i, ampoules.length, animation, maintenant) : 0;
+    const cible = Math.max(ampoule.cible, eclat);
+    let lueur = ampoule.lueur + (cible - ampoule.lueur) * 0.22;
+    if (Math.abs(cible - lueur) < 0.004) lueur = cible;
+    else bouge = true;
+    ampoule.lueur = lueur;
+    ampoule.groupe.style.setProperty("--lueur", lueur.toFixed(3));
+  }
+  if (animation || bouge) demarrerBoucleGuirlande();
+}
+
+function demarrerAnimationGuirlande(type) {
+  if (!GUIRLANDE.ampoules.length) return;
+  GUIRLANDE.animation = {
+    type,
+    graine: Math.random() * 100,
+    debut: performance.now(),
+    duree: ANIMATIONS_GUIRLANDE[type] || 1500,
+  };
+  demarrerBoucleGuirlande();
+}
+
+function lancerAnimationGuirlande(type, delai = 0) {
+  clearTimeout(GUIRLANDE.minuterie);
+  if (delai > 0) GUIRLANDE.minuterie = window.setTimeout(() => demarrerAnimationGuirlande(type), delai);
+  else demarrerAnimationGuirlande(type);
+}
+
+function planifierAnimationGuirlande(delai) {
+  clearTimeout(GUIRLANDE.minuterie);
+  if (!GUIRLANDE.ampoules.length) return;
+  const types = Object.keys(ANIMATIONS_GUIRLANDE);
+  GUIRLANDE.minuterie = window.setTimeout(() => {
+    demarrerAnimationGuirlande(types[Math.floor(Math.random() * types.length)]);
+  }, delai);
+}
+
+/* La guirlande reste immobile : on ne fait que suivre le pointeur pour
+   allumer les ampoules proches. Des animations lumineuses se déclenchent
+   aussi de temps en temps, toutes seules. */
+function initGuirlande() {
+  const support = $("fete-decor");
+  if (!support) return;
+  const rayon = () => Math.max(104, Math.min(150, Math.round(window.innerWidth * 0.11)));
+  GUIRLANDE.rayon = rayon();
+
+  const suivre = (evenement) => {
+    GUIRLANDE.pointeur = { x: evenement.clientX, y: evenement.clientY };
+    majCiblesProximite();
+  };
+  window.addEventListener("pointermove", suivre, { passive: true });
+  window.addEventListener("pointerdown", suivre, { passive: true });
+
+  const oublier = () => {
+    GUIRLANDE.pointeur = null;
+    majCiblesProximite();
+  };
+  document.documentElement.addEventListener("pointerleave", oublier, { passive: true });
+  window.addEventListener("blur", oublier);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) oublier(); });
+
+  // Au doigt, la lumière suit le contact puis s'éteint après le relâchement.
+  const relacher = (evenement) => {
+    if (evenement.pointerType === "mouse") return;
+    clearTimeout(GUIRLANDE.minuterieTactile);
+    GUIRLANDE.minuterieTactile = window.setTimeout(oublier, 650);
+  };
+  window.addEventListener("pointerup", relacher, { passive: true });
+  window.addEventListener("pointercancel", relacher, { passive: true });
+
+  let minuterieRedim = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(minuterieRedim);
+    minuterieRedim = window.setTimeout(() => {
+      GUIRLANDE.rayon = rayon();
+      if (GUIRLANDE.fete) dessinerGuirlande(GUIRLANDE.fete, false);
+    }, 180);
+  }, { passive: true });
 }
 
 function applyProfile() {
@@ -1166,7 +1426,8 @@ function initDiviseurContact() {  const divider = document.querySelector(".conta
 
 function initMagnetic() {  const forceMax = 4;
   champPointeur(
-    ".hero-actions .btn, .contact-actions .btn, .about-card .btn, .icon-btn, .detail-btn, .experiment-action, .showcase-filter, .menu-btn, .dialog-close",
+    // Les boutons d'en-tête (thème, menu) restent strictement immobiles.
+    ".hero-actions .btn, .contact-actions .btn, .about-card .btn, .detail-btn, .experiment-action, .showcase-filter, .dialog-close",
     120,
     (element, rect, x, y, force) => {
       let dx = (x - (rect.left + rect.width / 2)) * 0.1 * force;
@@ -2287,25 +2548,6 @@ function initFooterAtelier() {
   // Le diorama du pied de page est fourni par decor3d.js (initDecor3D).
 }
 
-/* Guirlande de fête : elle s'incline en 3D avec le pointeur du hero (en plus
-   du scintillement des ampoules), et revient à plat à la sortie. */
-function initGuirlandeReactive() {
-  const hero = document.querySelector(".hero");
-  const decor = $("fete-decor");
-  if (!hero || !decor) return;
-  hero.addEventListener("pointermove", (evenement) => {
-    const rect = hero.getBoundingClientRect();
-    const x = (evenement.clientX - rect.left) / rect.width - 0.5;
-    const y = (evenement.clientY - rect.top) / rect.height - 0.5;
-    decor.style.setProperty("--inclinaison-x", (x * 16).toFixed(1));
-    decor.style.setProperty("--inclinaison-y", (-y * 12).toFixed(1));
-  }, { passive: true });
-  hero.addEventListener("pointerleave", () => {
-    decor.style.setProperty("--inclinaison-x", "0");
-    decor.style.setProperty("--inclinaison-y", "0");
-  }, { passive: true });
-}
-
 /* Calendrier motorsport (data/motorsport-calendar.json, généré par GitHub) :
    affiche l'événement en cours, ou celui qui commence dans la semaine, avec sa
    catégorie, son circuit, ses dates et la couleur de sa catégorie. Muet si le
@@ -2429,7 +2671,7 @@ initBootLine();
 initFooterAtelier();
 initWrappedFrame();
 initWrappedKeys();
-initGuirlandeReactive();
+initGuirlande();
 initEvenementMotorsport();
 
 function renderAll() {

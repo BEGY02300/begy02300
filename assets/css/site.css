@@ -259,6 +259,15 @@ body.dialog-open {
   color: var(--accent);
 }
 
+/* Le bouton clair/sombre ne bouge jamais : ni aimantation, ni transformation,
+   ni décalage (il n'est plus dans les éléments magnétiques de site.js). */
+#theme-toggle {
+  transform: none !important;
+  translate: none !important;
+  scale: none !important;
+  rotate: none !important;
+}
+
 .menu-btn {
   display: none;
   position: relative;
@@ -633,8 +642,9 @@ body.dialog-open {
 
 .hero-pills .hero-note { margin-top: 0; }
 
-/* Guirlande de fête : bandeau fixe sous l'en-tête (reste en place au défilement),
-   dessinée par site.js. */
+/* Guirlande de fête : bandeau fixe sous l'en-tête (reste en place au défilement).
+   Les ampoules sont modélisées une par une par site.js et ne bougent jamais :
+   seules leurs lumières varient (proximité du pointeur, animations ponctuelles). */
 .fete-decor {
   position: fixed;
   top: var(--header-h);
@@ -643,7 +653,6 @@ body.dialog-open {
   z-index: 4;
   height: clamp(46px, 6vw, 78px);
   pointer-events: none;
-  animation: fete-scintille 3.4s ease-in-out infinite;
 }
 
 .fete-decor[hidden] { display: none; }
@@ -652,40 +661,47 @@ body.dialog-open {
   display: block;
   width: 100%;
   height: 100%;
-  transform: perspective(700px) rotateX(calc(var(--inclinaison-y, 0) * 1deg)) rotateY(calc(var(--inclinaison-x, 0) * 1deg));
-  transform-origin: 50% 0;
-  transition: transform 0.25s ease-out;
+  overflow: visible;
 }
 
-/* Ampoules qui scintillent en décalé (une vague d'une ampoule à l'autre), et
-   halos qui respirent. */
-.fete-decor .ampoule {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: ampoule-scintille 2.2s ease-in-out infinite;
-  animation-delay: calc(var(--i, 0) * -0.16s);
+.fil-guirlande {
+  fill: none;
+  stroke: var(--muted);
+  stroke-opacity: 0.55;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.cordon-ampoule {
+  stroke: var(--muted);
+  stroke-opacity: 0.5;
+  stroke-width: 1;
+}
+
+.douille-ampoule {
+  fill: var(--muted);
+  fill-opacity: 0.75;
+  stroke: var(--line-strong);
+  stroke-width: 0.5;
+}
+
+/* --lueur (0 à 1) est piloté par site.js : éteinte, l'ampoule garde son volume ;
+   allumée, son verre, son reflet et son halo s'illuminent sans se déplacer. */
+.ampoule-modele {
+  --lueur: 0;
 }
 
 .fete-decor .halo-ampoule {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: halo-scintille 2.2s ease-in-out infinite;
-  animation-delay: calc(var(--i, 0) * -0.16s);
+  opacity: calc(var(--lueur, 0) * 0.85);
 }
 
-@keyframes ampoule-scintille {
-  0%, 100% { opacity: 0.45; transform: scale(0.85); }
-  40% { opacity: 1; transform: scale(1.3); }
+.fete-decor .verre-ampoule {
+  opacity: calc(0.5 + var(--lueur, 0) * 0.5);
 }
 
-@keyframes halo-scintille {
-  0%, 100% { opacity: 0.06; transform: scale(0.8); }
-  40% { opacity: 0.28; transform: scale(1.2); }
-}
-
-@keyframes fete-scintille {
-  0%, 100% { opacity: 0.75; }
-  50% { opacity: 1; }
+.fete-decor .reflet-ampoule {
+  fill: #fff;
+  opacity: calc(0.25 + var(--lueur, 0) * 0.55);
 }
 
 /* Événement motorsport en cours ou à venir (data/motorsport-calendar.json). */
