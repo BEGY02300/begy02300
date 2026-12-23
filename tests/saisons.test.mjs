@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  SAISONS, accentSaison, estSaisonConnue, jourDeLAnnee, lireCouleursSaisons, resoudreSaison, saisonPourDate,
+  SAISONS, accentSaison, estSaisonConnue, jourDeLAnnee, lireCouleursSaisons, lirePeriodesSaisons, resoudreSaison, saisonPourDate,
 } from "../functions/_lib/saisons.js";
 import { renderAdminPage } from "../functions/_lib/adminPage.js";
 import { COULEURS as COULEURS_MOTORSPORT, normaliserChampionnat } from "../assets/js/motorsport.js";
@@ -54,6 +54,17 @@ test("saisons : forçage et coupure", () => {
   assert.equal(resoudreSaison("inconnue", le(6, 10))?.id, "wec", "valeur inconnue = auto");
 });
 
+test("saisons : périodes personnalisées depuis l'admin", () => {
+  // Par défaut le 23 décembre = F1 (seule saison encore ouverte).
+  assert.equal(saisonPourDate(le(12, 23))?.id, "f1");
+  // F1 réglée jusqu'au 30/11 : plus aucune saison le 23 décembre.
+  assert.equal(saisonPourDate(le(12, 23), { f1: { debut: [3, 1], fin: [11, 30] } }), null);
+  // Une période plus large rend une saison de nouveau active (et WRC fermé en janvier).
+  assert.equal(saisonPourDate(le(1, 10), { wrc: { debut: [2, 1], fin: [11, 30] }, dtm: { debut: [1, 1], fin: [12, 31] } })?.id, "dtm");
+  assert.deepEqual(lirePeriodesSaisons({ wrc: { debut: "12-01", fin: "12-31" }, inconnue: { debut: "01-01", fin: "02-01" } }), { wrc: { debut: [12, 1], fin: [12, 31] } });
+  assert.deepEqual(lirePeriodesSaisons({ wrc: { debut: "13-01", fin: "12-31" } }), {}, "mois invalide ignoré");
+});
+
 test("saisons : valeurs acceptées par l'admin", () => {
   for (const saison of SAISONS) assert.ok(estSaisonConnue(saison.id));
   assert.ok(estSaisonConnue("auto"));
@@ -80,6 +91,8 @@ test("admin : le sélecteur de saison propose auto, chaque saison et aucune", ()
   assert.match(html, /id="fete-debut"/);
   assert.match(html, /id="fete-fin"/);
   assert.match(html, /id="fete-anniversaire"/);
+  assert.match(html, /data-periode-saison="f1"/);
+  assert.match(html, /data-periode-fete="noel"/);
   for (const saison of SAISONS) {
     assert.ok(html.includes(`value="${saison.id}"`), "option " + saison.id);
     assert.ok(html.includes(`data-couleur-saison="${saison.id}"`), "couleur " + saison.id);

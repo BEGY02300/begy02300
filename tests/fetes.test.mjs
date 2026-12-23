@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  FETES, borneMinute, estFeteConnue, estJourFort, maintenantParis, resoudreFete,
+  FETES, borneMinute, estFeteConnue, estJourFort, lirePeriodesFetes, maintenantParis, resoudreFete,
 } from "../functions/_lib/fetes.js";
 
 const le = (iso) => new Date(iso);
@@ -65,6 +65,17 @@ test("fêtes : jour fort (couleur prioritaire sur le sport)", () => {
   // Une plage personnalisée compte entièrement comme jour fort.
   assert.ok(estJourFort({ id: "noel" }, le("2026-12-10T12:00:00Z"), { debut: "2026-12-10", fin: "2026-12-12" }));
   assert.ok(!estJourFort({ id: "noel" }, le("2026-12-13T12:00:00Z"), { debut: "2026-12-10", fin: "2026-12-12" }));
+});
+
+test("fêtes : périodes personnalisées depuis l'admin", () => {
+  // Par défaut Noël commence le 1er décembre.
+  assert.equal(resoudreFete({}, le("2026-12-01T12:00:00Z"))?.fete.id, "noel");
+  // Noël réglé du 20 au 24 : le 1er décembre n'est plus Noël.
+  const periodes = { noel: { debut: "12-20", fin: "12-24" } };
+  assert.equal(resoudreFete({ periodes }, le("2026-12-01T12:00:00Z")), null);
+  assert.equal(resoudreFete({ periodes }, le("2026-12-21T12:00:00Z"))?.fete.id, "noel");
+  assert.equal(resoudreFete({ periodes }, le("2026-12-25T12:00:00Z")), null, "hors période");
+  assert.deepEqual(lirePeriodesFetes({ noel: { debut: "12-20", fin: "12-24" }, anniversaire: { debut: "01-01", fin: "01-02" } }), { noel: { debut: [12, 20], fin: [12, 24] } });
 });
 
 test("fêtes : bornes normalisées", () => {

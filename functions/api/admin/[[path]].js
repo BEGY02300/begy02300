@@ -26,8 +26,8 @@ import {
   slugifyClassName,
 } from "../../_lib/accounts.js";
 import { fetchPublicRepos } from "../../_lib/githubRepos.js";
-import { SAISONS, estSaisonConnue, lireCouleursSaisons } from "../../_lib/saisons.js";
-import { borneMinute, estFeteConnue } from "../../_lib/fetes.js";
+import { SAISONS, estSaisonConnue, lireCouleursSaisons, lirePeriodesSaisons, periodeSaison } from "../../_lib/saisons.js";
+import { FETES, borneMinute, estFeteConnue, lirePeriodesFetes, periodeFete } from "../../_lib/fetes.js";
 import { PRESENCE_KEYS, readPresenceSettings } from "../../_lib/presence.js";
 import { parseLinks, parseTags, validateProject } from "../../_lib/showcase.js";
 import { imageStorage } from "../../_lib/storage.js";
@@ -945,14 +945,26 @@ export async function onRequest(context) {
   }
 
   // --- Apparence publique (accent + thème par défaut + thème saisonnier, lus par le site) ---
+  const formatJourMois = ([mois, jour]) => String(mois).padStart(2, "0") + "-" + String(jour).padStart(2, "0");
   if (route === "appearance" && request.method === "GET") {
     const map = await getSettingsMap(env.DB);
+    const periodesSaisons = lirePeriodesSaisons(map.saison_periodes);
+    const periodesFetes = lirePeriodesFetes(map.fete_periodes);
     return jsonResponse({
       accent: map.appearance_accent || "#22d3ee",
       theme: map.appearance_theme === "light" ? "light" : "dark",
       saison: estSaisonConnue(map.appearance_saison) ? String(map.appearance_saison).trim().toLowerCase() : "auto",
       ogSaison: estSaisonConnue(map.og_saison) ? String(map.og_saison).trim().toLowerCase() : "auto",
       saisonCouleurs: lireCouleursSaisons(map.saison_couleurs),
+      // Dates effectives (réglées ou d'origine) de chaque thème, pour l'admin.
+      saisonPeriodes: Object.fromEntries(SAISONS.map((saison) => {
+        const [debut, fin] = periodeSaison(saison, periodesSaisons);
+        return [saison.id, { debut: formatJourMois(debut), fin: formatJourMois(fin) }];
+      })),
+      fetePeriodes: Object.fromEntries(FETES.filter((fete) => fete.periode).map((fete) => {
+        const [debut, fin] = periodeFete(fete, periodesFetes);
+        return [fete.id, { debut: formatJourMois(debut), fin: formatJourMois(fin) }];
+      })),
       fete: {
         mode: estFeteConnue(map.fete_mode) ? String(map.fete_mode).trim().toLowerCase() : "auto",
         debut: borneMinute(map.fete_debut),
@@ -998,13 +1010,38 @@ export async function onRequest(context) {
     if (feteDebut && feteFin && feteFin < feteDebut) return jsonResponse({ error: "La fin de la plage doit suivre son début" }, 400);
     const anniversaire = String(body?.fete?.anniversaire || "").trim();
     if (anniversaire && !/^\d{4}-\d{2}-\d{2}$/.test(anniversaire)) return jsonResponse({ error: "Date d'anniversaire invalide" }, 400);
+    // Dates personnalisées des thèmes (MM-JJ), validées thème par thème.
+    const lirePeriodesEnvoyees = (valeur, ids, libelle) => {
+      const periodes = {};
+      if (valeur === undefined) return null;
+      if (!valeur || typeof valeur !== "object" || Array.isArray(valeur)) throw new Error(libelle + " : objet attendu");
+      for (const [cle, entree] of Object.entries(valeur)) {
+        if (!ids.includes(cle)) throw new Error(libelle + " : identifiant inconnu " + cle);
+        const debut = String(entree?.debut || "").trim();
+        const fin = String(entree?.fin || "").trim();
+        if (!/^\d{2}-\d{2}$/.test(debut) || !/^\d{2}-\d{2}$/.test(fin)) throw new Error(libelle + " : format MM-JJ attendu pour " + cle);
+        if (debut > fin) throw new Error(libelle + " : la fin doit suivre le début pour " + cle);
+        periodes[cle] = { debut, fin };
+      }
+      return periodes;
+    };
+    let saisonPeriodes;
+    let fetePeriodes;
+    try {
+      saisonPeriodes = lirePeriodesEnvoyees(body?.saisonPeriodes, SAISONS.map((s) => s.id), "Dates des saisons");
+      fetePeriodes = lirePeriodesEnvoyees(body?.fetePeriodes, FETES.filter((f) => f.periode).map((f) => f.id), "Dates des fêtes");
+    } catch (erreur) {
+      return jsonResponse({ error: erreur.message }, 400);
+    }
     await setSetting(env.DB, "fete_mode", feteMode);
     await setSetting(env.DB, "fete_debut", feteDebut);
     await setSetting(env.DB, "fete_fin", feteFin);
     await setSetting(env.DB, "fete_anniversaire", anniversaire);
+    if (saisonPeriodes) await setSetting(env.DB, "saison_periodes", JSON.stringify(saisonPeriodes));
+    if (fetePeriodes) await setSetting(env.DB, "fete_periodes", JSON.stringify(fetePeriodes));
     await invalidatePublicCache(request, "/api/public/status");
     await audit(env.DB, request, "appearance_updated", theme + " · saison " + saison);
-    return jsonResponse({ accent: accent.toLowerCase(), theme, saison, ogSaison, saisonCouleurs, fete: { mode: feteMode, debut: feteDebut, fin: feteFin, anniversaire } });
+    return jsonResponse({ accent: accent.toLowerCase(), theme, saison, ogSaison, saisonCouleurs, saisonPeriodes: saisonPeriodes || undefined, fetePeriodes: fetePeriodes || undefined, fete: { mode: feteMode, debut: feteDebut, fin: feteFin, anniversaire } });
   }
 
   // --- Identité & SEO (titre, description, alt, canonical, images) ---
