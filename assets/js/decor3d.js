@@ -534,7 +534,7 @@ export function creerMotifOrbital(rayon = 1, options = {}) {
 /* Contrôle interactif partagé : suivi global du pointeur lissé, glisser pour
    tourner en 3D avec inertie et impulsion au clic. */
 function creerControle3D(canvas, base, options = {}) {
-  const { sensibilite = 0.0085, rappel = 5.5, surTheme = null } = options;
+  const { sensibilite = 0.0085, rappel = 5.5, surTheme = null, surface = canvas } = options;
   const souris = { x: 0, y: 0 };
   const doux = { x: 0, y: 0 };
   const etat = {
@@ -551,13 +551,16 @@ function creerControle3D(canvas, base, options = {}) {
   };
   const surDown = (e) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
+    // Sur une surface qui contient des liens (scène en fond), les liens et
+    // contrôles gardent leur clic : le glisser ne part que du fond.
+    if (surface !== canvas && e.target.closest?.("a, button, input, select, textarea, label")) return;
     etat.glisse = true;
     idPointeur = e.pointerId;
     dernierX = e.clientX;
     dernierY = e.clientY;
     distance = 0;
     canvas.classList.add("is-dragging");
-    canvas.setPointerCapture?.(e.pointerId);
+    surface.setPointerCapture?.(e.pointerId);
   };
   const surMove = (e) => {
     if (!etat.glisse || (idPointeur !== null && e.pointerId !== idPointeur)) return;
@@ -578,17 +581,17 @@ function creerControle3D(canvas, base, options = {}) {
     etat.glisse = false;
     canvas.classList.remove("is-dragging");
     if (idPointeur !== null) {
-      try { canvas.releasePointerCapture?.(idPointeur); } catch { /* ignore */ }
+      try { surface.releasePointerCapture?.(idPointeur); } catch { /* ignore */ }
     }
     idPointeur = null;
     if (distance < 6) etat.impulsion = 1;
   };
 
   window.addEventListener("pointermove", surPointerWindow, { passive: true });
-  canvas.addEventListener("pointerdown", surDown, { passive: true });
-  canvas.addEventListener("pointermove", surMove, { passive: true });
-  canvas.addEventListener("pointerup", terminer, { passive: true });
-  canvas.addEventListener("pointercancel", terminer, { passive: true });
+  surface.addEventListener("pointerdown", surDown, { passive: true });
+  surface.addEventListener("pointermove", surMove, { passive: true });
+  surface.addEventListener("pointerup", terminer, { passive: true });
+  surface.addEventListener("pointercancel", terminer, { passive: true });
   if (surTheme) {
     surTheme();
     window.addEventListener("begy:look", surTheme);
@@ -597,10 +600,10 @@ function creerControle3D(canvas, base, options = {}) {
   const detruireBase = base.detruire;
   base.detruire = () => {
     window.removeEventListener("pointermove", surPointerWindow);
-    canvas.removeEventListener("pointerdown", surDown);
-    canvas.removeEventListener("pointermove", surMove);
-    canvas.removeEventListener("pointerup", terminer);
-    canvas.removeEventListener("pointercancel", terminer);
+    surface.removeEventListener("pointerdown", surDown);
+    surface.removeEventListener("pointermove", surMove);
+    surface.removeEventListener("pointerup", terminer);
+    surface.removeEventListener("pointercancel", terminer);
     if (surTheme) window.removeEventListener("begy:look", surTheme);
     detruireBase();
   };
@@ -1758,7 +1761,8 @@ export function initContact3D(canvas) {
   }));
   base.groupe.add(particules);
 
-  const controle = creerControle3D(canvas, base, { sensibilite: 0.009, rappel: 6 });
+  const surface = canvas.closest(".class-links-col") || canvas;
+  const controle = creerControle3D(canvas, base, { sensibilite: 0.009, rappel: 6, surface });
 
   // Halo lumineux sous le châssis (effet de sol).
   const halo = new THREE.Mesh(
