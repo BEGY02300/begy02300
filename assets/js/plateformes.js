@@ -12,6 +12,7 @@ export const COULEURS_PLATEFORMES = {
   roblox: "#e8f6fb",
   makerworld: "#00AE42",
   crealitycloud: "#31BA4F",
+  printables: "#fa6831",
   youtube: "#ff0033",
   discord: "#5865f2",
   playstation: "#0070d1",
