@@ -150,13 +150,12 @@ test("endpoint statut : la saison auto ne remplace pas l'accent, forcée si", as
   assert.equal(forceeData.appearance.accentEffectif, SAISONS.find((s) => s.id === "wrc").accent, "saison forcée = sa couleur");
 });
 
-test("endpoint statut : fête prioritaire sur la saison", async () => {
+test("endpoint statut : la fête donne la couleur quand aucune saison n'est forcée", async () => {
   const res = await publicStatus({
     request: new Request("https://site.example/api/public/status"),
     env: {
       DB: fakeDb([
         { key: "appearance_accent", value: "#00ffaa" },
-        { key: "appearance_saison", value: "f1" },
         { key: "fete_mode", value: "noel" },
       ]),
     },
@@ -165,30 +164,27 @@ test("endpoint statut : fête prioritaire sur la saison", async () => {
   assert.equal(data.appearance.fete.id, "noel");
   assert.equal(data.appearance.fete.emoji, "🎄");
   assert.equal(data.appearance.accentEffectif, "#e63946", "l'accent de la fête prime");
-  assert.equal(data.appearance.saison.id, "f1", "la saison reste indiquée");
 });
 
-test("endpoint statut : une saison forcée passe avant une fête automatique", async () => {
+test("endpoint statut : une saison forcée garde sa couleur, la fête reste affichée", async () => {
   const res = await publicStatus({
     request: new Request("https://site.example/api/public/status"),
     env: { DB: fakeDb([{ key: "appearance_saison", value: "wrc" }]) },
   });
   const data = await res.json();
   assert.equal(data.appearance.saison.id, "wrc");
-  if (resoudreFete({})) {
-    assert.equal(data.appearance.fete, null, "la fête auto est écartée");
-    assert.equal(data.appearance.accentEffectif, SAISONS.find((s) => s.id === "wrc").accent);
-  }
+  assert.equal(data.appearance.accentEffectif, SAISONS.find((s) => s.id === "wrc").accent);
+  if (resoudreFete({})) assert.ok(data.appearance.fete, "les décorations de la fête restent affichées");
 });
 
-test("endpoint statut : une fête forcée passe avant une saison forcée", async () => {
+test("endpoint statut : fête forcée + saison forcée = couleur de la saison", async () => {
   const res = await publicStatus({
     request: new Request("https://site.example/api/public/status"),
     env: { DB: fakeDb([{ key: "appearance_saison", value: "wrc" }, { key: "fete_mode", value: "halloween" }]) },
   });
   const data = await res.json();
   assert.equal(data.appearance.fete.id, "halloween");
-  assert.equal(data.appearance.accentEffectif, "#ff8a00");
+  assert.equal(data.appearance.accentEffectif, SAISONS.find((s) => s.id === "wrc").accent, "la saison forcée donne la couleur");
 });
 
 test("endpoint statut : élément saisonnier de partage forcé ou coupé", async () => {
