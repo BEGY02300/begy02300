@@ -10,6 +10,7 @@ export const COULEURS_PLATEFORMES = {
   gitlab: "#fc6d26",
   "itch.io": "#fa5c5c",
   roblox: "#e8f6fb",
+  makerworld: "#00AE42",
   youtube: "#ff0033",
   discord: "#5865f2",
   playstation: "#0070d1",
