@@ -534,16 +534,6 @@ const GUIRLANDE = {
 };
 const NS_SVG = "http://www.w3.org/2000/svg";
 
-function melangerTeinte(hex, vers, part) {
-  const lire = (couleur) => [1, 3, 5].map((i) => parseInt(couleur.slice(i, i + 2), 16));
-  const depart = lire(hex);
-  const arrivee = lire(vers);
-  return "#" + depart.map((valeur, i) => {
-    const n = Math.round(valeur + (arrivee[i] - valeur) * part);
-    return Math.max(0, Math.min(255, n)).toString(16).padStart(2, "0");
-  }).join("");
-}
-
 function clocheGuirlande(valeur, centre, largeur) {
   const d = (valeur - centre) / largeur;
   return Math.exp(-0.5 * d * d);
@@ -554,8 +544,9 @@ function fractGuirlande(valeur) {
 }
 
 /* Guirlande décorative de l'événement, fixée sous l'en-tête : deux festons
-   d'ampoules colorées modélisées une par une en SVG (verre, douille, reflet,
-   halo), sans aucune image. Rien ne bouge : seules les lumières varient. */
+   d'ampoules low-poly filaires (facettes et arêtes fines, dans l'esprit des
+   scènes 3D du site), modélisées une par une en SVG, sans aucune image.
+   Rien ne bouge : seules les lumières varient. */
 function dessinerGuirlande(feteId, animer = true) {
   const support = $("fete-decor");
   if (!support) return;
@@ -581,36 +572,24 @@ function dessinerGuirlande(feteId, animer = true) {
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("focusable", "false");
 
-  // Un dégradé de verre (volume) et un dégradé de halo (lueur) par couleur.
+  // Un dégradé de halo (lueur) par couleur ; le verre reste filaire.
   const defs = document.createElementNS(NS, "defs");
   couleurs.forEach((couleur, i) => {
-    const verre = document.createElementNS(NS, "radialGradient");
-    verre.setAttribute("id", `guirlande-verre-${i}`);
-    verre.setAttribute("cx", "36%");
-    verre.setAttribute("cy", "30%");
-    verre.setAttribute("r", "72%");
-    for (const [offset, teinte] of [
-      ["0%", melangerTeinte(couleur, "#ffffff", 0.85)],
-      ["32%", melangerTeinte(couleur, "#ffffff", 0.25)],
-      ["100%", melangerTeinte(couleur, "#000000", 0.35)],
-    ]) {
-      const stop = document.createElementNS(NS, "stop");
-      stop.setAttribute("offset", offset);
-      stop.setAttribute("stop-color", teinte);
-      verre.append(stop);
-    }
-    defs.append(verre);
     const halo = document.createElementNS(NS, "radialGradient");
     halo.setAttribute("id", `guirlande-halo-${i}`);
     const coeur = document.createElementNS(NS, "stop");
     coeur.setAttribute("offset", "0%");
     coeur.setAttribute("stop-color", couleur);
-    coeur.setAttribute("stop-opacity", "0.9");
+    coeur.setAttribute("stop-opacity", "0.8");
+    const milieu = document.createElementNS(NS, "stop");
+    milieu.setAttribute("offset", "55%");
+    milieu.setAttribute("stop-color", couleur);
+    milieu.setAttribute("stop-opacity", "0.18");
     const bord = document.createElementNS(NS, "stop");
     bord.setAttribute("offset", "100%");
     bord.setAttribute("stop-color", couleur);
     bord.setAttribute("stop-opacity", "0");
-    halo.append(coeur, bord);
+    halo.append(coeur, milieu, bord);
     defs.append(halo);
   });
   svg.append(defs);
@@ -625,56 +604,87 @@ function dessinerGuirlande(feteId, animer = true) {
   fil.setAttribute("class", "fil-guirlande");
   svg.append(fil);
 
-  // Les ampoules, une par une, le long des deux festons.
+  // Les ampoules, une par une, le long des deux festons : chacune est un petit
+  // solide low-poly filaire (apex, anneau, arête avant), avec sa douille et
+  // son cordon, dans l'esprit des volumes 3D du site.
   const u = Math.max(0.72, Math.min(1, hauteur / 78));
   const espace = Math.max(36, Math.min(54, largeur / 26));
   const parFeston = Math.max(3, Math.round(demi / espace));
-  const rayonVerre = 4.7 + hauteur * 0.018;
+  const rayon = Math.max(5.2, Math.min(7.8, hauteur * 0.1));
+  const arrondi = (valeur) => valeur.toFixed(1);
+  const point = ([px, py]) => `${arrondi(px)} ${arrondi(py)}`;
   let index = 0;
   for (let feston = 0; feston < 2; feston += 1) {
     for (let k = 0; k < parFeston; k += 1) {
       const t = (k + 0.5) / parFeston;
       const x = feston * demi + t * demi;
       const yBord = yFil + 4 * creux * t * (1 - t);
-      const yDouille = yBord + 4.5 * u;
-      const cy = yDouille + 5 * u + rayonVerre;
       const iCouleur = index % couleurs.length;
+      const couleur = couleurs[iCouleur];
+      const capHaut = yBord + 3.2 * u;
+      const capBas = capHaut + 0.5 * rayon;
+      const cy = capBas + 1.2 * rayon;
+      // Sommets du solide : sommet haut, anneau gauche/droit, arête avant, bas.
+      const haut = [x, cy - 1.2 * rayon];
+      const gauche = [x - 0.95 * rayon, cy + 0.02 * rayon];
+      const droite = [x + 0.95 * rayon, cy + 0.02 * rayon];
+      const avant = [x, cy + 0.5 * rayon];
+      const bas = [x, cy + 1.35 * rayon];
+
       const groupe = document.createElementNS(NS, "g");
       groupe.setAttribute("class", "ampoule-modele");
       groupe.style.setProperty("--lueur", "0");
+      groupe.style.setProperty("--teinte", couleur);
+
       const halo = document.createElementNS(NS, "circle");
-      halo.setAttribute("cx", x.toFixed(1));
-      halo.setAttribute("cy", cy.toFixed(1));
-      halo.setAttribute("r", (rayonVerre * 2.7).toFixed(1));
+      halo.setAttribute("cx", arrondi(x));
+      halo.setAttribute("cy", arrondi(cy));
+      halo.setAttribute("r", arrondi(rayon * 2.8));
       halo.setAttribute("fill", `url(#guirlande-halo-${iCouleur})`);
       halo.setAttribute("class", "halo-ampoule");
+
       const cordon = document.createElementNS(NS, "line");
-      cordon.setAttribute("x1", x.toFixed(1));
-      cordon.setAttribute("y1", yBord.toFixed(1));
-      cordon.setAttribute("x2", x.toFixed(1));
-      cordon.setAttribute("y2", yDouille.toFixed(1));
+      cordon.setAttribute("x1", arrondi(x));
+      cordon.setAttribute("y1", arrondi(yBord));
+      cordon.setAttribute("x2", arrondi(x));
+      cordon.setAttribute("y2", arrondi(capHaut));
       cordon.setAttribute("class", "cordon-ampoule");
-      const douille = document.createElementNS(NS, "rect");
-      douille.setAttribute("x", (x - 2.6 * u).toFixed(1));
-      douille.setAttribute("y", yDouille.toFixed(1));
-      douille.setAttribute("width", (5.2 * u).toFixed(1));
-      douille.setAttribute("height", (5.4 * u).toFixed(1));
-      douille.setAttribute("rx", (1.4 * u).toFixed(1));
+
+      // Douille : petit trapèze filaire avec sa ligne médiane.
+      const douille = document.createElementNS(NS, "path");
+      const milieuDouille = (capHaut + capBas) / 2;
+      douille.setAttribute("d",
+        `M${arrondi(x - 0.34 * rayon)} ${arrondi(capHaut)} `
+        + `L${arrondi(x + 0.34 * rayon)} ${arrondi(capHaut)} `
+        + `L${arrondi(x + 0.5 * rayon)} ${arrondi(capBas)} `
+        + `L${arrondi(x - 0.5 * rayon)} ${arrondi(capBas)} Z `
+        + `M${arrondi(x - 0.42 * rayon)} ${arrondi(milieuDouille)} `
+        + `L${arrondi(x + 0.42 * rayon)} ${arrondi(milieuDouille)}`);
       douille.setAttribute("class", "douille-ampoule");
-      const verre = document.createElementNS(NS, "ellipse");
-      verre.setAttribute("cx", x.toFixed(1));
-      verre.setAttribute("cy", cy.toFixed(1));
-      verre.setAttribute("rx", (rayonVerre * 0.88).toFixed(1));
-      verre.setAttribute("ry", rayonVerre.toFixed(1));
-      verre.setAttribute("fill", `url(#guirlande-verre-${iCouleur})`);
-      verre.setAttribute("class", "verre-ampoule");
-      const reflet = document.createElementNS(NS, "ellipse");
-      reflet.setAttribute("cx", (x - rayonVerre * 0.26).toFixed(1));
-      reflet.setAttribute("cy", (cy - rayonVerre * 0.34).toFixed(1));
-      reflet.setAttribute("rx", (rayonVerre * 0.24).toFixed(1));
-      reflet.setAttribute("ry", (rayonVerre * 0.14).toFixed(1));
-      reflet.setAttribute("class", "reflet-ampoule");
-      groupe.append(halo, cordon, douille, verre, reflet);
+
+      // Facettes (remplies seulement quand l'ampoule s'allume) puis arêtes.
+      const facette = (points, classe) => {
+        const polygone = document.createElementNS(NS, "polygon");
+        polygone.setAttribute("points", points.map(point).join(" "));
+        polygone.setAttribute("class", `facette-ampoule ${classe}`);
+        return polygone;
+      };
+      const trait = document.createElementNS(NS, "path");
+      trait.setAttribute("d",
+        `M${point(haut)} L${point(gauche)} L${point(avant)} L${point(droite)} Z `
+        + `M${point(gauche)} L${point(bas)} L${point(droite)} `
+        + `M${point(haut)} L${point(avant)} M${point(bas)} L${point(avant)}`);
+      trait.setAttribute("class", "trait-ampoule");
+
+      groupe.append(
+        halo, cordon, douille,
+        facette([haut, gauche, avant], "facette-a"),
+        facette([haut, avant, droite], "facette-b"),
+        facette([gauche, bas, avant], "facette-b"),
+        facette([bas, droite, avant], "facette-a"),
+        facette([haut, gauche, avant], "facette-reflet"),
+        trait,
+      );
       svg.append(groupe);
       GUIRLANDE.ampoules.push({ groupe, x, y: cy, lueur: 0, cible: 0 });
       index += 1;

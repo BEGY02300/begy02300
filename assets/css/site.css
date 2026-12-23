@@ -672,36 +672,55 @@ body.dialog-open {
   stroke-linecap: round;
 }
 
-.cordon-ampoule {
-  stroke: var(--muted);
-  stroke-opacity: 0.5;
-  stroke-width: 1;
-}
-
+.cordon-ampoule,
 .douille-ampoule {
-  fill: var(--muted);
-  fill-opacity: 0.75;
-  stroke: var(--line-strong);
-  stroke-width: 0.5;
+  fill: none;
+  stroke: var(--muted);
+  stroke-opacity: 0.55;
+  stroke-width: 0.95;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-/* --lueur (0 à 1) est piloté par site.js : éteinte, l'ampoule garde son volume ;
-   allumée, son verre, son reflet et son halo s'illuminent sans se déplacer. */
+/* Ampoules low-poly filaires, comme les volumes 3D du site : --lueur (0 à 1)
+   est piloté par site.js. Éteinte, l'ampoule montre ses arêtes colorées et des
+   facettes à peine teintées ; allumée, ses facettes s'emplissent de lumière et
+   son halo s'allume, sans jamais se déplacer. */
 .ampoule-modele {
   --lueur: 0;
+  --teinte: var(--muted);
+}
+
+.facette-ampoule {
+  stroke: none;
+}
+
+.facette-a {
+  fill: var(--teinte);
+  opacity: calc(0.07 + var(--lueur, 0) * 0.45);
+}
+
+.facette-b {
+  fill: var(--teinte);
+  opacity: calc(0.03 + var(--lueur, 0) * 0.24);
+}
+
+.facette-reflet {
+  fill: #fff;
+  opacity: calc(0.012 + var(--lueur, 0) * 0.26);
+}
+
+.trait-ampoule {
+  fill: none;
+  stroke: var(--teinte);
+  stroke-width: 1.05;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: calc(0.58 + var(--lueur, 0) * 0.42);
 }
 
 .fete-decor .halo-ampoule {
-  opacity: calc(var(--lueur, 0) * 0.85);
-}
-
-.fete-decor .verre-ampoule {
-  opacity: calc(0.5 + var(--lueur, 0) * 0.5);
-}
-
-.fete-decor .reflet-ampoule {
-  fill: #fff;
-  opacity: calc(0.25 + var(--lueur, 0) * 0.55);
+  opacity: calc(var(--lueur, 0) * 0.9);
 }
 
 /* Événement motorsport en cours ou à venir (data/motorsport-calendar.json). */
