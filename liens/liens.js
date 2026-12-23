@@ -162,6 +162,40 @@ function initTheme() {
 
 initTheme();
 
+/* Menu mobile : même comportement que l'accueil (la page /liens/ n'utilise
+   pas site.js), le bouton reste au même endroit que sur le site. */
+function initNavigation() {
+  const button = document.getElementById("menu-toggle");
+  const menu = document.getElementById("mobile-menu");
+  if (!button || !menu) return;
+  const close = () => {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-label", "Ouvrir le menu");
+  };
+  button.addEventListener("click", () => {
+    const open = menu.hidden;
+    menu.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    button.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu");
+    if (open) menu.querySelector("a")?.focus();
+  });
+  menu.querySelectorAll("a").forEach((lien) => lien.addEventListener("click", close));
+  document.addEventListener("keydown", (evenement) => {
+    if (evenement.key === "Escape") close();
+  });
+  document.addEventListener("click", (evenement) => {
+    if (menu.hidden) return;
+    if (menu.contains(evenement.target) || button.contains(evenement.target)) return;
+    close();
+  });
+  window.matchMedia("(min-width: 1025px)").addEventListener("change", (evenement) => {
+    if (evenement.matches) close();
+  });
+}
+initNavigation();
+
 /* Apparence réglée dans le dashboard : accent du site et icône de l'onglet,
    appliqués ici comme sur l'accueil (la page /liens/ n'utilise pas site.js). */
 async function initApparence() {
