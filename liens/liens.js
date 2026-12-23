@@ -167,7 +167,7 @@ initTheme();
 async function initApparence() {
   let status = null;
   try {
-    const reponse = await fetch("/api/public/status", { headers: { Accept: "application/json" } });
+    const reponse = await fetch("/api/public/status?_=" + Date.now(), { headers: { Accept: "application/json" } });
     if (reponse.ok) status = await reponse.json();
   } catch { /* réglages indisponibles : valeurs du CSS conservées */ }
   const accent = status?.appearance?.accentEffectif || status?.appearance?.accent;

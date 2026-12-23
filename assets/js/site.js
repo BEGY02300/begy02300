@@ -426,7 +426,7 @@ const state = {
 
 async function loadAll() {
   const [status, accounts, showcase, skills, experiments] = await Promise.allSettled([
-    getJson("/api/public/status"),
+    getJson("/api/public/status?_=" + Date.now()),
     getJson("/api/public/accounts"),
     getJson("/api/public/showcase"),
     getJson("/api/public/skills"),
