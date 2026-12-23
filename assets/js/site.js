@@ -545,12 +545,16 @@ function dessinerGuirlande(feteId) {
       halo.setAttribute("cy", String(y));
       halo.setAttribute("r", "8");
       halo.setAttribute("fill", couleur);
-      halo.setAttribute("opacity", "0.16");
+      halo.setAttribute("class", "halo-ampoule");
+      halo.style.setProperty("--i", String(index));
       const ampoule = document.createElementNS(NS, "circle");
       ampoule.setAttribute("cx", String(debut + x));
       ampoule.setAttribute("cy", String(y));
       ampoule.setAttribute("r", "3.4");
       ampoule.setAttribute("fill", couleur);
+      ampoule.setAttribute("class", "ampoule");
+      ampoule.style.setProperty("--i", String(index));
+      index += 1;
       svg.append(halo, ampoule);
     }
   }
@@ -2283,6 +2287,25 @@ function initFooterAtelier() {
   // Le diorama du pied de page est fourni par decor3d.js (initDecor3D).
 }
 
+/* Guirlande de fête : elle s'incline en 3D avec le pointeur du hero (en plus
+   du scintillement des ampoules), et revient à plat à la sortie. */
+function initGuirlandeReactive() {
+  const hero = document.querySelector(".hero");
+  const decor = $("fete-decor");
+  if (!hero || !decor) return;
+  hero.addEventListener("pointermove", (evenement) => {
+    const rect = hero.getBoundingClientRect();
+    const x = (evenement.clientX - rect.left) / rect.width - 0.5;
+    const y = (evenement.clientY - rect.top) / rect.height - 0.5;
+    decor.style.setProperty("--inclinaison-x", (x * 16).toFixed(1));
+    decor.style.setProperty("--inclinaison-y", (-y * 12).toFixed(1));
+  }, { passive: true });
+  hero.addEventListener("pointerleave", () => {
+    decor.style.setProperty("--inclinaison-x", "0");
+    decor.style.setProperty("--inclinaison-y", "0");
+  }, { passive: true });
+}
+
 /* Calendrier motorsport (data/motorsport-calendar.json, généré par GitHub) :
    affiche l'événement en cours, ou celui qui commence dans la semaine, avec sa
    catégorie, son circuit, ses dates et la couleur de sa catégorie. Muet si le
@@ -2406,6 +2429,7 @@ initBootLine();
 initFooterAtelier();
 initWrappedFrame();
 initWrappedKeys();
+initGuirlandeReactive();
 initEvenementMotorsport();
 
 function renderAll() {

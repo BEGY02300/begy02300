@@ -649,6 +649,30 @@ body.dialog-open {
   display: block;
   width: 100%;
   height: 100%;
+  transform: perspective(700px) rotateX(calc(var(--inclinaison-y, 0) * 1deg)) rotateY(calc(var(--inclinaison-x, 0) * 1deg));
+  transform-origin: 50% 0;
+  transition: transform 0.25s ease-out;
+}
+
+/* Ampoules qui scintillent en décalé, et halos qui respirent. */
+.fete-decor .ampoule {
+  animation: ampoule-scintille 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.19s);
+}
+
+.fete-decor .halo-ampoule {
+  animation: halo-scintille 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.19s);
+}
+
+@keyframes ampoule-scintille {
+  0%, 100% { opacity: 0.6; }
+  45% { opacity: 1; }
+}
+
+@keyframes halo-scintille {
+  0%, 100% { opacity: 0.08; }
+  45% { opacity: 0.26; }
 }
 
 @keyframes fete-scintille {
