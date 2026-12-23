@@ -1,5 +1,85 @@
 [
   {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Circuit Paul Ricard",
+    "country": "France",
+    "start": "2027-04-15",
+    "end": "2027-04-18"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Brands Hatch",
+    "country": "Great Britain",
+    "start": "2027-05-01",
+    "end": "2027-05-02"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Imola",
+    "country": "Italy",
+    "start": "2027-05-21",
+    "end": "2027-05-23"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Spa-Francorchamps",
+    "country": "Belgium",
+    "start": "2027-06-24",
+    "end": "2027-06-27"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Misano",
+    "country": "Italy",
+    "start": "2027-07-16",
+    "end": "2027-07-18"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Magny-Cours",
+    "country": "France",
+    "start": "2027-07-30",
+    "end": "2027-08-01"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Nürburgring",
+    "country": "Germany",
+    "start": "2027-08-27",
+    "end": "2027-08-29"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Zandvoort",
+    "country": "Netherlands",
+    "start": "2027-09-17",
+    "end": "2027-09-19"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Hungaroring",
+    "country": "Hungary",
+    "start": "2027-10-01",
+    "end": "2027-10-03"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Barcelona",
+    "country": "Spain",
+    "start": "2027-10-22",
+    "end": "2027-10-24"
+  },
+  {
     "championship": "WRC",
     "event": "Rallye Monte-Carlo",
     "circuit": "",

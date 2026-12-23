@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { onRequest as publicStatus } from "../functions/api/public/status.js";
 import { SAISONS, saisonPourDate } from "../functions/_lib/saisons.js";
-import { resoudreFete } from "../functions/_lib/fetes.js";
+import { estJourFort, resoudreFete } from "../functions/_lib/fetes.js";
 
 function fakeDb(rows) {
   return {
@@ -173,18 +173,23 @@ test("endpoint statut : une saison forcée garde sa couleur, la fête reste affi
   });
   const data = await res.json();
   assert.equal(data.appearance.saison.id, "wrc");
-  assert.equal(data.appearance.accentEffectif, SAISONS.find((s) => s.id === "wrc").accent);
   if (resoudreFete({})) assert.ok(data.appearance.fete, "les décorations de la fête restent affichées");
+  // Le jour fort de la fête en cours, sa couleur reprend la main.
+  const auto = resoudreFete({});
+  const fort = auto ? estJourFort(auto.fete, new Date()) : false;
+  assert.equal(data.appearance.accentEffectif, fort ? auto.fete.accent : SAISONS.find((s) => s.id === "wrc").accent);
 });
 
-test("endpoint statut : fête forcée + saison forcée = couleur de la saison", async () => {
+test("endpoint statut : fête forcée + saison forcée = couleur de la saison (hors jour fort)", async () => {
   const res = await publicStatus({
     request: new Request("https://site.example/api/public/status"),
     env: { DB: fakeDb([{ key: "appearance_saison", value: "wrc" }, { key: "fete_mode", value: "halloween" }]) },
   });
   const data = await res.json();
   assert.equal(data.appearance.fete.id, "halloween");
-  assert.equal(data.appearance.accentEffectif, SAISONS.find((s) => s.id === "wrc").accent, "la saison forcée donne la couleur");
+  // Le 31 octobre, Halloween reprend la main.
+  const halloweenFort = estJourFort({ id: "halloween" }, new Date());
+  assert.equal(data.appearance.accentEffectif, halloweenFort ? "#ff8a00" : SAISONS.find((s) => s.id === "wrc").accent);
 });
 
 test("endpoint statut : élément saisonnier de partage forcé ou coupé", async () => {

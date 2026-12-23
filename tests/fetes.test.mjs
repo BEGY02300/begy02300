@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  FETES, borneMinute, estFeteConnue, maintenantParis, resoudreFete,
+  FETES, borneMinute, estFeteConnue, estJourFort, maintenantParis, resoudreFete,
 } from "../functions/_lib/fetes.js";
 
 const le = (iso) => new Date(iso);
@@ -51,6 +51,20 @@ test("fêtes : forcée, coupée et plage horaire", () => {
 test("fêtes : une plage explicite restreint l'automatique", () => {
   assert.equal(resoudreFete({ debut: "2026-12-26", fin: "2026-12-30" }, le("2026-12-25T12:00:00Z")), null);
   assert.equal(resoudreFete({ debut: "2026-12-26", fin: "2026-12-30" }, le("2026-12-27T12:00:00Z"))?.fete.id, "noel");
+});
+
+test("fêtes : jour fort (couleur prioritaire sur le sport)", () => {
+  assert.ok(estJourFort({ id: "noel" }, le("2026-12-24T12:00:00Z")), "24 décembre");
+  assert.ok(estJourFort({ id: "noel" }, le("2026-12-25T12:00:00Z")), "25 décembre");
+  assert.ok(!estJourFort({ id: "noel" }, le("2026-12-23T12:00:00Z")));
+  assert.ok(estJourFort({ id: "halloween" }, le("2026-10-31T12:00:00Z")));
+  assert.ok(!estJourFort({ id: "halloween" }, le("2026-10-30T12:00:00Z")));
+  assert.ok(estJourFort({ id: "anniversaire" }, le("2026-06-03T12:00:00Z")), "3 juin par défaut");
+  assert.ok(!estJourFort({ id: "anniversaire" }, le("2026-06-04T12:00:00Z")));
+  assert.ok(estJourFort({ id: "anniversaire" }, le("2026-07-10T12:00:00Z"), { anniversaire: "2000-07-10" }), "date réglée");
+  // Une plage personnalisée compte entièrement comme jour fort.
+  assert.ok(estJourFort({ id: "noel" }, le("2026-12-10T12:00:00Z"), { debut: "2026-12-10", fin: "2026-12-12" }));
+  assert.ok(!estJourFort({ id: "noel" }, le("2026-12-13T12:00:00Z"), { debut: "2026-12-10", fin: "2026-12-12" }));
 });
 
 test("fêtes : bornes normalisées", () => {

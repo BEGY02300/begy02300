@@ -153,6 +153,159 @@
     "color": "#E10600"
   },
   {
+    "championship": "MotoGP",
+    "event": "MotoGP - Free Practice 1",
+    "circuit": "Pertamina Mandalika International Street Circuit · Mandalika",
+    "country": "Indonesia",
+    "start": "2026-10-09",
+    "end": "2026-10-09",
+    "color": "#D6FF00"
+  },
+  {
+    "championship": "MotoGP",
+    "event": "MotoGP - Practice",
+    "circuit": "Pertamina Mandalika International Street Circuit · Mandalika",
+    "country": "Indonesia",
+    "start": "2026-10-09",
+    "end": "2026-10-09",
+    "color": "#D6FF00"
+  },
+  {
+    "championship": "MotoGP",
+    "event": "MotoGP - Free Practice 2",
+    "circuit": "Pertamina Mandalika International Street Circuit · Mandalika",
+    "country": "Indonesia",
+    "start": "2026-10-10",
+    "end": "2026-10-10",
+    "color": "#D6FF00"
+  },
+  {
+    "championship": "MotoGP",
+    "event": "MotoGP - Qualifying 1",
+    "circuit": "Pertamina Mandalika International Street Circuit · Mandalika",
+    "country": "Indonesia",
+    "start": "2026-10-10",
+    "end": "2026-10-10",
+    "color": "#D6FF00"
+  },
+  {
+    "championship": "MotoGP",
+    "event": "MotoGP - Qualifying 2",
+    "circuit": "Pertamina Mandalika International Street Circuit · Mandalika",
+    "country": "Indonesia",
+    "start": "2026-10-10",
+    "end": "2026-10-10",
+    "color": "#D6FF00"
+  },
+  {
+    "championship": "MotoGP",
+    "event": "MotoGP - Sprint",
+    "circuit": "Pertamina Mandalika International Street Circuit · Mandalika",
+    "country": "Indonesia",
+    "start": "2026-10-10",
+    "end": "2026-10-10",
+    "color": "#D6FF00"
+  },
+  {
+    "championship": "MotoGP",
+    "event": "MotoGP - Warm Up",
+    "circuit": "Pertamina Mandalika International Street Circuit · Mandalika",
+    "country": "Indonesia",
+    "start": "2026-10-11",
+    "end": "2026-10-11",
+    "color": "#D6FF00"
+  },
+  {
+    "championship": "MotoGP",
+    "event": "Moto3 - Moto3 Race",
+    "circuit": "Pertamina Mandalika International Street Circuit · Mandalika",
+    "country": "Indonesia",
+    "start": "2026-10-11",
+    "end": "2026-10-11",
+    "color": "#D6FF00"
+  },
+  {
+    "championship": "MotoGP",
+    "event": "Moto2 - Moto2 Race",
+    "circuit": "Pertamina Mandalika International Street Circuit · Mandalika",
+    "country": "Indonesia",
+    "start": "2026-10-11",
+    "end": "2026-10-11",
+    "color": "#D6FF00"
+  },
+  {
+    "championship": "MotoGP",
+    "event": "MotoGP - Indonesian Grand Prix",
+    "circuit": "Pertamina Mandalika International Street Circuit · Mandalika",
+    "country": "Indonesia",
+    "start": "2026-10-11",
+    "end": "2026-10-11",
+    "color": "#D6FF00"
+  },
+  {
+    "championship": "WEC",
+    "event": "FIA World Endurance Championship - Free Practice 1",
+    "circuit": "Circuit de Barcelona-Catalunya · Montmeló",
+    "country": "Spain",
+    "start": "2026-10-16",
+    "end": "2026-10-16",
+    "color": "#00D4FF"
+  },
+  {
+    "championship": "WEC",
+    "event": "FIA World Endurance Championship - Free Practice 2",
+    "circuit": "Circuit de Barcelona-Catalunya · Montmeló",
+    "country": "Spain",
+    "start": "2026-10-16",
+    "end": "2026-10-16",
+    "color": "#00D4FF"
+  },
+  {
+    "championship": "WEC",
+    "event": "FIA World Endurance Championship - Free Practice 3 (LMGT3)",
+    "circuit": "Circuit de Barcelona-Catalunya · Montmeló",
+    "country": "Spain",
+    "start": "2026-10-17",
+    "end": "2026-10-17",
+    "color": "#00D4FF"
+  },
+  {
+    "championship": "WEC",
+    "event": "FIA World Endurance Championship - Qualifying (LMGT3)",
+    "circuit": "Circuit de Barcelona-Catalunya · Montmeló",
+    "country": "Spain",
+    "start": "2026-10-17",
+    "end": "2026-10-17",
+    "color": "#00D4FF"
+  },
+  {
+    "championship": "WEC",
+    "event": "FIA World Endurance Championship - Free Practice 3 (Hypercar)",
+    "circuit": "Circuit de Barcelona-Catalunya · Montmeló",
+    "country": "Spain",
+    "start": "2026-10-17",
+    "end": "2026-10-17",
+    "color": "#00D4FF"
+  },
+  {
+    "championship": "WEC",
+    "event": "FIA World Endurance Championship - Qualifying (Hypercar)",
+    "circuit": "Circuit de Barcelona-Catalunya · Montmeló",
+    "country": "Spain",
+    "start": "2026-10-17",
+    "end": "2026-10-17",
+    "color": "#00D4FF"
+  },
+  {
+    "championship": "WEC",
+    "event": "FIA World Endurance Championship - 6 Hours of Barcelona",
+    "circuit": "Circuit de Barcelona-Catalunya · Montmeló",
+    "country": "Spain",
+    "start": "2026-10-18",
+    "end": "2026-10-18",
+    "color": "#00D4FF"
+  },
+  {
     "championship": "F1",
     "event": "United States Grand Prix",
     "circuit": "Circuit of the Americas",
@@ -243,6 +396,24 @@
     "color": "#10B981"
   },
   {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Circuit Paul Ricard",
+    "country": "France",
+    "start": "2027-04-15",
+    "end": "2027-04-18",
+    "color": "#FFAA00"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Brands Hatch",
+    "country": "Great Britain",
+    "start": "2027-05-01",
+    "end": "2027-05-02",
+    "color": "#FFAA00"
+  },
+  {
     "championship": "WRC",
     "event": "Rally Islas Canarias",
     "circuit": "",
@@ -252,6 +423,15 @@
     "color": "#10B981"
   },
   {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Imola",
+    "country": "Italy",
+    "start": "2027-05-21",
+    "end": "2027-05-23",
+    "color": "#FFAA00"
+  },
+  {
     "championship": "WRC",
     "event": "Rally Japan",
     "circuit": "",
@@ -259,6 +439,15 @@
     "start": "2027-06-03",
     "end": "2027-06-06",
     "color": "#10B981"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Spa-Francorchamps",
+    "country": "Belgium",
+    "start": "2027-06-24",
+    "end": "2027-06-27",
+    "color": "#FFAA00"
   },
   {
     "championship": "WRC",
@@ -279,6 +468,15 @@
     "color": "#10B981"
   },
   {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Misano",
+    "country": "Italy",
+    "start": "2027-07-16",
+    "end": "2027-07-18",
+    "color": "#FFAA00"
+  },
+  {
     "championship": "WRC",
     "event": "Delfi Rally Estonia",
     "circuit": "",
@@ -297,6 +495,15 @@
     "color": "#10B981"
   },
   {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Magny-Cours",
+    "country": "France",
+    "start": "2027-07-30",
+    "end": "2027-08-01",
+    "color": "#FFAA00"
+  },
+  {
     "championship": "WRC",
     "event": "Hankook Rally US",
     "circuit": "",
@@ -304,6 +511,24 @@
     "start": "2027-08-26",
     "end": "2027-08-29",
     "color": "#10B981"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Nürburgring",
+    "country": "Germany",
+    "start": "2027-08-27",
+    "end": "2027-08-29",
+    "color": "#FFAA00"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Zandvoort",
+    "country": "Netherlands",
+    "start": "2027-09-17",
+    "end": "2027-09-19",
+    "color": "#FFAA00"
   },
   {
     "championship": "WRC",
@@ -315,6 +540,15 @@
     "color": "#10B981"
   },
   {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Hungaroring",
+    "country": "Hungary",
+    "start": "2027-10-01",
+    "end": "2027-10-03",
+    "color": "#FFAA00"
+  },
+  {
     "championship": "WRC",
     "event": "Rally del Paraguay",
     "circuit": "",
@@ -322,6 +556,15 @@
     "start": "2027-10-21",
     "end": "2027-10-24",
     "color": "#10B981"
+  },
+  {
+    "championship": "GT3",
+    "event": "GT World Challenge Europe",
+    "circuit": "Barcelona",
+    "country": "Spain",
+    "start": "2027-10-22",
+    "end": "2027-10-24",
+    "color": "#FFAA00"
   },
   {
     "championship": "WRC",
