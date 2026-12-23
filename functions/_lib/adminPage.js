@@ -1134,7 +1134,7 @@ ${FETES.map((fete) => `<option value="${fete.id}">${fete.emoji} ${fete.nom}</opt
 <div>
 <label for="fete-anniversaire">Anniversaire (jour)</label>
 <input id="fete-anniversaire" name="feteAnniversaire" type="date">
-<p class="field-help">Utilisé quand la fête est « Automatique ».</p>
+<p class="field-help">Vide = 3 juin. Utilisé quand la fête est « Automatique ».</p>
 </div>
 <div>
 <label for="fete-debut">Début (facultatif)</label>

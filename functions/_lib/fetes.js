@@ -10,7 +10,7 @@ export const FETES = [
     emoji: "🎄",
     accent: "#e63946",
     accent2: "#2a9d8f",
-    periode: [[12, 15], [12, 31]],
+    periode: [[12, 1], [12, 31]],
     message: "Joyeux Noël !",
   },
   {
@@ -19,7 +19,7 @@ export const FETES = [
     emoji: "🎃",
     accent: "#ff8a00",
     accent2: "#8b5cf6",
-    periode: [[10, 25], [11, 1]],
+    periode: [[10, 25], [10, 31]],
     message: "Joyeux Halloween !",
   },
   {
@@ -39,6 +39,18 @@ export const CLES_FETES = {
   fin: "fete_fin",
   anniversaire: "fete_anniversaire",
 };
+
+// Jour d'anniversaire par défaut (mois-jour) : l'admin peut le changer.
+export const ANNIVERSAIRE_DEFAUT = "06-03";
+
+/* Jour d'anniversaire en [mois, jour] : date complète stockée
+   (AAAA-MM-JJ), valeur courte (MM-JJ) ou défaut. */
+export function jourAnniversaire(valeur = "") {
+  const complet = String(valeur || "").match(/^\d{4}-(\d{2})-(\d{2})$/);
+  if (complet) return [Number(complet[1]), Number(complet[2])];
+  const court = String(valeur || ANNIVERSAIRE_DEFAUT).match(/^(\d{2})-(\d{2})$/);
+  return court ? [Number(court[1]), Number(court[2])] : null;
+}
 
 function deuxChiffres(valeur) {
   return String(valeur).padStart(2, "0");
@@ -85,8 +97,8 @@ export function resoudreFete(reglages = {}, date = new Date()) {
   if ((debut || fin) && !dansPlage) return null;
   for (const fete of FETES) {
     if (fete.id === "anniversaire") {
-      const anniversaire = String(reglages.anniversaire || "").match(/^\d{4}-(\d{2})-(\d{2})$/);
-      if (anniversaire && Number(anniversaire[1]) === jour[0] && Number(anniversaire[2]) === jour[1]) {
+      const anniversaire = jourAnniversaire(reglages.anniversaire);
+      if (anniversaire && anniversaire[0] === jour[0] && anniversaire[1] === jour[1]) {
         return { fete, auto: true };
       }
       continue;

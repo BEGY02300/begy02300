@@ -25,16 +25,18 @@ test("fêtes : heure de Paris hiver et été", () => {
 });
 
 test("fêtes : détection automatique par période", () => {
+  assert.equal(resoudreFete({}, le("2026-12-01T12:00:00Z"))?.fete.id, "noel", "Noël tout décembre");
   assert.equal(resoudreFete({}, le("2026-12-25T12:00:00Z"))?.fete.id, "noel");
   assert.equal(resoudreFete({}, le("2026-10-31T12:00:00Z"))?.fete.id, "halloween");
-  assert.equal(resoudreFete({}, le("2026-11-01T12:00:00Z"))?.fete.id, "halloween", "dernier jour");
-  assert.equal(resoudreFete({}, le("2026-06-10T12:00:00Z")), null, "rien en juin");
+  assert.equal(resoudreFete({}, le("2026-11-01T12:00:00Z")), null, "Halloween s'arrête le 31");
+  assert.equal(resoudreFete({}, le("2026-06-10T12:00:00Z")), null, "rien en juin (hors anniversaire)");
 });
 
 test("fêtes : anniversaire automatique", () => {
+  assert.equal(resoudreFete({}, le("2026-06-03T12:00:00Z"))?.fete.id, "anniversaire", "3 juin par défaut");
   assert.equal(resoudreFete({ anniversaire: "2000-06-10" }, le("2026-06-10T12:00:00Z"))?.fete.id, "anniversaire");
-  assert.equal(resoudreFete({ anniversaire: "2000-06-11" }, le("2026-06-10T12:00:00Z")), null);
-  assert.equal(resoudreFete({}, le("2026-06-10T12:00:00Z")), null, "sans date, jamais");
+  assert.equal(resoudreFete({ anniversaire: "2000-06-10" }, le("2026-06-03T12:00:00Z")), null, "la date réglée remplace le défaut");
+  assert.equal(resoudreFete({}, le("2026-06-04T12:00:00Z")), null, "un seul jour");
 });
 
 test("fêtes : forcée, coupée et plage horaire", () => {
