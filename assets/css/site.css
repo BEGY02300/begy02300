@@ -631,9 +631,6 @@ body.dialog-open {
   margin-top: 14px;
 }
 
-/* Plusieurs pastilles (fête + statut) : la rangée se centre sous le slogan. */
-.hero-pills.is-multiple { justify-content: center; }
-
 .hero-pills .hero-note { margin-top: 0; }
 
 /* Guirlande de fête tendue en haut du hero (SVG dessiné par site.js). */

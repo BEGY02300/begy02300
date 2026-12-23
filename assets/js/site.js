@@ -634,12 +634,6 @@ function applyProfile() {
     puceFete.textContent = fete && fete.id ? fete.emoji + " " + fete.message : "";
     puceFete.hidden = !(fete && fete.id);
   }
-  // Rangée de pastilles : centrée seulement quand il y en a plusieurs.
-  const rangeePastilles = puceFete?.parentElement;
-  if (rangeePastilles) {
-    const visibles = [...rangeePastilles.querySelectorAll(".hero-note")].filter((puce) => !puce.hidden).length;
-    rangeePastilles.classList.toggle("is-multiple", visibles > 1);
-  }
   dessinerGuirlande(fete && fete.id ? fete.id : "");
   let storedTheme = null;
   try { storedTheme = localStorage.getItem("begy-theme"); } catch { /* stockage indisponible */ }
