@@ -44,8 +44,13 @@ function monogram(text) {
   return String(text || "?").trim().split(/\s+/).map((word) => word[0] || "").join("").slice(0, 2).toUpperCase() || "?";
 }
 
+// Couleur de la fête active (Noël, Halloween…) : elle prime sur la couleur de
+// marque des icônes ; sans fête, chaque plateforme garde sa vraie couleur.
+let accentFete = "";
+let derniersComptes = null;
+
 function platformIcon(platform) {
-  const couleur = couleurPlateforme(platform);
+  const couleur = accentFete || couleurPlateforme(platform);
   const svg = iconePlateforme(platform);
   if (!svg) {
     return h("span", {
@@ -135,7 +140,8 @@ async function loadAccounts() {
 
 async function start() {
   try {
-    render(await loadAccounts());
+    derniersComptes = await loadAccounts();
+    render(derniersComptes);
     document.documentElement.classList.add("links-ready");
   } catch {
     renderError("Impossible de charger les liens pour le moment.");
@@ -184,6 +190,13 @@ async function initApparence() {
     const lin = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
     const luminance = 0.2126 * lin(canaux[0]) + 0.7152 * lin(canaux[1]) + 0.0722 * lin(canaux[2]);
     document.documentElement.style.setProperty("--accent-ink", luminance > 0.35 ? "#031016" : "#f5f8fa");
+  }
+  // Fête active : ses icônes prennent sa couleur ; sinon couleur de marque.
+  const fete = status?.appearance?.fete;
+  const nouvelleFete = fete && /^#[0-9a-f]{6}$/i.test(fete.accent || "") ? fete.accent : "";
+  if (nouvelleFete !== accentFete) {
+    accentFete = nouvelleFete;
+    if (derniersComptes) render(derniersComptes);
   }
   if (status?.seo?.favicon) return;
   const effective = couleur || "#22d3ee";
