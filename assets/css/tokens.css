@@ -143,6 +143,9 @@ html {
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--header-h) + 18px);
+  /* Réserve la place de la barre de défilement : l'en-tête (et le bouton de
+     thème) ne se décale plus quand une barre apparaît ou disparaît. */
+  scrollbar-gutter: stable;
 }
 
 body {

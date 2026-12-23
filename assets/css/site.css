@@ -633,10 +633,13 @@ body.dialog-open {
 
 .hero-pills .hero-note { margin-top: 0; }
 
-/* Guirlande de fête tendue en haut du hero (SVG dessiné par site.js). */
+/* Guirlande de fête : bandeau fixe sous l'en-tête (reste en place au défilement),
+   dessinée par site.js. */
 .fete-decor {
-  position: absolute;
-  inset: 0 0 auto;
+  position: fixed;
+  top: var(--header-h);
+  left: 0;
+  right: 0;
   z-index: 4;
   height: clamp(46px, 6vw, 78px);
   pointer-events: none;
