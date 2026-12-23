@@ -105,7 +105,8 @@ jobs:
       contents: read
     concurrency:
       group: cloudflare-pages-production
-      cancel-in-progress: true
+      # Ne jamais annuler un deploiement en cours (meme groupe que deploy.yml).
+      cancel-in-progress: false
     steps:
       - name: Checkout latest main
         uses: actions/checkout@v5
