@@ -577,6 +577,76 @@ try {
   await emptyPage.screenshot({ path: path.join(OUT, "sections-vides-390-dark.png"), fullPage: true });
   await emptyContext.close();
 
+  // Page /liens : même règle de navigation que l'accueil (Compétences et
+  // Expérimentations masquées si leurs sections sont vides, conservées si
+  // contenu ou erreur) ; l'icône Creality Cloud garde ses facettes officielles.
+  const COMPTE_CREALITY = {
+    accounts: [{
+      platform: "Crealitycloud", username: "@Begy02300", url: "https://www.crealitycloud.com/user/Begy02300",
+      category: "impression-3d", order: 0, image: { source: "mono", url: null, focusX: 50, focusY: 50 },
+    }],
+    classes: [{ slug: "impression-3d", name: "Impression 3D", order: 0 }],
+  };
+  const liensEmptyContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  await liensEmptyContext.route(/\/api\/public\/skills(\?|$)/, (route) => route.fulfill({ json: { categories: [] } }));
+  await liensEmptyContext.route(/\/api\/public\/experiments(\?|$)/, (route) => route.fulfill({ json: { items: [] } }));
+  await liensEmptyContext.route(/\/api\/public\/accounts(\?|$)/, (route) => route.fulfill({ json: COMPTE_CREALITY }));
+  const liensEmptyPage = await liensEmptyContext.newPage();
+  await liensEmptyPage.goto(BASE + "/liens/", { waitUntil: "networkidle", timeout: 60000 });
+  await liensEmptyPage.waitForTimeout(800);
+  const liensEmpty = await liensEmptyPage.evaluate(() => {
+    const icon = document.querySelector(".link-row .link-icon svg");
+    return {
+      hiddenNav: [...document.querySelectorAll(".main-nav a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
+      hiddenMobile: [...document.querySelectorAll(".mobile-menu a")].filter((a) => a.hidden).map((a) => a.getAttribute("href")),
+      visibleMobile: [...document.querySelectorAll(".mobile-menu a")].filter((a) => !a.hidden).map((a) => a.textContent.trim()),
+      rows: document.querySelectorAll(".link-row").length,
+      facettes: icon ? icon.querySelectorAll("path").length : 0,
+      fills: icon ? [...icon.querySelectorAll("path")].map((p) => p.getAttribute("fill")) : [],
+      viewBox: icon?.getAttribute("viewBox") || "",
+    };
+  });
+  check("liens : sections vides retirées du menu",
+    liensEmpty.hiddenNav.join(",") === "/#competences,/#experimentations"
+      && liensEmpty.hiddenMobile.join(",") === "/#competences,/#experimentations"
+      && liensEmpty.visibleMobile.join(",") === "Accueil,Projets,Wrapped,Contact",
+    `desktop=${liensEmpty.hiddenNav.join(",")} mobile=${liensEmpty.visibleMobile.join(",")}`);
+  check("liens : icône Creality Cloud officielle en 7 facettes vertes",
+    liensEmpty.rows === 1 && liensEmpty.viewBox === "0 0 48 48" && liensEmpty.facettes === 7
+      && liensEmpty.fills.join(",") === "#06AE4A,#005F33,#127136,#31BA4F,#2AA545,#1F813A,#116A2A",
+    JSON.stringify({ facettes: liensEmpty.facettes, fills: liensEmpty.fills }));
+  await liensEmptyPage.screenshot({ path: path.join(OUT, "liens-vide-creality.png"), fullPage: true });
+  await liensEmptyContext.close();
+
+  const liensPleinContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  await liensPleinContext.route(/\/api\/public\/skills(\?|$)/, (route) => route.fulfill({ json: FIXTURES.skills }));
+  await liensPleinContext.route(/\/api\/public\/experiments(\?|$)/, (route) => route.fulfill({ json: FIXTURES.experiments }));
+  await liensPleinContext.route(/\/api\/public\/accounts(\?|$)/, (route) => route.fulfill({ json: COMPTE_CREALITY }));
+  const liensPleinPage = await liensPleinContext.newPage();
+  await liensPleinPage.goto(BASE + "/liens/", { waitUntil: "networkidle", timeout: 60000 });
+  await liensPleinPage.waitForTimeout(800);
+  const liensPlein = await liensPleinPage.evaluate(() => ({
+    hidden: [...document.querySelectorAll(".main-nav a, .mobile-menu a")].filter((a) => a.hidden).length,
+    labels: [...document.querySelectorAll(".mobile-menu a")].filter((a) => !a.hidden).map((a) => a.textContent.trim()),
+  }));
+  check("liens : sections remplies ou erreur → liens de navigation conservés",
+    liensPlein.hidden === 0 && liensPlein.labels.length === 6
+      && liensPlein.labels.includes("Compétences") && liensPlein.labels.includes("Expérimentations"),
+    `masqués=${liensPlein.hidden} menu=${liensPlein.labels.join(",")}`);
+  await liensPleinContext.close();
+
+  const liensErrContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  await liensErrContext.route(/\/api\/public\/skills(\?|$)/, (route) => route.abort());
+  await liensErrContext.route(/\/api\/public\/experiments(\?|$)/, (route) => route.abort());
+  await liensErrContext.route(/\/api\/public\/accounts(\?|$)/, (route) => route.fulfill({ json: COMPTE_CREALITY }));
+  const liensErrPage = await liensErrContext.newPage();
+  await liensErrPage.goto(BASE + "/liens/", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await liensErrPage.waitForTimeout(1200);
+  const liensErr = await liensErrPage.evaluate(() =>
+    [...document.querySelectorAll(".main-nav a, .mobile-menu a")].filter((a) => a.hidden).length);
+  check("liens : erreur des API sections → aucun lien masqué", liensErr === 0, `masqués=${liensErr}`);
+  await liensErrContext.close();
+
   // Repli data.js (projets + comptes) et erreurs honnêtes pour compétences et
   // expérimentations : jamais de section muette ni masquée en douce.
   const fbContext = await browser.newContext({ viewport: { width: 360, height: 780 }, reducedMotion: "reduce" });

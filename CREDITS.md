@@ -16,6 +16,8 @@ est ajouté plus tard, sa source, son auteur et sa licence seront notés ici.
 
 - **Simple Icons** (https://simpleicons.org) - marques de plateformes de la page
   `/liens/`, licence CC0 1.0. Les marques restent la propriété de leurs détenteurs.
+- **Creality Cloud** - marque aux 7 facettes vertes redessinée en SVG d'après le
+  favicon officiel de crealitycloud.com ; marque de Creality, propriété de ses détenteurs.
 
 ## Polices
 

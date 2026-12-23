@@ -2182,8 +2182,9 @@ function renderAccountThumb(account) {
     });
   }
   // Icône de la plateforme reconnue depuis le nom normalisé du compte, sinon
-  // monogramme. La couleur reste celle de l'accent du site sur cette page.
-  const icone = iconePlateforme(account.platform);
+  // monogramme. La couleur reste celle de l'accent du site sur cette page :
+  // les marques multicolores sont rendues en monochrome (facettes nuancées).
+  const icone = iconePlateforme(account.platform, { monochrome: true });
   return h("span", { class: "mono-letter account-mono", "aria-hidden": "true" }, icone || monogram(account.platform));
 }
 

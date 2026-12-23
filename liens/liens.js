@@ -53,7 +53,8 @@ function platformIcon(platform) {
       style: `color:${couleur};border-color:${couleur}`,
     });
   }
-  svg.querySelector("path")?.setAttribute("fill", couleur);
+  // Les marques multicolores (Creality Cloud) gardent leurs couleurs officielles.
+  if (svg.getAttribute("data-couleurs-fixes") !== "1") svg.querySelector("path")?.setAttribute("fill", couleur);
   return svg;
 }
 
@@ -234,6 +235,38 @@ async function initApparence() {
 initApparence();
 appliquerOriginePartage();
 
+/* Même règle que l'accueil : « Compétences » et « Expérimentations » ne
+   figurent dans le menu que si leur section a du contenu public (mêmes API,
+   contenu à jour). En cas d'erreur, les liens restent visibles. */
+async function initSectionsNavigation() {
+  const options = { headers: { Accept: "application/json" } };
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+    options.signal = AbortSignal.timeout(8000);
+  }
+  const lire = async (chemin) => {
+    try {
+      const reponse = await fetch(chemin + "?_=" + Date.now(), options);
+      if (!reponse.ok) return null;
+      return await reponse.json();
+    } catch { return null; }
+  };
+  const [skills, experiments] = await Promise.all([
+    lire("/api/public/skills"),
+    lire("/api/public/experiments"),
+  ]);
+  const vides = {
+    competences: Array.isArray(skills?.categories) && skills.categories.length === 0,
+    experimentations: Array.isArray(experiments?.items) && experiments.items.length === 0,
+  };
+  for (const [section, vide] of Object.entries(vides)) {
+    if (!vide) continue;
+    for (const link of document.querySelectorAll(`.main-nav a[href="/#${section}"], .mobile-menu a[href="/#${section}"]`)) {
+      link.hidden = true;
+    }
+  }
+}
+
 initNavGlider(document.querySelector(".main-nav"));
 initFond3D(document.getElementById("fond-3d"));
+initSectionsNavigation();
 start();
