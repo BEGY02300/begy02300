@@ -521,12 +521,12 @@ const ANIMATIONS_GUIRLANDE = {
   brise: 2100,
 };
 
-// État de la guirlande : ampoules modélisées une par une, vent (oscillation
-// de chaque ampoule autour de son point d'accroche), éclairage par proximité
-// du pointeur et animations lumineuses déclenchées de temps en temps.
+// État des guirlandes : chaque emplacement (.fete-decor) a ses propres
+// ampoules modélisées une par une ; l'éclairage par proximité du pointeur et
+// les animations lumineuses ponctuelles sont partagés entre les emplacements.
 const GUIRLANDE = {
   fete: "",
-  ampoules: [],
+  instances: [],
   pointeur: null,
   rayon: 140,
   frame: 0,
@@ -545,190 +545,213 @@ function fractGuirlande(valeur) {
   return valeur - Math.floor(valeur);
 }
 
-/* Guirlande décorative de l'événement, fixée sous l'en-tête : deux festons
-   d'ampoules low-poly filaires (facettes et arêtes fines, dans l'esprit des
-   scènes 3D du site), modélisées une par une en SVG, sans aucune image.
-   Le bandeau reste fixe à l'écran ; chaque ampoule, suspendue à son cordon,
-   oscille doucement autour de son point d'accroche (effet de vent) pendant
-   que les lumières varient. */
+/* Guirlandes décoratives de l'événement : deux emplacements fixes dans la
+   page, l'un tout en haut du site (dans le hero) et l'autre à la place du
+   trait de la section Projets. Deux festons d'ampoules low-poly filaires
+   (facettes et arêtes fines, dans l'esprit des scènes 3D du site),
+   modélisées une par une en SVG, sans aucune image. Chaque bandeau reste
+   immobile dans la page ; chaque ampoule, suspendue à son cordon, oscille
+   doucement autour de son point d'accroche (effet de vent) pendant que les
+   lumières varient. */
 function dessinerGuirlande(feteId, animer = true) {
-  const support = $("fete-decor");
-  if (!support) return;
-  support.textContent = "";
+  const supports = [...document.querySelectorAll(".fete-decor")];
+  if (!supports.length) return;
   const couleurs = AMPOULES_FETES[feteId];
-  GUIRLANDE.ampoules = [];
+  GUIRLANDE.instances = [];
+  const hero = $("presentation");
+  const projets = $("projets");
+  if (hero) hero.classList.toggle("a-guirlande", !!couleurs);
+  if (projets) projets.classList.toggle("a-guirlande", !!couleurs);
   if (!couleurs) {
     GUIRLANDE.fete = "";
     GUIRLANDE.animation = null;
     clearTimeout(GUIRLANDE.minuterie);
-    support.hidden = true;
+    supports.forEach((support) => {
+      support.textContent = "";
+      support.hidden = true;
+    });
     return;
   }
-  // Afficher avant de mesurer : un élément caché n'a pas de dimensions.
-  support.hidden = false;
   GUIRLANDE.fete = feteId;
-  const cadre = support.getBoundingClientRect();
-  const largeur = Math.max(320, Math.round(cadre.width || window.innerWidth || 1200));
-  const hauteur = Math.max(40, Math.round(cadre.height || 70));
   const NS = NS_SVG;
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", `0 0 ${largeur} ${hauteur}`);
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("focusable", "false");
+  supports.forEach((support, iSupport) => {
+    support.textContent = "";
+    // Afficher avant de mesurer : un élément caché n'a pas de dimensions.
+    support.hidden = false;
+    const cadre = support.getBoundingClientRect();
+    const largeur = Math.max(320, Math.round(cadre.width || window.innerWidth || 1200));
+    const hauteur = Math.max(40, Math.round(cadre.height || 70));
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${largeur} ${hauteur}`);
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
 
-  // Un dégradé de halo (lueur) par couleur ; le verre reste filaire.
-  const defs = document.createElementNS(NS, "defs");
-  couleurs.forEach((couleur, i) => {
-    const halo = document.createElementNS(NS, "radialGradient");
-    halo.setAttribute("id", `guirlande-halo-${i}`);
-    const coeur = document.createElementNS(NS, "stop");
-    coeur.setAttribute("offset", "0%");
-    coeur.setAttribute("stop-color", couleur);
-    coeur.setAttribute("stop-opacity", "0.8");
-    const milieu = document.createElementNS(NS, "stop");
-    milieu.setAttribute("offset", "55%");
-    milieu.setAttribute("stop-color", couleur);
-    milieu.setAttribute("stop-opacity", "0.18");
-    const bord = document.createElementNS(NS, "stop");
-    bord.setAttribute("offset", "100%");
-    bord.setAttribute("stop-color", couleur);
-    bord.setAttribute("stop-opacity", "0");
-    halo.append(coeur, milieu, bord);
-    defs.append(halo);
-  });
-  svg.append(defs);
+    // Un dégradé de halo (lueur) par couleur ; le verre reste filaire.
+    // Identifiants uniques par emplacement pour ne pas mélanger les deux SVG.
+    const prefixe = support.id || `guirlande-${iSupport}`;
+    const defs = document.createElementNS(NS, "defs");
+    couleurs.forEach((couleur, i) => {
+      const halo = document.createElementNS(NS, "radialGradient");
+      halo.setAttribute("id", `${prefixe}-halo-${i}`);
+      const coeur = document.createElementNS(NS, "stop");
+      coeur.setAttribute("offset", "0%");
+      coeur.setAttribute("stop-color", couleur);
+      coeur.setAttribute("stop-opacity", "0.8");
+      const milieu = document.createElementNS(NS, "stop");
+      milieu.setAttribute("offset", "55%");
+      milieu.setAttribute("stop-color", couleur);
+      milieu.setAttribute("stop-opacity", "0.18");
+      const bord = document.createElementNS(NS, "stop");
+      bord.setAttribute("offset", "100%");
+      bord.setAttribute("stop-color", couleur);
+      bord.setAttribute("stop-opacity", "0");
+      halo.append(coeur, milieu, bord);
+      defs.append(halo);
+    });
+    svg.append(defs);
 
-  // Le fil : deux festons tendus d'un bord à l'autre.
-  const yFil = Math.round(hauteur * 0.16);
-  const creux = Math.round(hauteur * 0.46);
-  const demi = largeur / 2;
-  const controle = yFil + 2 * creux;
-  const fil = document.createElementNS(NS, "path");
-  fil.setAttribute("d", `M0,${yFil} Q${demi / 2},${controle} ${demi},${yFil} Q${(demi * 3) / 2},${controle} ${largeur},${yFil}`);
-  fil.setAttribute("class", "fil-guirlande");
-  svg.append(fil);
+    // Le fil : deux festons tendus d'un bord à l'autre.
+    const yFil = Math.round(hauteur * 0.16);
+    const creux = Math.round(hauteur * 0.46);
+    const demi = largeur / 2;
+    const controle = yFil + 2 * creux;
+    const fil = document.createElementNS(NS, "path");
+    fil.setAttribute("d", `M0,${yFil} Q${demi / 2},${controle} ${demi},${yFil} Q${(demi * 3) / 2},${controle} ${largeur},${yFil}`);
+    fil.setAttribute("class", "fil-guirlande");
+    svg.append(fil);
 
-  // Les ampoules, une par une, le long des deux festons : chacune est un petit
-  // solide low-poly filaire (apex, anneau, arête avant), avec sa douille et
-  // son cordon, dans l'esprit des volumes 3D du site.
-  const u = Math.max(0.72, Math.min(1, hauteur / 78));
-  const espace = Math.max(36, Math.min(54, largeur / 26));
-  const parFeston = Math.max(3, Math.round(demi / espace));
-  const rayon = Math.max(5.2, Math.min(7.8, hauteur * 0.1));
-  const arrondi = (valeur) => valeur.toFixed(1);
-  const point = ([px, py]) => `${arrondi(px)} ${arrondi(py)}`;
-  let index = 0;
-  for (let feston = 0; feston < 2; feston += 1) {
-    for (let k = 0; k < parFeston; k += 1) {
-      const t = (k + 0.5) / parFeston;
-      const x = feston * demi + t * demi;
-      const yBord = yFil + 4 * creux * t * (1 - t);
-      const iCouleur = index % couleurs.length;
-      const couleur = couleurs[iCouleur];
-      const capHaut = yBord + 3.2 * u;
-      const capBas = capHaut + 0.5 * rayon;
-      const cy = capBas + 1.2 * rayon;
-      // Sommets du solide : sommet haut, anneau gauche/droit, arête avant, bas.
-      const haut = [x, cy - 1.2 * rayon];
-      const gauche = [x - 0.95 * rayon, cy + 0.02 * rayon];
-      const droite = [x + 0.95 * rayon, cy + 0.02 * rayon];
-      const avant = [x, cy + 0.5 * rayon];
-      const bas = [x, cy + 1.35 * rayon];
+    // Les ampoules, une par une, le long des deux festons : chacune est un petit
+    // solide low-poly filaire (apex, anneau, arête avant), avec sa douille et
+    // son cordon, dans l'esprit des volumes 3D du site.
+    const u = Math.max(0.72, Math.min(1, hauteur / 78));
+    const espace = Math.max(36, Math.min(54, largeur / 26));
+    const parFeston = Math.max(3, Math.round(demi / espace));
+    const rayon = Math.max(5.2, Math.min(7.8, hauteur * 0.1));
+    const arrondi = (valeur) => valeur.toFixed(1);
+    const point = ([px, py]) => `${arrondi(px)} ${arrondi(py)}`;
+    const ampoules = [];
+    let index = 0;
+    for (let feston = 0; feston < 2; feston += 1) {
+      for (let k = 0; k < parFeston; k += 1) {
+        const t = (k + 0.5) / parFeston;
+        const x = feston * demi + t * demi;
+        const yBord = yFil + 4 * creux * t * (1 - t);
+        const iCouleur = index % couleurs.length;
+        const couleur = couleurs[iCouleur];
+        const capHaut = yBord + 3.2 * u;
+        const capBas = capHaut + 0.5 * rayon;
+        const cy = capBas + 1.2 * rayon;
+        // Sommets du solide : sommet haut, anneau gauche/droit, arête avant, bas.
+        const haut = [x, cy - 1.2 * rayon];
+        const gauche = [x - 0.95 * rayon, cy + 0.02 * rayon];
+        const droite = [x + 0.95 * rayon, cy + 0.02 * rayon];
+        const avant = [x, cy + 0.5 * rayon];
+        const bas = [x, cy + 1.35 * rayon];
 
-      const groupe = document.createElementNS(NS, "g");
-      groupe.setAttribute("class", "ampoule-modele");
-      groupe.style.setProperty("--lueur", "0");
-      groupe.style.setProperty("--teinte", couleur);
-      // Point d'accroche sur le fil : l'ampoule pivote autour de lui.
-      const ancre = `${arrondi(x)} ${arrondi(yBord)}`;
-      groupe.setAttribute("transform", `rotate(0 ${ancre})`);
+        const groupe = document.createElementNS(NS, "g");
+        groupe.setAttribute("class", "ampoule-modele");
+        groupe.style.setProperty("--lueur", "0");
+        groupe.style.setProperty("--teinte", couleur);
+        // Point d'accroche sur le fil : l'ampoule pivote autour de lui.
+        const ancre = `${arrondi(x)} ${arrondi(yBord)}`;
+        groupe.setAttribute("transform", `rotate(0 ${ancre})`);
 
-      const halo = document.createElementNS(NS, "circle");
-      halo.setAttribute("cx", arrondi(x));
-      halo.setAttribute("cy", arrondi(cy));
-      halo.setAttribute("r", arrondi(rayon * 2.8));
-      halo.setAttribute("fill", `url(#guirlande-halo-${iCouleur})`);
-      halo.setAttribute("class", "halo-ampoule");
+        const halo = document.createElementNS(NS, "circle");
+        halo.setAttribute("cx", arrondi(x));
+        halo.setAttribute("cy", arrondi(cy));
+        halo.setAttribute("r", arrondi(rayon * 2.8));
+        halo.setAttribute("fill", `url(#${prefixe}-halo-${iCouleur})`);
+        halo.setAttribute("class", "halo-ampoule");
 
-      const cordon = document.createElementNS(NS, "line");
-      cordon.setAttribute("x1", arrondi(x));
-      cordon.setAttribute("y1", arrondi(yBord));
-      cordon.setAttribute("x2", arrondi(x));
-      cordon.setAttribute("y2", arrondi(capHaut));
-      cordon.setAttribute("class", "cordon-ampoule");
+        const cordon = document.createElementNS(NS, "line");
+        cordon.setAttribute("x1", arrondi(x));
+        cordon.setAttribute("y1", arrondi(yBord));
+        cordon.setAttribute("x2", arrondi(x));
+        cordon.setAttribute("y2", arrondi(capHaut));
+        cordon.setAttribute("class", "cordon-ampoule");
 
-      // Douille : petit trapèze filaire avec sa ligne médiane.
-      const douille = document.createElementNS(NS, "path");
-      const milieuDouille = (capHaut + capBas) / 2;
-      douille.setAttribute("d",
-        `M${arrondi(x - 0.34 * rayon)} ${arrondi(capHaut)} `
-        + `L${arrondi(x + 0.34 * rayon)} ${arrondi(capHaut)} `
-        + `L${arrondi(x + 0.5 * rayon)} ${arrondi(capBas)} `
-        + `L${arrondi(x - 0.5 * rayon)} ${arrondi(capBas)} Z `
-        + `M${arrondi(x - 0.42 * rayon)} ${arrondi(milieuDouille)} `
-        + `L${arrondi(x + 0.42 * rayon)} ${arrondi(milieuDouille)}`);
-      douille.setAttribute("class", "douille-ampoule");
+        // Douille : petit trapèze filaire avec sa ligne médiane.
+        const douille = document.createElementNS(NS, "path");
+        const milieuDouille = (capHaut + capBas) / 2;
+        douille.setAttribute("d",
+          `M${arrondi(x - 0.34 * rayon)} ${arrondi(capHaut)} `
+          + `L${arrondi(x + 0.34 * rayon)} ${arrondi(capHaut)} `
+          + `L${arrondi(x + 0.5 * rayon)} ${arrondi(capBas)} `
+          + `L${arrondi(x - 0.5 * rayon)} ${arrondi(capBas)} Z `
+          + `M${arrondi(x - 0.42 * rayon)} ${arrondi(milieuDouille)} `
+          + `L${arrondi(x + 0.42 * rayon)} ${arrondi(milieuDouille)}`);
+        douille.setAttribute("class", "douille-ampoule");
 
-      // Facettes (remplies seulement quand l'ampoule s'allume) puis arêtes.
-      const facette = (points, classe) => {
-        const polygone = document.createElementNS(NS, "polygon");
-        polygone.setAttribute("points", points.map(point).join(" "));
-        polygone.setAttribute("class", `facette-ampoule ${classe}`);
-        return polygone;
-      };
-      const trait = document.createElementNS(NS, "path");
-      trait.setAttribute("d",
-        `M${point(haut)} L${point(gauche)} L${point(avant)} L${point(droite)} Z `
-        + `M${point(gauche)} L${point(bas)} L${point(droite)} `
-        + `M${point(haut)} L${point(avant)} M${point(bas)} L${point(avant)}`);
-      trait.setAttribute("class", "trait-ampoule");
+        // Facettes (remplies seulement quand l'ampoule s'allume) puis arêtes.
+        const facette = (points, classe) => {
+          const polygone = document.createElementNS(NS, "polygon");
+          polygone.setAttribute("points", points.map(point).join(" "));
+          polygone.setAttribute("class", `facette-ampoule ${classe}`);
+          return polygone;
+        };
+        const trait = document.createElementNS(NS, "path");
+        trait.setAttribute("d",
+          `M${point(haut)} L${point(gauche)} L${point(avant)} L${point(droite)} Z `
+          + `M${point(gauche)} L${point(bas)} L${point(droite)} `
+          + `M${point(haut)} L${point(avant)} M${point(bas)} L${point(avant)}`);
+        trait.setAttribute("class", "trait-ampoule");
 
-      groupe.append(
-        halo, cordon, douille,
-        facette([haut, gauche, avant], "facette-a"),
-        facette([haut, avant, droite], "facette-b"),
-        facette([gauche, bas, avant], "facette-b"),
-        facette([bas, droite, avant], "facette-a"),
-        facette([haut, gauche, avant], "facette-reflet"),
-        trait,
-      );
-      svg.append(groupe);
-      GUIRLANDE.ampoules.push({
-        groupe,
-        x,
-        y: cy,
-        ancre,
-        lueur: 0,
-        cible: 0,
-        // Vent : chaque ampoule a sa propre amplitude et sa phase, décalées
-        // le long du fil pour que la brise se propage de gauche à droite.
-        vent: 9.2 + ((index * 5) % 7) * 0.6,
-        phase: (x / largeur) * 4.6 + (index % 3) * 0.16,
-      });
-      index += 1;
+        groupe.append(
+          halo, cordon, douille,
+          facette([haut, gauche, avant], "facette-a"),
+          facette([haut, avant, droite], "facette-b"),
+          facette([gauche, bas, avant], "facette-b"),
+          facette([bas, droite, avant], "facette-a"),
+          facette([haut, gauche, avant], "facette-reflet"),
+          trait,
+        );
+        svg.append(groupe);
+        ampoules.push({
+          groupe,
+          support,
+          x,
+          y: cy,
+          ancre,
+          lueur: 0,
+          cible: 0,
+          // Vent : chaque ampoule a sa propre amplitude et sa phase, décalées
+          // le long du fil pour que la brise se propage de gauche à droite.
+          vent: 9.2 + ((index * 5) % 7) * 0.6,
+          phase: (x / largeur) * 4.6 + (index % 3) * 0.16,
+        });
+        index += 1;
+      }
     }
-  }
-  support.append(svg);
+    support.append(svg);
+    GUIRLANDE.instances.push({ support, ampoules });
+  });
   majCiblesProximite();
   demarrerBoucleGuirlande();
   if (animer) lancerAnimationGuirlande("vague");
 }
 
+function aDesAmpoulesGuirlande() {
+  return GUIRLANDE.instances.some((instance) => instance.ampoules.length > 0);
+}
+
 /* Chaque ampoule s'allume progressivement quand le pointeur s'en approche,
    et s'éteint quand il s'éloigne. */
 function majCiblesProximite() {
-  const support = $("fete-decor");
-  if (!support) return;
-  const rect = support.getBoundingClientRect();
+  if (!GUIRLANDE.instances.length) return;
   const pointeur = GUIRLANDE.pointeur;
-  for (const ampoule of GUIRLANDE.ampoules) {
-    if (!pointeur || support.hidden) {
-      ampoule.cible = 0;
-      continue;
+  for (const instance of GUIRLANDE.instances) {
+    const support = instance.support;
+    const visible = !support.hidden && support.isConnected;
+    const rect = visible ? support.getBoundingClientRect() : null;
+    for (const ampoule of instance.ampoules) {
+      if (!pointeur || !rect) {
+        ampoule.cible = 0;
+        continue;
+      }
+      const distance = Math.hypot(pointeur.x - (rect.left + ampoule.x), pointeur.y - (rect.top + ampoule.y));
+      const approche = Math.max(0, 1 - distance / GUIRLANDE.rayon);
+      ampoule.cible = Math.pow(approche, 1.7);
     }
-    const distance = Math.hypot(pointeur.x - (rect.left + ampoule.x), pointeur.y - (rect.top + ampoule.y));
-    const approche = Math.max(0, 1 - distance / GUIRLANDE.rayon);
-    ampoule.cible = Math.pow(approche, 1.7);
   }
   demarrerBoucleGuirlande();
 }
@@ -760,14 +783,13 @@ function intensiteAnimationGuirlande(index, total, animation, maintenant) {
 }
 
 function demarrerBoucleGuirlande() {
-  if (GUIRLANDE.frame) return;
+  if (GUIRLANDE.frame || !aDesAmpoulesGuirlande()) return;
   GUIRLANDE.frame = requestAnimationFrame(boucleGuirlande);
 }
 
 function boucleGuirlande(maintenant) {
   GUIRLANDE.frame = 0;
-  const ampoules = GUIRLANDE.ampoules;
-  if (!ampoules.length) return;
+  if (!aDesAmpoulesGuirlande()) return;
   if (GUIRLANDE.animation && maintenant - GUIRLANDE.animation.debut >= GUIRLANDE.animation.duree) {
     GUIRLANDE.animation = null;
     planifierAnimationGuirlande(4500 + Math.random() * 5500);
@@ -783,29 +805,32 @@ function boucleGuirlande(maintenant) {
   }
   const souffle = 0.76 + 0.2 * Math.sin(secondes * 0.33 - 0.8) + 0.1 * Math.sin(secondes * 0.19 + 1.4);
   const force = souffle + 0.42 * renfort;
-  for (let i = 0; i < ampoules.length; i += 1) {
-    const ampoule = ampoules[i];
-    // Vent : trois ondulations lentes décalées le long du fil ; l'ampoule
-    // pivote autour de son accroche, le bandeau lui-même ne bouge pas.
-    const angle = ampoule.vent * force * (
-      0.62 * Math.sin(secondes * 1.28 - ampoule.phase)
-      + 0.28 * Math.sin(secondes * 2.5 - ampoule.phase * 1.55 + 1.1)
-      + 0.18 * Math.sin(secondes * 0.55 - ampoule.phase * 0.5 + 0.6)
-    );
-    ampoule.groupe.setAttribute("transform", `rotate(${angle.toFixed(2)} ${ampoule.ancre})`);
-    const eclat = animation ? intensiteAnimationGuirlande(i, ampoules.length, animation, maintenant) : 0;
-    const cible = Math.max(ampoule.cible, eclat);
-    let lueur = ampoule.lueur + (cible - ampoule.lueur) * 0.22;
-    if (Math.abs(cible - lueur) < 0.004) lueur = cible;
-    ampoule.lueur = lueur;
-    ampoule.groupe.style.setProperty("--lueur", lueur.toFixed(3));
+  for (const instance of GUIRLANDE.instances) {
+    const ampoules = instance.ampoules;
+    for (let i = 0; i < ampoules.length; i += 1) {
+      const ampoule = ampoules[i];
+      // Vent : trois ondulations lentes décalées le long du fil ; l'ampoule
+      // pivote autour de son accroche, le bandeau lui-même ne bouge pas.
+      const angle = ampoule.vent * force * (
+        0.62 * Math.sin(secondes * 1.28 - ampoule.phase)
+        + 0.28 * Math.sin(secondes * 2.5 - ampoule.phase * 1.55 + 1.1)
+        + 0.18 * Math.sin(secondes * 0.55 - ampoule.phase * 0.5 + 0.6)
+      );
+      ampoule.groupe.setAttribute("transform", `rotate(${angle.toFixed(2)} ${ampoule.ancre})`);
+      const eclat = animation ? intensiteAnimationGuirlande(i, ampoules.length, animation, maintenant) : 0;
+      const cible = Math.max(ampoule.cible, eclat);
+      let lueur = ampoule.lueur + (cible - ampoule.lueur) * 0.22;
+      if (Math.abs(cible - lueur) < 0.004) lueur = cible;
+      ampoule.lueur = lueur;
+      ampoule.groupe.style.setProperty("--lueur", lueur.toFixed(3));
+    }
   }
-  // Le vent continue tant que la guirlande est affichée.
+  // Le vent continue tant que les guirlandes sont affichées.
   GUIRLANDE.frame = requestAnimationFrame(boucleGuirlande);
 }
 
 function demarrerAnimationGuirlande(type) {
-  if (!GUIRLANDE.ampoules.length) return;
+  if (!aDesAmpoulesGuirlande()) return;
   GUIRLANDE.animation = {
     type,
     graine: Math.random() * 100,
@@ -823,19 +848,19 @@ function lancerAnimationGuirlande(type, delai = 0) {
 
 function planifierAnimationGuirlande(delai) {
   clearTimeout(GUIRLANDE.minuterie);
-  if (!GUIRLANDE.ampoules.length) return;
+  if (!aDesAmpoulesGuirlande()) return;
   const types = Object.keys(ANIMATIONS_GUIRLANDE);
   GUIRLANDE.minuterie = window.setTimeout(() => {
     demarrerAnimationGuirlande(types[Math.floor(Math.random() * types.length)]);
   }, delai);
 }
 
-/* Le bandeau reste fixé sous l'en-tête : le vent fait seulement osciller
-   chaque ampoule sur son cordon, et le pointeur allume les ampoules proches.
-   Des jeux de lumière se déclenchent aussi de temps en temps, toutes seules. */
+/* Chaque bandeau reste à sa place dans la page (haut du site et trait de la
+   section Projets) : le vent fait seulement osciller chaque ampoule sur son
+   cordon, et le pointeur allume les ampoules proches. Des jeux de lumière se
+   déclenchent aussi de temps en temps, toutes seules. */
 function initGuirlande() {
-  const support = $("fete-decor");
-  if (!support) return;
+  if (!document.querySelector(".fete-decor")) return;
   const rayon = () => Math.max(104, Math.min(150, Math.round(window.innerWidth * 0.11)));
   GUIRLANDE.rayon = rayon();
 
@@ -845,6 +870,17 @@ function initGuirlande() {
   };
   window.addEventListener("pointermove", suivre, { passive: true });
   window.addEventListener("pointerdown", suivre, { passive: true });
+
+  // Les guirlandes défilent avec la page : si le pointeur ne bouge pas, la
+  // proximité est recalculée pendant le défilement pour que la lumière suive.
+  let frameDefilement = 0;
+  window.addEventListener("scroll", () => {
+    if (!GUIRLANDE.pointeur || frameDefilement) return;
+    frameDefilement = requestAnimationFrame(() => {
+      frameDefilement = 0;
+      if (GUIRLANDE.pointeur) majCiblesProximite();
+    });
+  }, { passive: true });
 
   const oublier = () => {
     GUIRLANDE.pointeur = null;

@@ -642,19 +642,37 @@ body.dialog-open {
 
 .hero-pills .hero-note { margin-top: 0; }
 
-/* Guirlande de fête : bandeau fixe sous l'en-tête (reste en place au défilement).
-   Les ampoules sont modélisées une par une par site.js ; chacune oscille
-   doucement sur son cordon (vent) et sa lumière varie (proximité du pointeur,
-   jeux ponctuels), mais le bandeau lui-même ne se déplace jamais. */
+/* Guirlandes de fête : deux emplacements fixes dans la page, jamais collés à
+   l'écran au défilement — l'un tout en haut du site (dans le hero, sous
+   l'en-tête), l'autre à la place du trait de la section Projets. Les ampoules
+   sont modélisées une par une par site.js ; chacune oscille doucement sur son
+   cordon (vent) et sa lumière varie (proximité du pointeur, jeux ponctuels),
+   mais le bandeau lui-même ne se déplace jamais. */
 .fete-decor {
-  position: fixed;
-  top: var(--header-h);
+  --guirlande-h: clamp(46px, 6vw, 78px);
+  position: absolute;
   left: 0;
   right: 0;
   z-index: 4;
-  height: clamp(46px, 6vw, 78px);
+  height: var(--guirlande-h);
   pointer-events: none;
 }
+
+/* En haut du site : dans le hero, juste sous l'en-tête ; défile avec la page. */
+.hero > .fete-decor {
+  top: 0;
+}
+
+/* À la place du trait de la section Projets : le fil remplace la bordure.
+   Le haut du SVG (yFil = 16 % de la hauteur) est aligné sur le trait. */
+.section-projects > .fete-decor {
+  top: calc(var(--guirlande-h) * -0.16);
+  z-index: 3;
+}
+
+/* Le trait fin s'efface quand la guirlande de fête le remplace. */
+.hero.a-guirlande { border-bottom-color: transparent; }
+.section-projects.a-guirlande { border-top-color: transparent; }
 
 .fete-decor[hidden] { display: none; }
 
